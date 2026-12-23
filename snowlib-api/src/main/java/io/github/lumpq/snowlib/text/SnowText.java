@@ -1,0 +1,148 @@
+package io.github.lumpq.snowlib.text;
+
+import io.github.lumpq.snowlib.SnowProvider;
+import io.github.lumpq.snowlib.component.SnowComponent;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.util.Map;
+
+/**
+ * MiniMessage 템플릿과 치환 변수를 보관하고 다양한 출력 형식으로 변환하는 텍스트 builder입니다.
+ *
+ * <p>{@link #build(CommandSender)} 결과는 SnowLibrary placeholder, 템플릿 변수 및 사용 가능한
+ * PlaceholderAPI 변환을 적용한 MiniMessage 문자열입니다. {@link #with(String, Object)}는 일반 텍스트를
+ * 안전하게 삽입하고, {@link #raw(String, String)}은 값 자체를 MiniMessage로 해석합니다.
+ */
+@SuppressWarnings("unused")
+public interface SnowText extends SnowComponent<SnowText, String> {
+    /**
+     * MiniMessage 템플릿으로 텍스트 builder를 생성합니다.
+     *
+     * @param mini MiniMessage 템플릿
+     * @return 텍스트 builder
+     */
+    static SnowText of(String mini) {
+        return SnowProvider.get().text(mini);
+    }
+
+    /**
+     * {@code &a}, {@code &l}, {@code &#rrggbb}, {@code §} 형식의 legacy 문자열을 변환해 builder를 생성합니다.
+     *
+     * <p>변환 과정에서 기존 색·서식 문자는 MiniMessage 태그로 바뀌고 일반 꺾쇠괄호 문자는 escape됩니다.
+     *
+     * @param legacy legacy 색 코드가 포함된 입력
+     * @return 변환된 MiniMessage 템플릿 builder
+     */
+    static SnowText ofLegacy(String legacy) {
+        return of(LegacyColors.toMini(legacy));
+    }
+
+    /**
+     * 문자열의 backslash와 {@code <}를 escape하여 MiniMessage tag로 해석되지 않게 합니다.
+     *
+     * @param value escape할 문자열
+     * @return MiniMessage 템플릿에 안전하게 삽입할 수 있는 문자열
+     */
+    static String escape(String value) {
+        return value.replace("\\", "\\\\").replace("<", "\\<");
+    }
+
+    /**
+     * 이 builder가 보관하는 치환 전 MiniMessage template을 반환합니다.
+     *
+     * @return 원본 template 문자열
+     */
+    String template();
+
+    /**
+     * 여러 변수를 한 번에 설정한 텍스트 builder를 반환합니다. 기존 builder는 변경되지 않습니다.
+     *
+     * @param values 변수 이름과 일반 텍스트 값의 맵
+     * @return 변수가 병합된 builder
+     */
+    SnowText with(Map<String, ?> values);
+
+    /**
+     * sender context를 사용해 MiniMessage placeholder와 변수를 적용한 문자열을 반환합니다.
+     *
+     * @param context sender별 placeholder 처리에 사용할 sender
+     * @return 처리된 MiniMessage 문자열
+     */
+    default String mini(CommandSender context) { return build(context); }
+
+    /**
+     * sender context 없이 MiniMessage 문자열을 반환합니다.
+     *
+     * @return 처리된 MiniMessage 문자열
+     */
+    default String mini() { return build(); }
+
+    /**
+     * 지정 sender에게 MiniMessage 형식 텍스트를 보냅니다.
+     *
+     * @param sender 메시지 수신자
+     */
+    void send(CommandSender sender);
+
+    /**
+     * 플레이어에게 action bar 텍스트를 보냅니다.
+     *
+     * @param player 메시지 수신 플레이어
+     */
+    void actionBar(Player player);
+
+    /**
+     * 플레이어에게 제목과 선택적 부제목을 표시합니다.
+     *
+     * @param player 대상 플레이어
+     * @param subtitle 부제목; 표시하지 않을 경우 {@code null}
+     * @param fadeIn 시작 fade 시간(틱)
+     * @param stay 유지 시간(틱)
+     * @param fadeOut 종료 fade 시간(틱)
+     */
+    void title(Player player, SnowText subtitle, int fadeIn, int stay, int fadeOut);
+
+    /**
+     * 10 tick fade-in, 70 tick 표시, 20 tick fade-out의 기본 시간으로 제목을 보냅니다.
+     *
+     * @param player 제목 수신 플레이어
+     * @param subtitle 제목과 함께 표시할 부제목 텍스트
+     */
+    default void title(Player player, SnowText subtitle) {
+        title(player, subtitle, 10, 70, 20);
+    }
+
+    /** 완성된 메시지를 Bukkit broadcast로 온라인 수신자에게 보냅니다. */
+    void broadcast();
+
+    /**
+     * 처리된 텍스트를 Bukkit legacy 색 코드 문자열로 반환합니다.
+     *
+     * @param context sender별 placeholder와 PlaceholderAPI에 사용할 context
+     * @return legacy 색 코드가 포함될 수 있는 문자열
+     */
+    String legacy(CommandSender context);
+
+    /**
+     * context 없이 legacy 문자열을 반환합니다.
+     *
+     * @return 변환된 legacy 문자열
+     */
+    default String legacy() { return legacy(null); }
+
+    /**
+     * 색·서식 태그를 제외한 일반 문자열을 반환합니다.
+     *
+     * @param context sender별 치환에 사용할 context
+     * @return 사람이 읽을 수 있는 일반 문자열
+     */
+    String plain(CommandSender context);
+
+    /**
+     * context 없이 일반 문자열을 반환합니다.
+     *
+     * @return 색·서식 markup이 제거된 문자열
+     */
+    default String plain() { return plain(null); }
+}

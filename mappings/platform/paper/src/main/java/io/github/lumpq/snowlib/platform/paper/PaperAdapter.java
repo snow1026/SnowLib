@@ -1,0 +1,44 @@
+package io.github.lumpq.snowlib.platform.paper;
+
+import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
+import io.github.lumpq.snowlib.core.platform.TextAdapter;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandMap;
+import org.bukkit.plugin.Plugin;
+
+import java.util.ArrayList;
+import java.util.Map;
+
+@SuppressWarnings("unused")
+public class PaperAdapter implements PlatformAdapter {
+    private final TextAdapter text = new PaperTextAdapter();
+
+    @Override
+    public String name() { return "paper"; }
+
+    @Override
+    public SnowScheduler createScheduler(Plugin owner) {
+        return new PaperScheduler(owner);
+    }
+
+    @Override
+    public TextAdapter text() { return text; }
+
+    @Override
+    public CommandMap commandMap() {
+        return Bukkit.getCommandMap();
+    }
+
+    @Override
+    public void unregisterCommand(Command command) {
+        Map<String, Command> known = commandMap().getKnownCommands();
+        for (String key : new ArrayList<>(known.keySet())) {
+            if (known.get(key) == command) {
+                known.remove(key);
+            }
+        }
+        command.unregister(commandMap());
+    }
+}

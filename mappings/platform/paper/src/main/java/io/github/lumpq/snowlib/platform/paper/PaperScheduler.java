@@ -1,0 +1,110 @@
+package io.github.lumpq.snowlib.platform.paper;
+
+import io.github.lumpq.snowlib.scheduler.SnowExecutor;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.scheduler.SnowTask;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+import org.bukkit.plugin.Plugin;
+
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+@SuppressWarnings("unused")
+public class PaperScheduler implements SnowScheduler {
+    public final Plugin plugin;
+
+    protected PaperScheduler(Plugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public SnowExecutor global() {
+        var s = Bukkit.getGlobalRegionScheduler();
+        return new SnowExecutor() {
+            public SnowTask run(Runnable task) {
+                return wrap(s.run(plugin, t -> task.run()));
+            }
+            public SnowTask runLater(long delay, Runnable task) {
+                return wrap(s.runDelayed(plugin, t -> task.run(), ticks(delay)));
+            }
+            public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
+                return wrap(s.runAtFixedRate(plugin, t -> task.accept(wrap(t)), ticks(delay), ticks(period)));
+            }
+        };
+    }
+
+    @Override
+    public SnowExecutor async() {
+        var s = Bukkit.getAsyncScheduler();
+        return new SnowExecutor() {
+            public SnowTask run(Runnable task) {
+                return wrap(s.runNow(plugin, t -> task.run()));
+            }
+            public SnowTask runLater(long delay, Runnable task) {
+                return wrap(s.runDelayed(plugin, t -> task.run(), ticks(delay) * 50, TimeUnit.MILLISECONDS));
+            }
+            public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
+                return wrap(s.runAtFixedRate(plugin, t -> task.accept(wrap(t)), ticks(delay) * 50, ticks(period) * 50, TimeUnit.MILLISECONDS));
+            }
+        };
+    }
+
+    @Override
+    public SnowExecutor region(Location location) {
+        var s = Bukkit.getRegionScheduler();
+        Location at = location.clone();
+        return new SnowExecutor() {
+            public SnowTask run(Runnable task) {
+                return wrap(s.run(plugin, at, t -> task.run()));
+            }
+            public SnowTask runLater(long delay, Runnable task) {
+                return wrap(s.runDelayed(plugin, at, t -> task.run(), ticks(delay)));
+            }
+            public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
+                return wrap(s.runAtFixedRate(plugin, at, t -> task.accept(wrap(t)), ticks(delay), ticks(period)));
+            }
+        };
+    }
+
+    @Override
+    public SnowExecutor entity(Entity entity) {
+        var s = entity.getScheduler();
+        return new SnowExecutor() {
+            public SnowTask run(Runnable task) {
+                return wrap(s.run(plugin, t -> task.run(), null));
+            }
+            public SnowTask runLater(long delay, Runnable task) {
+                return wrap(s.runDelayed(plugin, t -> task.run(), null, ticks(delay)));
+            }
+            public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
+                return wrap(s.runAtFixedRate(plugin, t -> task.accept(wrap(t)), null, ticks(delay), ticks(period)));
+            }
+        };
+    }
+
+    @Override
+    public void cancelAll() {
+        Bukkit.getGlobalRegionScheduler().cancelTasks(plugin);
+        Bukkit.getAsyncScheduler().cancelTasks(plugin);
+    }
+
+    // Folia는 0틱 지연을 허용하지 않음
+    protected static long ticks(long value) {
+        return Math.max(1, value);
+    }
+
+    // 엔티티가 이미 제거됐으면 task가 null
+    protected static SnowTask wrap(ScheduledTask task) {
+        return new SnowTask() {
+            public void cancel() {
+                if (task != null) task.cancel();
+            }
+            public boolean isCancelled() {
+                return task == null || task.isCancelled();
+            }
+        };
+    }
+}

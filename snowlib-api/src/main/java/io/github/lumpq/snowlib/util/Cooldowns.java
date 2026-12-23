@@ -1,0 +1,58 @@
+package io.github.lumpq.snowlib.util;
+
+import io.github.lumpq.snowlib.SnowProvider;
+import java.time.Duration;
+import java.util.UUID;
+
+/**
+ * UUID별 만료 시각을 관리하는 쿨다운 저장소입니다.
+ *
+ * <p>각 저장소 ID는 다른 저장소와 상태를 공유하지 않습니다. 보통 키에는 플레이어 UUID를 사용합니다.
+ */
+@SuppressWarnings("unused")
+public interface Cooldowns {
+    /**
+     * 전역 ID로 쿨다운 저장소를 가져오거나 생성합니다.
+     *
+     * @param id 독립된 저장소를 구분하는 문자열
+     * @return 지정 ID의 쿨다운 저장소
+     */
+    static Cooldowns of(String id) {
+        return SnowProvider.get().cooldowns(id);
+    }
+
+    /**
+     * 아직 준비된 UUID에 쿨다운을 즉시 설정합니다.
+     *
+     * @param id 사용자 식별 UUID
+     * @param duration 새 쿨다운 기간
+     * @return 만료 상태였거나 등록된 적이 없어 쿨다운을 시작했으면 {@code true}
+     */
+    boolean tryUse(UUID id, Duration duration);
+
+    /**
+     * 해당 UUID의 쿨다운이 만료되어 즉시 사용할 수 있는지 확인합니다.
+     *
+     * @param id 사용자 식별 UUID
+     * @return 현재 사용할 수 있으면 {@code true}
+     */
+    boolean isReady(UUID id);
+
+    /**
+     * UUID의 남은 쿨다운을 조회합니다. 만료 항목은 조회 중 제거됩니다.
+     *
+     * @param id 사용자 식별 UUID
+     * @return 남은 시간; 준비 상태이면 {@link Duration#ZERO}
+     */
+    Duration remaining(UUID id);
+
+    /**
+     * 지정 UUID의 쿨다운을 제거합니다.
+     *
+     * @param id 초기화할 사용자 UUID
+     */
+    void reset(UUID id);
+
+    /** 이 저장소의 모든 쿨다운을 초기화합니다. */
+    void resetAll();
+}

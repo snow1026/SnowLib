@@ -1,0 +1,408 @@
+# SnowLibrary
+
+SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, 설정, 텍스트, 아이템, GUI, 이벤트, 스케줄링, 데이터 저장 작업을 일관된 Java/Kotlin API로 제공하는 라이브러리 플러그인입니다. Paper·Spigot·Folia 플랫폼 어댑터를 포함하며, 서버 플랫폼은 시작 시 자동으로 감지됩니다.
+
+> API와 빌드 설정은 Java 25 및 Minecraft 서버 API 26.4 계열을 대상으로 합니다. `plugin.yml`은 `api-version: '26.4'`와 `folia-supported: true`를 선언하므로, 실제 배포 전에는 대상 서버 버전에서 직접 검증하세요.
+
+## 목차
+
+- [주요 기능](#주요-기능)
+- [프로젝트 모듈](#프로젝트-모듈)
+- [빌드 및 서버 설치](#빌드-및-서버-설치)
+- [다른 플러그인에서 API 사용](#다른-플러그인에서-api-사용)
+- [빠른 시작](#빠른-시작)
+- [텍스트와 치환자](#텍스트와-치환자)
+- [명령어](#명령어)
+- [설정 파일](#설정-파일)
+- [아이템](#아이템)
+- [GUI](#gui)
+- [레지스트리와 영속 저장](#레지스트리와-영속-저장)
+- [이벤트와 스케줄러](#이벤트와-스케줄러)
+- [쿨다운](#쿨다운)
+- [Kotlin DSL](#kotlin-dsl)
+- [내장 관리 기능](#내장-관리-기능)
+- [개발 및 검증](#개발-및-검증)
+
+## 주요 기능
+
+| 영역 | 기능 |
+| --- | --- |
+| 텍스트 | MiniMessage, 안전한 변수 치환, 플러그인 치환자, PlaceholderAPI 연동, 채팅·액션바·타이틀 전송 |
+| 명령어 | 체이닝 빌더, 하위 명령어, 타입화 인자와 자동완성, 권한·실행자 제한, 확인·쿨다운 |
+| 설정 | YAML 기본값과 주석 병합, 타입 변환, reload listener, 설정 기반 아이템·GUI |
+| 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
+| GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
+| 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
+| 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
+
+## 프로젝트 모듈
+
+| 모듈 | 역할 |
+| --- | --- |
+| `snowlib-api` | 플러그인이 컴파일 시 사용하는 공개 Java API 및 Kotlin 확장 DSL |
+| `snowlib-core` | 명령어, 설정, GUI, 아이템, 레지스트리 등 플랫폼 공통 구현 |
+| `snowlib-plugin` | 서버에 설치하는 `SnowLibrary` 플러그인; 공개 API와 플랫폼 구현을 단일 shaded JAR로 묶음 |
+| `mappings:platform:paper` | Paper 명령·텍스트·스케줄러 어댑터 |
+| `mappings:platform:spigot` | Spigot 명령·텍스트·스케줄러 어댑터 |
+| `mappings:platform:folia` | Folia 리전·엔티티 스케줄러 어댑터 |
+
+## 빌드 및 서버 설치
+
+필요한 도구는 Java 25 JDK입니다. 저장소 루트에서 플러그인을 빌드합니다.
+
+```shell
+./gradlew build
+```
+
+Windows PowerShell에서는 다음 명령을 사용합니다.
+
+```powershell
+.\gradlew.bat build
+```
+
+빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core 및 세 플랫폼 어댑터를 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+
+## 다른 플러그인에서 API 사용
+
+SnowLibrary는 **라이브러리 플러그인**으로 먼저 서버에 설치해야 합니다. 이를 사용하는 플러그인은 API를 컴파일 의존성으로 지정하고 `plugin.yml`에서 SnowLibrary를 의존하도록 선언합니다.
+
+저장소에서 API를 로컬 Maven 저장소에 게시하려면:
+
+```shell
+./gradlew :snowlib-api:publishToMavenLocal
+```
+
+소비 플러그인의 Gradle 설정 예시:
+
+```kotlin
+repositories {
+    mavenLocal()
+    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
+}
+
+dependencies {
+    compileOnly("io.github.lumpq:snowlib-api:1.0.0")
+    compileOnly("org.spigotmc:spigot-api:26.4.1-R0.1-SNAPSHOT")
+}
+```
+
+Paper 또는 Folia를 대상으로 하는 플러그인은 소비 플러그인의 서버 API 의존성을 해당 플랫폼이 제공하는 API로 맞추세요. `snowlib-api`는 Bukkit 클래스를 포함하거나 서버 API를 소비 플러그인에 전이하지 않습니다.
+
+소비 플러그인의 `src/main/resources/plugin.yml`에는 다음 의존성을 추가합니다.
+
+```yaml
+name: ExamplePlugin
+version: 1.0.0
+main: example.plugin.ExamplePlugin
+api-version: '26.4'
+depend:
+  - SnowLibrary
+```
+
+SnowLibrary의 플러그인 이름은 `plugin.yml`에 선언된 `SnowLibrary`입니다. `depend`를 사용하면 SnowLibrary가 먼저 활성화되어 `Snow.get()` 및 관련 정적 팩토리를 안전하게 사용할 수 있습니다. SnowLibrary가 비활성화된 시점에 API를 호출하면 `IllegalStateException`이 발생합니다.
+
+## 빠른 시작
+
+다음 예시는 기본 설정을 생성하고 명령어를 등록하는 Java 플러그인 코드입니다.
+
+```java
+package example.plugin;
+
+import io.github.lumpq.snowlib.command.Argument;
+import io.github.lumpq.snowlib.command.Arguments;
+import io.github.lumpq.snowlib.command.Commands;
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.text.SnowText;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class ExamplePlugin extends JavaPlugin {
+    @Override
+    public void onEnable() {
+        SnowConfig config = SnowConfig.of(this, "config.yml")
+                .defaults("prefix", "<gray>[Example]</gray> ", "채팅 메시지 접두사")
+                .load();
+
+        Argument<Player> target = Arguments.player("target");
+        Commands hello = Commands.of("hello")
+                .description("접속 중인 플레이어에게 인사합니다")
+                .argument(target)
+                .executes(context -> SnowText.of("<prefix><green>Hello, <target>!")
+                        .raw("prefix", config.getString("prefix", ""))
+                        .with("target", context.get(target).getName())
+                        .send(context.sender()));
+
+        SnowRegistry.registerCommand(this, hello);
+    }
+}
+```
+
+SnowLibrary API의 정적 진입점은 `Snow.get()`이며, `Commands.of`, `SnowConfig.of`, `SnowItem.of`, `SnowText.of`, `SnowGui.of`, `SnowScheduler.of` 같은 편의 팩토리도 제공합니다. 리소스가 플러그인별로 소유되는 기능은 항상 현재 `Plugin` 인스턴스를 전달해 등록하세요. 소유 플러그인이 비활성화되면 해당 플러그인의 등록 항목과 예약 작업은 정리됩니다.
+
+## 텍스트와 치환자
+
+`SnowText`는 MiniMessage 형식 문자열을 보관하고 `build` 또는 출력 시 변수를 적용합니다. `with(key, value)`는 값을 일반 문자열로 치환하고 MiniMessage 태그로 해석되지 않도록 이스케이프합니다. 의도적으로 MiniMessage 조각을 삽입하려면 `raw(key, miniMessage)`를 사용하세요.
+
+```java
+SnowText text = SnowText.of("<prefix><gold>안녕하세요, <name>!")
+        .with("prefix", "<gray>[상점]</gray> ")
+        .with("name", player.getName());
+
+text.send(player);
+text.actionBar(player);
+text.title(player, SnowText.of("<gray>상점에 오신 것을 환영합니다"));
+String plain = text.plain(player);
+```
+
+플러그인 치환자는 `<키>` 또는 `<키:인자1:인자2>` 형태입니다. 보통 `SnowRegistry.placeholders().register(plugin, key, resolver)`로 등록하고, 반환 문자열은 안전을 위해 일반 텍스트로 취급합니다. `registerRaw`는 반환값을 MiniMessage로 해석하므로 신뢰할 수 있는 입력에만 사용하세요. resolver의 sender는 콘솔 등에서 `null`일 수 있으며, `null` 반환은 빈 문자열이 됩니다. PlaceholderAPI가 설치되어 있고 출력 context가 플레이어일 때 `%placeholder%` 형식도 처리합니다.
+
+내장 플레이스홀더는 별도 등록 없이 사용할 수 있습니다.
+
+| 태그 | 값 |
+| --- | --- |
+| `<player>` | sender 이름 |
+| `<uuid>` | 플레이어 UUID |
+| `<world>` | 플레이어의 현재 월드 이름 |
+| `<x>`, `<y>`, `<z>` | 플레이어의 블록 좌표 |
+| `<ping>` | 플레이어 ping |
+| `<online>` | 현재 온라인 플레이어 수 |
+| `<max_players>` | 서버 최대 플레이어 수 |
+
+`uuid`, `world`, 좌표 및 `ping`은 플레이어 context가 없으면 빈 문자열이며, `online`과 `max_players`는 sender와 관계없이 사용할 수 있습니다.
+
+## 명령어
+
+`Commands` 메서드는 빌더를 반환하므로 연쇄 호출할 수 있습니다. 등록은 `SnowRegistry.registerCommand(plugin, command)` 또는 `Snow.get().commands().register(plugin, command)`로 합니다.
+
+```java
+Argument<Player> target = Arguments.player("target");
+Argument<String> message = Arguments.greedy("message");
+
+Commands.of("announce")
+        .description("플레이어에게 공지를 보냅니다")
+        .permission("example.announce")
+        .argument(target)
+        .argument(message)
+        .suggests(context -> java.util.List.of("환영합니다"))
+        .executes(context -> {
+            Player player = context.get(target);
+            String text = context.get(message);
+            player.sendMessage(text);
+        })
+        .onError((context, error) -> context.reply("&c명령 처리 중 오류가 발생했습니다."));
+```
+
+주요 구성:
+
+- `description`, `usage`, `aliases`: 도움말과 별칭을 설정합니다.
+- `permission`, `permissionMessage`, `requires`: Bukkit 권한 및 추가 실행 조건을 설정합니다.
+- `senders`, `playerOnly`, `consoleOnly`: 실행 가능한 sender 유형을 제한합니다.
+- `argument`, `sub`: 인자와 하위 명령어를 정의합니다. 하위 명령어에도 별도 권한·인자·실행 함수를 설정할 수 있습니다.
+- `flag("silent")`: 등록한 `-silent` 토큰을 `context.has("silent")`로 읽습니다.
+- `cooldown(Duration)`, `confirm(Duration)`: 실행자별 쿨다운 또는 동일 명령 재입력 확인을 설정합니다.
+- `async()`: 실행 함수를 비동기 executor에서 실행합니다. Bukkit API를 호출해야 한다면 해당 API에 적합한 scheduler로 다시 전환해야 합니다.
+- `suggests`, `onError`, `broadcastToOps`, `noHelp`: 자동완성, 예외 처리, 명령 방송, 자동 도움말 동작을 제어합니다.
+
+`Arguments`에는 문자열, greedy 문자열, 정수·실수 범위, 선택지, boolean, enum, 온라인 플레이어, 엔티티 선택자, 월드, 재료, 위치, 기간 parser가 있습니다. `GameArguments`는 registry 기반 게임 타입·아이템 스택·블록 데이터·오프라인 플레이어 인자를 제공합니다. 사용자 정의 인자는 `Arguments.custom(name, parser)`로 만듭니다. 인자 `width`는 읽을 토큰 수이며 `0`은 남은 토큰 전체를 소비합니다. 위치 인자는 `x y z` 세 토큰을 사용하고 `~` 상대 좌표를 지원합니다.
+
+## 설정 파일
+
+`SnowConfig.of(plugin, fileName)`은 설정 객체를 만들며 `.load()`가 파일 생성, YAML 읽기, 누락된 기본값 병합 및 설정 registry 등록을 수행합니다. 클래스 경로에 같은 리소스 파일이 있으면 초기 파일로 복사합니다. 기본값은 기존 사용자 값을 덮어쓰지 않으며, 설정에 새 기본값이 추가된 경우 파일에 저장됩니다.
+
+```java
+SnowConfig config = SnowConfig.of(this, "settings.yml")
+        .defaults("messages.prefix", "<gray>[Example]</gray> ", "메시지 공통 접두사")
+        .defaults("features.shop", true)
+        .onReload(() -> getLogger().info("설정이 다시 적용되었습니다"))
+        .load();
+
+boolean enabled = config.getBoolean("features.shop", true);
+SnowText message = config.text("messages.welcome");
+```
+
+`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getStringList`, `getEnum`, `getDuration`, `section`, `keys`, `contains`, `set`으로 접근할 수 있습니다. 기간은 초 단위 숫자 또는 `1d2h30m10s` 형태의 문자열을 읽습니다. `text(path)`와 `texts(path)`는 설정 최상위의 `prefix`가 있으면 메시지에 자동으로 `<prefix>` 치환값을 넣습니다. `reload()`는 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. 변경 내용을 직접 저장하려면 `save()`를 호출하세요.
+
+## 아이템
+
+`SnowItem.of(Material)`은 새 아이템을 만들고, `SnowItem.of(ItemStack)`은 전달된 스택을 복사해 수정합니다. 이름·lore 등 텍스트는 `SnowText`의 일반 변수 치환 규칙을 따릅니다. `build(context)`는 context 기준으로 치환된 새 `ItemStack`을 만들고, `give(player)`는 인벤토리에 넣은 결과 맵을 반환합니다. `giveOrDrop(player)`는 남은 아이템을 월드에 떨어뜨립니다.
+
+```java
+ItemStack reward = SnowItem.of(Material.DIAMOND_SWORD)
+        .name("<aqua><item>")
+        .with("item", "서리 검")
+        .lore("<gray>강화된 검", "<white>소유자: <player>")
+        .enchant(Enchantment.SHARPNESS, 5)
+        .id(this, "frost_sword")
+        .build(player);
+```
+
+PDC 데이터는 `data` 또는 `tag`로 저장할 수 있으며, `SnowItem.id(plugin, id)`는 플러그인 네임스페이스의 커스텀 아이템 식별자를 기록합니다. `SnowItem.hasId(stack, plugin, id)`로 확인하세요. 색상 변경은 지원하는 아이템 메타데이터(가죽 방어구 및 포션 등)에 한정됩니다. Bukkit에서 지원하지 않는 메타 유형에 색상 설정을 강제하지 않습니다.
+
+## GUI
+
+GUI는 열 때마다 각 viewer 기준으로 다시 렌더링합니다. 인벤토리 슬롯은 `0`부터 시작하고, `SnowGui.slot(row, column)`의 행·열은 `1`부터 시작합니다. 레이아웃 작업은 호출 순서대로 적용되며 나중에 배치한 내용이 앞의 내용을 덮습니다.
+
+```java
+SnowGui menu = SnowGui.of(this, "<dark_blue>보상")
+        .rows(3)
+        .border(SnowItem.of(Material.BLUE_STAINED_GLASS_PANE).name(" "))
+        .set(SnowGui.slot(2, 5), SnowItem.of(Material.CHEST).name("<gold>열기"), click -> {
+            click.player().sendMessage("보상을 열었습니다.");
+            click.close();
+        })
+        .onOpen(session -> session.data().put("opened", true))
+        .clickCooldown(4);
+
+menu.open(player);
+```
+
+`editable(slots...)`로 지정한 상단 GUI 칸은 플레이어가 아이템을 넣고 뺄 수 있습니다. 지정하지 않은 상단 슬롯은 잠겨 있습니다. 기본적으로 플레이어 인벤토리에서 shift 이동·더블클릭 모으기는 차단되며, `lockPlayerInventory()`는 플레이어 인벤토리 클릭도 모두 차단합니다. 클릭·열기·닫기 핸들러 예외는 로그에 기록되고 GUI 동작은 계속됩니다. `GuiClick.close`, `back`, `open`은 인벤토리 이벤트 도중의 조작을 피하기 위해 다음 틱에 실행됩니다.
+
+### YAML GUI
+
+`SnowConfig.gui(path)` 또는 `SnowGui.fromConfig(plugin, section)`으로 GUI를 만들 수 있습니다. `SnowRegistry.guis().define(config, path)`는 GUI를 등록하고 설정 reload 시 다시 생성합니다. 예를 들어 `guis.yml`에 다음과 같이 정의할 수 있습니다.
+
+```yaml
+shop:
+  title: "<gold>상점"
+  rows: 3
+  border:
+    material: BLUE_STAINED_GLASS_PANE
+    name: " "
+  items:
+    welcome:
+      slot: 13
+      material: EMERALD
+      name: "<green>환영합니다, <player>"
+      lore:
+        - "<gray>클릭하면 메시지를 보냅니다"
+      actions:
+        - "message <green>상점에 오신 것을 환영합니다!"
+  pagination:
+    slots: "10-16"
+    items:
+      first:
+        material: DIAMOND
+        name: "<aqua>상품"
+  prev-page:
+    slot: 18
+    material: ARROW
+    name: "<yellow>이전"
+  next-page:
+    slot: 26
+    material: ARROW
+    name: "<yellow>다음"
+  close-button:
+    slot: 22
+    material: BARRIER
+    name: "<red>닫기"
+```
+
+아이템 설정은 `material`, `amount`, `name`, `item-name`, `lore`, `enchantments`, `flags`, `hide-all`, `unbreakable`, `glow`, `custom-model-data`, `item-model`, `max-stack-size`, `rarity`, `damage`, `repair-cost`, `color`, `skull-texture`, `potion`, `attributes`를 지원합니다. `enchantments`는 `이름: 레벨` 맵이고, `attributes`는 `attribute`, `amount`, 선택적 `operation`·`slot` 필드를 가진 목록입니다. 슬롯 지정은 `slot`, `slots`(숫자 또는 범위), `area`(시작·끝 슬롯), `position: [행, 열]`, `row`, `column`을 사용할 수 있습니다. `pattern`과 `ingredients`를 이용해 문자 레이아웃을 정의할 수도 있습니다.
+
+GUI YAML의 주요 옵션에는 `fill`, `border`, `fill-empty`, `editable`, `lock-player-inventory`, `refresh`, `click-cooldown`, `click-sound`, `parent`, `prev-page`, `next-page`, `back-button`, `close-button`, `on-open`, `on-close`와 `actions`·`left-actions`·`right-actions`·`shift-left-actions`·`shift-right-actions`·`middle-actions`가 있습니다. 목록형 `pagination.source`는 `SnowRegistry.guis().source(plugin, name, source)`로 제공자를 등록해 연결할 수 있습니다.
+
+SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습니다. `command`와 `console` 인자에는 플레이어 placeholder를 사용할 수 있고, `message`·`actionbar`·`title`은 플레이어 context의 placeholder를 적용한 MiniMessage 텍스트로 처리됩니다.
+
+| Action | 사용법 | 동작 |
+| --- | --- | --- |
+| `close` | `close` | 클릭 창 또는 플레이어 인벤토리를 닫음 |
+| `back` | `back` | 부모 GUI로 돌아감(클릭 handler에서 사용) |
+| `refresh` | `refresh` | 현재 GUI 다시 그림(클릭 handler에서 사용) |
+| `next-page` / `prev-page` | `next-page` | 페이지 이동(클릭 handler에서 사용) |
+| `open` | `open shop` 또는 `open other:shop` | 이 플러그인 또는 지정 플러그인의 GUI를 엶 |
+| `message` | `message <green>안녕하세요` | 플레이어 채팅 메시지 전송 |
+| `actionbar` | `actionbar <yellow>알림` | 플레이어 action bar 전송 |
+| `title` | `title 제목\|부제목` | 플레이어 제목 전송; 부제목은 생략 가능 |
+| `sound` | `sound ui.button.click [volume] [pitch]` | 플레이어 위치에서 Bukkit sound 재생 |
+| `command` | `command spawn` | 플레이어 권한으로 명령 실행; 앞의 `/`는 선택 |
+| `console` | `console say <player> joined` | console sender로 명령을 예약 실행 |
+
+`actions` 배열에는 임의의 등록 action을 순서대로 넣을 수 있습니다. 사용자 정의 action은 `SnowRegistry.actions().register(plugin, "myplugin:action", (context, args) -> { ... })`처럼 등록하며, action 이름은 전역에서 고유해야 합니다.
+
+## 레지스트리와 영속 저장
+
+레지스트리는 등록된 기능을 관리하는 공용 저장소입니다. 키 비교는 대소문자를 구분하지 않습니다. 명령어·설정·GUI는 플러그인 소유 키(`plugin:key`)를 사용해 이름 충돌을 분리하고, 사용자 정의 registry·액션·치환자 키는 전역으로 유일해야 합니다. 플러그인 비활성화 시 해당 플러그인이 소유한 항목이 자동 해제됩니다.
+
+사용자 정의 타입은 `Snow.get().custom(id, type, keyOf)`로 registry를 생성합니다. 같은 `id`를 다시 요청하면 같은 registry 인스턴스를 돌려주며, 기존과 다른 타입을 지정하면 예외가 발생합니다.
+
+```java
+record PlayerProfile(String name, int level) {}
+
+CustomRegistry<PlayerProfile> profiles = Snow.get().custom(
+        "profiles", PlayerProfile.class, PlayerProfile::name);
+
+profiles.persist(this, "profiles.yml", RegistrySerializer.record(PlayerProfile.class))
+        .autoSave(this, 20 * 60);
+
+profiles.register(this, new PlayerProfile("Alex", 12));
+profiles.save(this);
+```
+
+`persist`는 `<plugin data folder>/<fileName>`의 YAML을 불러오고, `RegistrySerializer`는 값과 YAML 호환 `Map<String, Object>` 사이의 변환을 맡습니다. `RegistrySerializer.record`는 record 구성요소 중 기본형, 문자열, enum, UUID, 리스트·맵을 지원합니다. Bukkit `ConfigurationSerializable` 타입에는 `RegistrySerializer.serializable`을 사용할 수 있으며, 해당 타입 등록은 Bukkit 요구사항을 따릅니다. `autoSave` 주기는 틱 단위이며 파일 쓰기는 비동기입니다. 플러그인 비활성화 시 저장된 값을 먼저 기록한 다음 해당 소유 항목을 정리합니다.
+
+## 이벤트와 스케줄러
+
+람다 기반 이벤트 구독 예시:
+
+```java
+EventSubscription subscription = Snow.get()
+        .listen(this, PlayerJoinEvent.class)
+        .priority(EventPriority.MONITOR)
+        .handle(event -> SnowText.of("<green>환영합니다, <name>!")
+                .with("name", event.getPlayer().getName())
+                .send(event.getPlayer()));
+
+// 직접 구독을 해제해야 할 때
+subscription.unsubscribe();
+```
+
+`filter(predicate)`, `ignoreCancelled()`, `once()`를 builder에 추가할 수 있습니다. `SnowEvents.on(plugin, Event.class, handler)`는 단순 구독 편의 메서드입니다. Kotlin에서는 `Plugin.listen<E> { ... }`와 `Listener.unregister()` 확장 함수를 사용할 수 있습니다.
+
+`SnowScheduler.of(plugin)`은 `global()`, `async()`, `region(location)`, `entity(entity)` executor를 제공합니다. 지연과 반복 주기는 모두 틱 단위입니다. Folia에서 월드·엔티티 상태를 다룰 때는 해당 대상의 `region` 또는 `entity` executor를 사용하고, 임의의 비동기 executor에서 Bukkit API를 호출하지 마세요. `runOwned(entity, task)`와 `runOwned(location, task)`는 현재 실행 위치가 소유 스레드가 아니면 작업을 적절한 executor로 전달합니다. 서버 종료 또는 플러그인 비활성화 때 플러그인 소유 scheduler의 작업은 취소됩니다.
+
+## 쿨다운
+
+`Snow.get().cooldowns(id)`는 ID별 독립 쿨다운 저장소를 돌려줍니다. 보통 UUID를 플레이어 식별자로 사용합니다. `tryUse(uuid, duration)`은 사용 가능할 때 즉시 쿨다운을 설정하고 `true`를 반환하며, 아직 대기 중이면 `false`를 반환합니다. 남은 시간은 `remaining`, 상태는 `isReady`, 초기화는 `reset` 또는 `resetAll`로 처리합니다.
+
+## Kotlin DSL
+
+`snowlib-api`에는 Kotlin 확장 DSL이 포함되어 있습니다. 아래 import를 추가하면 명령어 등록을 DSL 스타일로 쓸 수 있습니다.
+
+```kotlin
+import io.github.lumpq.snowlib.kotlin.*
+
+override fun onEnable() {
+    command("hello") {
+        description("플레이어에게 인사합니다")
+        val target = player("target")
+        runs {
+            reply("안녕하세요, ${target().name}님!")
+        }
+    }
+}
+```
+
+추가 확장에는 `Plugin.snowConfig`, `SnowConfig.value` delegate, `Plugin.listen`, `Plugin.global`·`Plugin.async`, `Entity.executor`, `Location.executor`, `SnowExecutor.later`·`every`, `String.mini`, `SnowText.vars`, `Plugin.placeholder`, `item`, `snowItem`, `ItemStack.edit`, `Plugin.gui`가 있습니다. 기간 기반 scheduling DSL은 Kotlin `Duration`을 사용하며 틱 단위로 변환됩니다.
+
+## 내장 관리 기능
+
+SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관리 명령을 제공합니다.
+
+| 명령 | 설명 |
+| --- | --- |
+| `/snowlib info` | 플랫폼 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
+| `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
+| `/snowlib save` | 저장 설정된 사용자 registry 저장 |
+| `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
+
+## 개발 및 검증
+
+전체 프로젝트는 Gradle 멀티 프로젝트입니다. 기본 검증 명령은 다음과 같습니다.
+
+```shell
+./gradlew build
+```
+
+현재 저장소에는 별도 테스트 소스가 포함되어 있지 않으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.

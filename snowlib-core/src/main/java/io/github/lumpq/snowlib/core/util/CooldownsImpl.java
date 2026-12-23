@@ -1,0 +1,47 @@
+package io.github.lumpq.snowlib.core.util;
+
+import io.github.lumpq.snowlib.util.Cooldowns;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public final class CooldownsImpl implements Cooldowns {
+    private final Map<UUID, Long> until = new HashMap<>();
+
+    @Override
+    public synchronized boolean tryUse(UUID id, Duration duration) {
+        long now = System.currentTimeMillis();
+        Long end = until.get(id);
+        if (end != null && end > now) return false;
+        until.put(id, now + duration.toMillis());
+        return true;
+    }
+
+    @Override
+    public synchronized boolean isReady(UUID id) {
+        return remaining(id).isZero();
+    }
+
+    @Override
+    public synchronized Duration remaining(UUID id) {
+        Long end = until.get(id);
+        if (end == null) return Duration.ZERO;
+        long left = end - System.currentTimeMillis();
+        if (left <= 0) {
+            until.remove(id); // 지난 항목은 여기서 정리
+            return Duration.ZERO;
+        }
+        return Duration.ofMillis(left);
+    }
+
+    @Override
+    public synchronized void reset(UUID id) {
+        until.remove(id);
+    }
+
+    @Override
+    public synchronized void resetAll() {
+        until.clear();
+    }
+}

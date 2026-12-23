@@ -1,0 +1,197 @@
+package io.github.lumpq.snowlib;
+
+import io.github.lumpq.snowlib.command.Commands;
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.event.EventBuilder;
+import io.github.lumpq.snowlib.gui.SnowGui;
+import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.registry.ActionRegistry;
+import io.github.lumpq.snowlib.registry.CommandRegistry;
+import io.github.lumpq.snowlib.registry.ConfigRegistry;
+import io.github.lumpq.snowlib.registry.CustomRegistry;
+import io.github.lumpq.snowlib.registry.GuiRegistry;
+import io.github.lumpq.snowlib.registry.PlaceholderRegistry;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.Cooldowns;
+import java.util.Collection;
+import java.util.function.Function;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.event.Event;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * SnowLibrary의 공개 서비스 진입점입니다.
+ *
+ * <p>서버에서 SnowLibrary 플러그인이 활성화된 뒤 {@link #get()}으로 서비스에 접근할 수 있습니다.
+ * 플러그인별 리소스나 등록 항목을 만드는 메서드에는 해당 플러그인의 {@link Plugin}을 전달해야 하며,
+ * 소유 플러그인이 비활성화되면 라이브러리가 관련 작업과 등록 항목을 정리합니다.
+ *
+ * <p>대부분의 기능은 이 인터페이스의 팩토리 또는 각 API 타입의 정적 편의 메서드로 사용할 수 있습니다.
+ */
+@SuppressWarnings("unused")
+public interface Snow {
+    /**
+     * 현재 서버에 설치된 SnowLibrary의 서비스 인스턴스를 반환합니다.
+     *
+     * @return 활성화된 SnowLibrary 서비스
+     * @throws IllegalStateException SnowLibrary가 아직 활성화되지 않았거나 이미 비활성화된 경우
+     */
+    static Snow get() {
+        return SnowProvider.get();
+    }
+
+    /**
+     * 지정한 플러그인에 귀속된 스케줄러를 반환합니다.
+     *
+     * <p>플러그인이 비활성화될 때 해당 스케줄러에 등록된 작업은 취소됩니다.
+     *
+     * @param owner 작업을 소유할 플러그인
+     * @return 플러그인 범위 스케줄러
+     */
+    SnowScheduler scheduler(Plugin owner);
+
+    /**
+     * 명령어 등록 및 조회용 registry를 반환합니다.
+     *
+     * @return command registry
+     */
+    CommandRegistry commands();
+
+    /**
+     * 설정 파일 registry를 반환합니다.
+     *
+     * @return config registry
+     */
+    ConfigRegistry configs();
+
+    /**
+     * MiniMessage 치환자 registry를 반환합니다.
+     *
+     * @return placeholder registry
+     */
+    PlaceholderRegistry placeholders();
+
+    /**
+     * GUI registry 및 GUI 데이터 공급자 registry를 반환합니다.
+     *
+     * @return GUI registry
+     */
+    GuiRegistry guis();
+
+    /**
+     * YAML GUI에서 실행할 액션 registry를 반환합니다.
+     *
+     * @return action registry
+     */
+    ActionRegistry actions();
+
+    /**
+     * 지정 ID의 사용자 정의 registry를 가져오거나 생성합니다.
+     *
+     * <p>같은 ID를 다시 요청하면 기존 인스턴스를 반환합니다. ID가 이미 다른 타입으로 생성된 경우
+     * {@link IllegalStateException}이 발생합니다. 생성된 registry는 여러 플러그인이 공유하므로
+     * 항목 키는 registry 전체에서 고유해야 합니다.
+     *
+     * @param id registry의 전역 ID
+     * @param type 저장할 값의 런타임 타입
+     * @param keyOf 값에서 registry 키를 추출하는 함수
+     * @param <T> 저장할 값의 타입
+     * @return 동일 ID에 해당하는 타입화 registry
+     */
+    <T> CustomRegistry<T> custom(String id, Class<T> type, Function<T, String> keyOf);
+
+    /**
+     * 현재 생성된 사용자 정의 registry의 읽기 전용 스냅샷을 반환합니다.
+     *
+     * @return custom registry 목록
+     */
+    Collection<CustomRegistry<?>> customRegistries();
+
+    /**
+     * 새 명령어 빌더를 생성합니다. 생성만으로는 서버 명령어로 등록되지 않습니다.
+     *
+     * @param name 명령어 이름
+     * @return 구성 가능한 명령어 빌더
+     */
+    Commands command(String name);
+
+    /**
+     * 지정 플러그인의 데이터 폴더에 YAML 설정 객체를 생성합니다.
+     * 설정을 읽고 registry에 등록하려면 반환 객체에서 {@link SnowConfig#load()}를 호출하세요.
+     *
+     * @param plugin 설정 파일을 소유할 플러그인
+     * @param fileName 데이터 폴더 기준 파일명 또는 상대 경로
+     * @return 아직 load되지 않은 설정 객체
+     */
+    SnowConfig config(Plugin plugin, String fileName);
+
+    /**
+     * 지정한 MiniMessage 템플릿으로 텍스트 객체를 생성합니다.
+     *
+     * @param mini MiniMessage 템플릿
+     * @return 변수 치환 및 출력을 지원하는 텍스트 객체
+     */
+    SnowText text(String mini);
+
+    /**
+     * 새 아이템 builder를 생성합니다.
+     *
+     * @param material 새 아이템의 재료
+     * @return 해당 재료로 시작하는 아이템 builder
+     */
+    SnowItem item(Material material);
+
+    /**
+     * 기존 스택을 복사해 수정할 아이템 빌더를 생성합니다.
+     *
+     * @param item 복사할 아이템
+     * @return 원본과 분리된 아이템 빌더
+     */
+    SnowItem item(ItemStack item);
+
+    /**
+     * MiniMessage 제목을 사용하는 chest GUI 빌더를 생성합니다.
+     *
+     * @param plugin GUI와 예약 작업을 소유할 플러그인
+     * @param title GUI 제목 템플릿
+     * @return 구성 가능한 GUI
+     */
+    SnowGui gui(Plugin plugin, String title);
+
+    /**
+     * YAML 설정 구역에서 GUI를 생성합니다. 이 메서드는 GUI를 registry에 등록하지 않습니다.
+     *
+     * @param plugin GUI와 액션의 소유 플러그인
+     * @param section GUI 설정이 들어 있는 구역
+     * @return 설정으로 구성된 GUI
+     */
+    SnowGui gui(Plugin plugin, ConfigurationSection section);
+
+    /**
+     * Bukkit listener 클래스를 만들지 않고 이벤트 구독 빌더를 생성합니다.
+     *
+     * @param plugin 이벤트 listener를 소유할 플러그인
+     * @param type 구독할 이벤트 클래스
+     * @param <E> 이벤트 타입
+     * @return 우선순위와 필터 등을 구성할 이벤트 빌더
+     */
+    <E extends Event> EventBuilder<E> listen(Plugin plugin, Class<E> type);
+
+    /**
+     * 지정 ID의 쿨다운 저장소를 가져오거나 생성합니다.
+     *
+     * @param id 서로 독립된 저장소를 구분하는 ID
+     * @return 해당 ID의 쿨다운 저장소
+     */
+    Cooldowns cooldowns(String id);
+
+    /**
+     * 시작 시 감지된 서버 플랫폼을 반환합니다.
+     *
+     * @return 감지된 플랫폼
+     */
+    Platform platform();
+}
