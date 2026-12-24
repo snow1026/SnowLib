@@ -6,8 +6,10 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Material;
 import org.bukkit.Particle;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 /**
@@ -132,6 +134,60 @@ public interface SnowPack {
      * @throws IllegalArgumentException 플레이어에게 적용하려는 경우
      */
     void applyMob(Entity entity, MobTexture texture);
+
+    /**
+     * 몹 모델의 애니메이션을 재생하거나 멈춥니다. 보통 {@link MobTexture#play(Entity, String)}를 사용하세요.
+     *
+     * @param entity 모델이 적용된 엔티티
+     * @param animation 재생할 이름; {@code null}이면 요청한 재생을 멈춤
+     * @return 처리했으면 {@code true}
+     */
+    boolean playMob(Entity entity, String animation);
+
+    /**
+     * 새 블록을 등록합니다. 보통 {@link CustomBlock}을 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source PNG 또는 모델을 읽을 곳
+     * @param options 이름과 드롭; {@code null}이면 같은 이름의 yml을 따름
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 지원하지 않는 파일이거나 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerCustomBlock(Plugin plugin, String name, TextureSource source, CustomBlock.Options options);
+
+    /**
+     * 팩에 들어 있는 새 블록을 반환합니다.
+     *
+     * @return 이름순 목록
+     */
+    List<CustomBlock> customBlocks();
+
+    /**
+     * 새 블록을 설치하는 아이템을 만듭니다. 보통 {@link CustomBlock#item(int)}을 사용하세요.
+     *
+     * @param block 만들 블록
+     * @param amount 개수
+     * @return 설치용 아이템
+     */
+    ItemStack customBlockItem(CustomBlock block, int amount);
+
+    /**
+     * 그 자리의 새 블록을 확인합니다. 보통 {@link CustomBlock#at(Block)}을 사용하세요.
+     *
+     * @param block 확인할 블록
+     * @return 새 블록; 아니면 {@code null}
+     */
+    CustomBlock customBlockAt(Block block);
+
+    /**
+     * 새 블록을 설치하거나 드롭 없이 제거합니다.
+     *
+     * @param block 바꿀 위치
+     * @param value 설치할 블록; {@code null}이면 그 자리의 새 블록을 제거
+     * @return 바꾸었으면 {@code true}
+     */
+    boolean placeCustomBlock(Block block, CustomBlock value);
 
     /**
      * 소리를 등록합니다. 보통 {@link PackSound}를 사용하세요.

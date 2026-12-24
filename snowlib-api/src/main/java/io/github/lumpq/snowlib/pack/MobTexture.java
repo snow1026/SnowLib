@@ -13,7 +13,10 @@ import org.bukkit.plugin.Plugin;
  * MobTexture.clear(entity);
  * }</pre>
  *
- * <p>모델은 몹이 보는 방향을 따라 돌지만 걷기 같은 애니메이션은 아직 없습니다. 적용 정보는 몹에 저장되므로 청크가 다시
+ * <p>bbmodel에 애니메이션이 있으면 재생합니다. 이름이 {@code idle}과 {@code walk}인 것은 서 있을 때와 움직일 때,
+ * {@code attack}은 공격할 때 자동으로 재생되고, 나머지는 {@link #play(Entity, String)}로 재생합니다.
+ *
+ * <p>모델은 몹이 보는 방향을 따라 돕니다. 적용 정보는 몹에 저장되므로 청크가 다시
  * 로드되거나 서버가 재시작되어도 유지됩니다.
  *
  * <p>모델을 태운 상태에서는 Bukkit의 {@code Entity.teleport}가 실패할 수 있습니다. 순간이동하려면 먼저 {@link #clear(Entity)}를
@@ -79,6 +82,28 @@ public record MobTexture(String id) implements Texture {
      */
     public void apply(Entity entity) {
         SnowProvider.get().pack().applyMob(entity, this);
+    }
+
+    /**
+     * 몹의 모델에서 애니메이션을 처음부터 재생합니다. 한 번만 재생하는 애니메이션이 끝나면 걷기나 서 있기로 돌아가고,
+     * 반복하거나 끝에서 멈추는 애니메이션은 {@link #stop(Entity)}을 호출할 때까지 유지됩니다.
+     * 몹을 소유한 스레드에서 호출해야 합니다.
+     *
+     * @param entity 모델이 적용된 엔티티
+     * @param animation bbmodel의 애니메이션 이름(소문자); {@code animation.golem.roar}는 {@code roar}
+     * @return 재생을 시작했으면 {@code true}; 모델이나 애니메이션이 없으면 {@code false}
+     */
+    public static boolean play(Entity entity, String animation) {
+        return SnowProvider.get().pack().playMob(entity, java.util.Objects.requireNonNull(animation, "animation"));
+    }
+
+    /**
+     * {@link #play(Entity, String)}로 재생한 애니메이션을 멈추고 걷기나 서 있기로 돌아갑니다.
+     *
+     * @param entity 모델이 적용된 엔티티
+     */
+    public static void stop(Entity entity) {
+        SnowProvider.get().pack().playMob(entity, null);
     }
 
     /**

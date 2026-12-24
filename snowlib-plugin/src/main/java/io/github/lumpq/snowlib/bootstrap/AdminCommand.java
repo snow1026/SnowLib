@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
@@ -83,7 +84,24 @@ final class AdminCommand {
 
     private static void pack(Commands command) {
         var viewer = Arguments.player("대상").optional();
+        var block = Arguments.string("블록").suggests(ctx -> Snow.get().pack().customBlocks().stream().map(CustomBlock::id).toList());
+        var amount = Arguments.integer("개수", 1, 64).optional(sender -> 1);
         command.description("서버 리소스팩 관리")
+                .sub("block", sub -> sub
+                        .description("새 블록 아이템 받기")
+                        .playerOnly()
+                        .argument(block)
+                        .argument(amount)
+                        .executes(ctx -> {
+                            CustomBlock found = Snow.get().pack().customBlocks().stream()
+                                    .filter(value -> value.id().equals(ctx.get(block)) || value.id().endsWith(":" + ctx.get(block))).findFirst().orElse(null);
+                            if (found == null) {
+                                ctx.reply("&c없는 블록: " + ctx.get(block));
+                                return;
+                            }
+                            ctx.player().getInventory().addItem(found.item(ctx.get(amount)));
+                            ctx.reply("&a" + found.id() + " " + ctx.get(amount) + "개를 받았습니다.");
+                        }))
                 .sub("build", sub -> sub
                         .description("리소스팩 다시 만들기")
                         .executes(ctx -> {

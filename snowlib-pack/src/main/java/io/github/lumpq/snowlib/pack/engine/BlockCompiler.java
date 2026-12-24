@@ -5,13 +5,15 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** 블록 모델과 바닐라 blockstate를 만듦 */
 final class BlockCompiler {
     private BlockCompiler() {}
 
-    static void compile(PackInput input, PackTarget target, Map<String, byte[]> files) {
+    static void compile(PackInput input, PackTarget target, IdLock ids, Map<String, byte[]> files) {
         Map<String, String> owners = new TreeMap<>();
         for (BlockAsset block : input.blocks().values()) {
             AssetId id = block.id();
@@ -29,6 +31,40 @@ final class BlockCompiler {
                 if (owner != null) input.report().warn(block.origin(), "'" + name + "' 블록은 이미 " + owner + "이(가) 바꾸고 있습니다.");
                 else files.put("assets/minecraft/blockstates/" + name + ".json", state);
             }
+        }
+        customBlocks(input, target, ids, files);
+    }
+
+    private static void customBlocks(PackInput input, PackTarget target, IdLock ids, Map<String, byte[]> files) {
+        if (input.customBlocks().isEmpty()) return;
+        JsonArray parts = new JsonArray();
+        Set<Integer> used = new TreeSet<>();
+        for (CustomBlockAsset block : input.customBlocks().values()) {
+            AssetId id = PackInput.blockItem(block.id());
+            int index;
+            try {
+                index = ids.block(block.id());
+            } catch (IllegalStateException e) {
+                input.report().warn(block.origin(), e.getMessage());
+                continue;
+            }
+            JsonObject model = block.model() != null ? ModelFixer.fix(block.model(), target, block.origin(), input.report()) : cube(reference(id));
+            files.put("assets/" + id.namespace() + "/models/block/" + id.path() + ".json", PackCompiler.json(model));
+            used.add(index);
+            JsonObject part = new JsonObject();
+            part.add("when", NoteState.of(index).condition());
+            part.add("apply", choices(List.of(reference(id)), 0, 0, block.settings().randomRotation()));
+            parts.add(part);
+        }
+        JsonObject vanilla = new JsonObject();
+        vanilla.add("when", NoteState.vanilla(used));
+        vanilla.add("apply", choices(List.of("minecraft:block/note_block"), 0, 0, false));
+        parts.add(vanilla);
+        JsonObject root = new JsonObject();
+        root.add("multipart", parts);
+        String path = "assets/minecraft/blockstates/note_block.json";
+        if (files.put(path, PackCompiler.json(root)) != null) {
+            input.report().warn("custom-blocks", "새 블록이 노트블록을 사용하므로 note_block의 모양을 바꾸는 설정은 무시합니다.");
         }
     }
 

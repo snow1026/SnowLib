@@ -34,13 +34,14 @@ public final class AssetLoader {
 
     // ---- 폴더 ----
     public static final List<String> FOLDERS = List.of(
-            "items", "blocks", "mobs", "armor", "gui", "font", "sounds", "lang", "particles", "vanilla", "shaders");
+            "items", "blocks", "custom-blocks", "mobs", "armor", "gui", "font", "sounds", "lang", "particles", "vanilla", "shaders");
 
     /** 종류별 폴더 하나를 읽음. 폴더가 없으면 건너뜀 */
     public void folder(String kind, Path root, String namespace) throws IOException {
         switch (kind) {
             case "items" -> items(root, namespace);
             case "blocks" -> blocks(root, namespace);
+            case "custom-blocks" -> customBlocks(root, namespace);
             case "mobs" -> mobs(root, namespace);
             case "armor" -> armor(root, namespace);
             case "gui" -> guis(root, namespace);
@@ -69,6 +70,15 @@ public final class AssetLoader {
         Set<String> used = new HashSet<>();
         listing.models().forEach((stem, path) -> used.addAll(block(files, path, namespace, stem, null)));
         for (String path : unused(files, listing, used)) block(files, path, namespace, stem(path), null);
+    }
+
+    /** PNG나 모델 하나가 새 블록 하나가 됨 */
+    public void customBlocks(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        Listing listing = listing(root);
+        Set<String> used = new HashSet<>();
+        listing.models().forEach((stem, path) -> used.addAll(customBlock(files, path, namespace, stem, null)));
+        for (String path : unused(files, listing, used)) customBlock(files, path, namespace, stem(path), null);
     }
 
     /** 모델은 새 몹 모델이 되고, 나머지 PNG는 textures/entity 아래의 바닐라 텍스처를 교체함 */
@@ -220,17 +230,58 @@ public final class AssetLoader {
         return used;
     }
 
+    /** settings가 null이면 같은 이름의 yml을 따름 */
+    public Set<String> customBlock(Source files, String path, String namespace, String name, CustomBlockAsset.Settings settings) {
+        Set<String> used = new HashSet<>();
+        attempt(path, () -> {
+            AssetId id = AssetId.of(namespace, name);
+            CustomBlockAsset.Settings options = settings;
+            if (options == null) {
+                Map<?, ?> map = settings(files, stem(path));
+                String drop = map.get("drop") == null ? null : key(map.get("drop"));
+                options = new CustomBlockAsset.Settings(map.get("name") == null ? null : String.valueOf(map.get("name")),
+                        drop == null || drop.equals("self") ? null : drop.equals("none") ? "" : drop,
+                        map.get("amount") == null ? 1 : integer(map.get("amount")), Boolean.TRUE.equals(map.get("random-rotation")));
+            }
+            input.add(new CustomBlockAsset(id, appearance(files, path, PackInput.blockItem(id), "block", used), options, path));
+        });
+        return used;
+    }
+
     public Set<String> mob(Source files, String path, String namespace, String name) {
         Set<String> used = new HashSet<>();
         attempt(path, () -> {
             AssetId id = AssetId.of(namespace, name);
             AssetId item = PackInput.mobItem(id);
             if (hasExtension(path, ".png")) throw new IOException("몹 모델은 bbmodel 또는 JSON이어야 합니다.");
+            if (hasExtension(path, ".bbmodel") && rig(files, path, id, item)) return;
             JsonObject model = appearance(files, path, item, "item", used);
             double scale = MobModel.fit(Objects.requireNonNull(model));
-            input.addMob(id, new ItemAsset(item, model, false, ItemAsset.DEFAULT_MATERIALS, path), scale);
+            input.addMob(id, List.of(new ItemAsset(item, model, false, ItemAsset.DEFAULT_MATERIALS, path)), MobRig.still(item, scale), path);
         });
         return used;
+    }
+
+    /** 움직임이 있는 bbmodel은 뼈대마다 모델을 따로 만듦. 움직임이 없으면 false */
+    private boolean rig(Source files, String path, AssetId id, AssetId item) throws IOException {
+        String base = "item/" + item.path() + "_bb";
+        BbModel.Rig rig = BbModel.readRig(require(files, path), files, path.substring(0, path.lastIndexOf('/') + 1),
+                id.namespace() + ":" + base, input.report(), path);
+        if (rig == null) return false;
+        for (int i = 0; i < rig.textures().size(); i++) {
+            input.addTexture(id.namespace(), base + i, rig.textures().get(i).png(), rig.textures().get(i).animation());
+        }
+        List<ItemAsset> parts = new ArrayList<>();
+        List<MobRig.Bone> bones = new ArrayList<>();
+        for (BbModel.BonePart part : rig.bones()) {
+            AssetId model = part.model() == null ? null : new AssetId(item.namespace(), item.path() + "/" + bones.size());
+            double scale = model == null ? 1 : MobModel.fit(part.model());
+            if (model != null) parts.add(new ItemAsset(model, part.model(), false, ItemAsset.DEFAULT_MATERIALS, path));
+            bones.add(new MobRig.Bone(part.name(), part.parent(), part.pivot(), part.rotation(), model, scale));
+        }
+        if (parts.size() > 40) input.report().warn(path, "움직이는 부분이 " + parts.size() + "개입니다. 몹마다 엔티티가 그만큼 생기므로 뼈대를 줄이는 것이 좋습니다.");
+        input.addMob(id, parts, new MobRig(List.copyOf(bones), rig.animations()), path);
+        return true;
     }
 
     /** 내용을 읽는 함수. 파일이 없으면 null */
@@ -369,12 +420,13 @@ public final class AssetLoader {
             String base = reference.substring(reference.lastIndexOf('/') + 1);
             Set<String> candidates = new LinkedHashSet<>(List.of(folder + reference, reference, folder + base));
             if (reference.startsWith(kind + "/")) candidates.add(reference.substring(kind.length() + 1));
+            // 몹과 새 블록은 팩 안에서 전용 폴더를 사용함
+            String own = Stream.of(PackInput.MOB_FOLDER, PackInput.BLOCK_FOLDER).filter(id.path()::startsWith).findFirst().orElse("");
             boolean found = false;
             for (String candidate : candidates) {
                 byte[] data = files.read(prefix + candidate + ".png");
                 if (data == null) continue;
-                String folderInPack = id.path().startsWith(PackInput.MOB_FOLDER) && !candidate.startsWith(PackInput.MOB_FOLDER) ? PackInput.MOB_FOLDER : "";
-                AssetId texture = AssetId.of(id.namespace(), folderInPack + candidate);
+                AssetId texture = AssetId.of(id.namespace(), own + candidate);
                 textures.addProperty(key, texture.namespace() + ":" + kind + "/" + texture.path());
                 used.add(prefix + candidate);
                 input.addTexture(texture.namespace(), kind + "/" + texture.path(), png(data), files.read(prefix + candidate + ".png.mcmeta"));

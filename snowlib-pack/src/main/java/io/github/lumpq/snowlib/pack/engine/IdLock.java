@@ -21,6 +21,7 @@ public final class IdLock {
     private final Path file;
     private final Map<String, Integer> items = new TreeMap<>();
     private final Map<String, Integer> glyphs = new TreeMap<>();
+    private final Map<String, Integer> blocks = new TreeMap<>();
     private boolean changed;
 
     private IdLock(Path file) {
@@ -36,6 +37,7 @@ public final class IdLock {
             if (root instanceof Map<?, ?> map) {
                 read(map.get("items"), lock.items);
                 read(map.get("glyphs"), lock.glyphs);
+                read(map.get("blocks"), lock.blocks);
             }
         } catch (RuntimeException e) {
             throw new IOException(file.getFileName() + " 파일을 읽을 수 없습니다. 내용을 고치거나 파일을 삭제하세요.", e);
@@ -58,6 +60,17 @@ public final class IdLock {
     /** 같은 이름의 GUI 이미지와 번호가 겹치지 않도록 구분해서 저장함 */
     public synchronized int icon(AssetId id) { return character("icon " + id); }
 
+    /** 새 블록의 상태 번호 */
+    public synchronized int block(AssetId id) {
+        if (!blocks.containsKey(id.toString()) && !blocks.isEmpty() && Collections.max(blocks.values()) + 1 >= NoteState.COUNT) {
+            throw new IllegalStateException("새 블록은 지운 것을 포함해 " + NoteState.COUNT + "개까지 만들 수 있습니다.");
+        }
+        return assign(blocks, id.toString(), 0);
+    }
+
+    /** 이미 배정한 상태 번호. 없으면 null */
+    public synchronized Integer knownBlock(AssetId id) { return blocks.get(id.toString()); }
+
     private int character(String key) {
         int value = assign(glyphs, key, FIRST_GLYPH);
         if (value > LAST_GLYPH) throw new IllegalStateException("GUI 이미지와 글리프가 너무 많아 글리프 번호를 배정할 수 없습니다.");
@@ -78,7 +91,8 @@ public final class IdLock {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("items", new LinkedHashMap<>(items));
         root.put("glyphs", new LinkedHashMap<>(glyphs));
-        PackZip.replace(file, ("# 자동 생성 파일입니다. 지우면 이미 지급한 아이템의 모양이 바뀔 수 있습니다.\n"
+        root.put("blocks", new LinkedHashMap<>(blocks));
+        PackZip.replace(file, ("# 자동 생성 파일입니다. 지우면 이미 지급한 아이템과 설치한 블록의 모양이 바뀔 수 있습니다.\n"
                 + new Yaml().dumpAsMap(root)).getBytes(StandardCharsets.UTF_8));
         changed = false;
     }

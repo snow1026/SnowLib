@@ -9,12 +9,14 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
-/** Blockbench 프로젝트(.bbmodel)를 Java 모델 JSON으로 바꿈. 큐브만 지원하고 모델 애니메이션은 무시함 */
+/** Blockbench 프로젝트(.bbmodel)를 Java 모델 JSON으로 바꿈. 큐브만 지원함 */
 final class BbModel {
     private static final Set<String> JAVA_FORMATS = Set.of("java_block", "java_block_item");
     private static final Set<String> IGNORED = Set.of("locator", "null_object", "camera", "bounding_box");
@@ -24,6 +26,11 @@ final class BbModel {
     record Texture(byte[] png, byte[] animation) {}
 
     record Result(JsonObject model, List<Texture> textures) {}
+
+    /** @param model 이 뼈대에 붙은 큐브의 모델; 큐브가 없으면 null */
+    record BonePart(String name, int parent, double[] pivot, double[] rotation, JsonObject model) {}
+
+    record Rig(List<BonePart> bones, Map<String, MobAnimation> animations, List<Texture> textures) {}
 
     /** x → rotation·x + move */
     private record Transform(double[][] rotation, double[] move) {
@@ -103,12 +110,20 @@ final class BbModel {
         return new BbModel(parsed.getAsJsonObject(), files, folder, textureBase, report, origin).convert();
     }
 
-    private Result convert() throws IOException {
-        String format = root.get("meta") instanceof JsonObject meta ? string(meta, "model_format", "") : "";
-        for (JsonElement group : array(root, "groups")) groups.put(string(group.getAsJsonObject(), "uuid", ""), group.getAsJsonObject());
-        walk(array(root, "outliner"), Transform.NONE, true);
+    /** 움직임이 있는 모델을 뼈대별로 나눔. 움직임이 없으면 null */
+    static Rig readRig(byte[] data, AssetLoader.Source files, String folder, String textureBase, PackReport report, String origin) throws IOException {
+        JsonElement parsed = JsonParser.parseString(new String(data, StandardCharsets.UTF_8));
+        if (!parsed.isJsonObject() || array(parsed.getAsJsonObject(), "animations").isEmpty()) return null;
+        return new BbModel(parsed.getAsJsonObject(), files, folder, textureBase, report, origin).rig();
+    }
 
-        List<Texture> textures = new ArrayList<>();
+    /** Java 이외의 형식은 x, z의 중심이 0이고, Java 모델은 8임 */
+    private double shift() {
+        return JAVA_FORMATS.contains(root.get("meta") instanceof JsonObject meta ? string(meta, "model_format", "") : "") ? 0 : 8;
+    }
+
+    private JsonObject names(List<Texture> textures) throws IOException {
+        for (JsonElement group : array(root, "groups")) groups.put(string(group.getAsJsonObject(), "uuid", ""), group.getAsJsonObject());
         JsonObject names = new JsonObject();
         for (JsonElement element : array(root, "textures")) {
             int index = textures.size();
@@ -116,23 +131,140 @@ final class BbModel {
             names.addProperty(String.valueOf(index), textureBase + index);
         }
         if (!textures.isEmpty()) names.addProperty("particle", textureBase + 0);
+        return names;
+    }
 
-        // Java 이외의 형식은 x, z의 중심이 0이고, Java 모델은 8임
-        double shift = JAVA_FORMATS.contains(format) ? 0 : 8;
+    private static boolean usable(JsonObject cube) throws IOException {
+        String type = string(cube, "type", "cube");
+        if (IGNORED.contains(type) || !bool(cube, "export", true)) return false;
+        if (!type.equals("cube")) {
+            throw new IOException("'" + string(cube, "name", type) + "'은(는) " + type + "입니다. 리소스팩 모델은 큐브만 사용할 수 있습니다.");
+        }
+        return true;
+    }
+
+    private Result convert() throws IOException {
+        List<Texture> textures = new ArrayList<>();
+        JsonObject names = names(textures);
+        walk(array(root, "outliner"), Transform.NONE, true);
+        double[] shift = {shift(), 0, shift()};
         JsonArray elements = new JsonArray();
         for (JsonElement element : array(root, "elements")) {
             JsonObject cube = element.getAsJsonObject();
-            String type = string(cube, "type", "cube");
-            if (IGNORED.contains(type) || hidden.contains(string(cube, "uuid", "")) || !bool(cube, "export", true)) continue;
-            if (!type.equals("cube")) {
-                throw new IOException("'" + string(cube, "name", type) + "'은(는) " + type + "입니다. 리소스팩 모델은 큐브만 사용할 수 있습니다.");
-            }
-            JsonObject converted = cube(cube, shift, textures.size());
+            String uuid = string(cube, "uuid", "");
+            if (hidden.contains(uuid) || !usable(cube)) continue;
+            JsonObject converted = cube(cube, bones.getOrDefault(uuid, Transform.NONE), shift, textures.size());
             if (converted != null) elements.add(converted);
         }
         if (elements.isEmpty()) throw new IOException("표시할 큐브가 없습니다.");
-        if (!array(root, "animations").isEmpty()) report.warn(origin, "모델 애니메이션은 아직 지원하지 않아 멈춘 모습으로 만듭니다.");
+        if (!array(root, "animations").isEmpty()) report.warn(origin, "모델 애니메이션은 몹에서만 재생됩니다. 멈춘 모습으로 만듭니다.");
+        return new Result(model(names, elements), textures);
+    }
 
+    // ---- 뼈대와 움직임 ----
+    private Rig rig() throws IOException {
+        List<Texture> textures = new ArrayList<>();
+        JsonObject names = names(textures);
+        Map<String, JsonObject> cubes = new HashMap<>();
+        for (JsonElement element : array(root, "elements")) {
+            JsonObject cube = element.getAsJsonObject();
+            if (usable(cube)) cubes.put(string(cube, "uuid", ""), cube);
+        }
+        double shift = shift();
+        List<BonePart> parts = new ArrayList<>();
+        Map<String, Integer> indexes = new HashMap<>();
+        collect("root", "", array(root, "outliner"), -1, new double[] {8 - shift, 0, 8 - shift}, new double[3], cubes, names, textures.size(), parts, indexes);
+        if (parts.stream().allMatch(part -> part.model() == null)) throw new IOException("표시할 큐브가 없습니다.");
+
+        Map<String, MobAnimation> animations = new TreeMap<>();
+        for (JsonElement element : array(root, "animations")) {
+            MobAnimation animation = animation(element.getAsJsonObject(), indexes);
+            animations.put(animation.name(), animation);
+        }
+        return new Rig(parts, animations, textures);
+    }
+
+    /** 큐브는 뼈대의 회전 중심이 모델 한가운데(8, 8, 8)에 오도록 옮김 */
+    private void collect(String name, String uuid, JsonArray nodes, int parent, double[] pivot, double[] rotation, Map<String, JsonObject> cubes,
+                         JsonObject names, int textureCount, List<BonePart> parts, Map<String, Integer> indexes) {
+        int index = parts.size();
+        indexes.put(uuid, index);
+        parts.add(null);
+        double[] center = {8 - pivot[0], 8 - pivot[1], 8 - pivot[2]};
+        JsonArray elements = new JsonArray();
+        for (JsonElement node : nodes) {
+            if (node.isJsonPrimitive()) {
+                JsonObject cube = cubes.get(node.getAsString());
+                JsonObject converted = cube == null ? null : cube(cube, Transform.NONE, center, textureCount);
+                if (converted != null) elements.add(converted);
+                continue;
+            }
+            JsonObject entry = node.getAsJsonObject();
+            String id = string(entry, "uuid", "");
+            JsonObject group = groups.getOrDefault(id, entry);
+            if (!bool(group, "export", true)) continue;
+            collect(string(group, "name", "bone"), id, array(entry, "children"), index, vector(group, "origin"), vector(group, "rotation"),
+                    cubes, names, textureCount, parts, indexes);
+        }
+        double shift = shift();
+        parts.set(index, new BonePart(name, parent, new double[] {pivot[0] + shift, pivot[1], pivot[2] + shift}, rotation,
+                elements.isEmpty() ? null : model(names.deepCopy(), elements)));
+    }
+
+    private MobAnimation animation(JsonObject source, Map<String, Integer> indexes) {
+        String name = string(source, "name", "animation");
+        name = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT); // animation.golem.walk → walk
+        MobAnimation.Loop loop = switch (string(source, "loop", "once")) {
+            case "loop" -> MobAnimation.Loop.LOOP;
+            case "hold" -> MobAnimation.Loop.HOLD;
+            default -> MobAnimation.Loop.ONCE;
+        };
+        Map<Integer, MobAnimation.Track> tracks = new HashMap<>();
+        if (source.get("animators") instanceof JsonObject animators) {
+            for (String uuid : animators.keySet()) {
+                Integer bone = indexes.get(uuid);
+                if (bone == null || !(animators.get(uuid) instanceof JsonObject animator)) continue;
+                tracks.put(bone, new MobAnimation.Track(keys(animator, "rotation", name), keys(animator, "position", name), keys(animator, "scale", name)));
+            }
+        }
+        return new MobAnimation(name, number(source, "length", 0), loop, tracks);
+    }
+
+    private List<MobAnimation.Key> keys(JsonObject animator, String channel, String animation) {
+        // Blockbench 5부터 회전 x, y와 이동 x의 부호가 뒤집혀 저장됨
+        boolean old = !(root.get("meta") instanceof JsonObject meta) || !string(meta, "format_version", "4").matches("([5-9]|\\d{2,})(\\..*)?");
+        double[] sign = {1, 1, 1};
+        if (old && channel.equals("rotation")) sign = new double[] {-1, -1, 1};
+        if (old && channel.equals("position")) sign = new double[] {-1, 1, 1};
+        List<MobAnimation.Key> keys = new ArrayList<>();
+        for (JsonElement element : array(animator, "keyframes")) {
+            JsonObject key = element.getAsJsonObject();
+            JsonArray points = array(key, "data_points");
+            if (!string(key, "channel", "").equals(channel) || points.isEmpty()) continue;
+            String interpolation = string(key, "interpolation", "linear");
+            if (interpolation.equals("bezier")) report.warn(origin, "움직임 '" + animation + "'의 bezier 곡선은 직선으로 재생합니다.");
+            keys.add(new MobAnimation.Key(number(key, "time", 0), point(points.get(0), sign, animation),
+                    point(points.get(points.size() - 1), sign, animation), interpolation));
+        }
+        keys.sort(Comparator.comparingDouble(MobAnimation.Key::time));
+        return List.copyOf(keys);
+    }
+
+    private double[] point(JsonElement source, double[] sign, String animation) {
+        double[] result = new double[3];
+        String[] axes = {"x", "y", "z"};
+        for (int i = 0; i < 3; i++) {
+            String text = string(source.getAsJsonObject(), axes[i], "0").trim();
+            try {
+                result[i] = text.isEmpty() ? 0 : Double.parseDouble(text) * sign[i];
+            } catch (NumberFormatException e) {
+                report.warn(origin, "움직임 '" + animation + "'의 수식 '" + text + "'은 지원하지 않아 0으로 재생합니다.");
+            }
+        }
+        return result;
+    }
+
+    private JsonObject model(JsonObject names, JsonArray elements) {
         JsonObject model = new JsonObject();
         if (root.get("display") instanceof JsonObject display && !display.isEmpty()) model.add("display", display);
         else model.addProperty("parent", "minecraft:block/block"); // 손과 인벤토리에서의 기본 각도
@@ -141,7 +273,7 @@ final class BbModel {
         else model.addProperty("gui_light", "front");
         model.add("textures", names);
         model.add("elements", elements);
-        return new Result(model, textures);
+        return model;
     }
 
     /** 새 형식은 outliner에 uuid만 있고 내용은 groups에 있음 */
@@ -159,19 +291,19 @@ final class BbModel {
         }
     }
 
-    private JsonObject cube(JsonObject cube, double shift, int textureCount) {
+    /** @param shift 결과 좌표를 옮길 거리 */
+    private JsonObject cube(JsonObject cube, Transform bone, double[] shift, int textureCount) {
         double inflate = number(cube, "inflate", 0);
         double[] from = vector(cube, "from");
         double[] to = vector(cube, "to");
         double[] pivot = vector(cube, "origin");
-        Transform total = bones.getOrDefault(string(cube, "uuid", ""), Transform.NONE)
-                .then(Transform.around(pivot, vector(cube, "rotation")));
+        Transform total = bone.then(Transform.around(pivot, vector(cube, "rotation")));
         double[] moved = total.point(pivot);
         for (int i = 0; i < 3; i++) {
-            double offset = moved[i] - pivot[i] + (i == 1 ? 0 : shift);
+            double offset = moved[i] - pivot[i] + shift[i];
             from[i] += offset - inflate;
             to[i] += offset + inflate;
-            moved[i] += i == 1 ? 0 : shift;
+            moved[i] += shift[i];
         }
         JsonObject faces = faces(cube, textureCount);
         if (faces.isEmpty()) return null;

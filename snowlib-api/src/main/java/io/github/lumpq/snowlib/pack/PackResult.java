@@ -22,6 +22,8 @@ public record PackResult(Instant time, List<PackFile> files, Map<Kind, Integer> 
         ITEM("아이템"),
         /** 모양을 바꾼 블록 */
         BLOCK("블록"),
+        /** 노트블록으로 만든 새 블록 */
+        CUSTOM_BLOCK("새 블록"),
         /** 입었을 때의 갑옷 */
         ARMOR("갑옷"),
         /** 몹 모델 */

@@ -59,7 +59,7 @@ public final class PackCompiler {
         files.put("pack.mcmeta", json(metadata(target)));
         files.putAll(input.textures());
         items(target, files);
-        BlockCompiler.compile(input, target, files);
+        BlockCompiler.compile(input, target, ids, files);
         ArmorCompiler.compile(input, target, files);
         MediaCompiler.compile(input, target, files);
         JsonArray providers = new JsonArray();
@@ -102,6 +102,10 @@ public final class PackCompiler {
             } else if (target.usesOverrides()) {
                 int number = ids.item(id);
                 for (String material : item.materials()) {
+                    if (material.equals("note_block")) { // 새 블록을 설치하는 아이템
+                        overrides.computeIfAbsent(material, key -> new TreeMap<>()).put(number, reference);
+                        continue;
+                    }
                     if (isComplex(material) || !plainItem.test(material)) {
                         input.report().warn(item.origin(), target.version() + "에서는 '" + material + "'의 모양을 바꿀 수 없습니다. paper 같은 일반 아이템을 사용하세요.");
                     } else {
@@ -131,6 +135,10 @@ public final class PackCompiler {
     private static JsonObject baseModel(String material, TreeMap<Integer, String> models) {
         boolean handheld = material.matches(".*_(sword|axe|pickaxe|shovel|hoe)|stick|bone|blaze_rod|breeze_rod|bamboo");
         JsonObject model = flat(handheld, "minecraft:item/" + material);
+        if (material.equals("note_block")) {
+            model = new JsonObject();
+            model.addProperty("parent", "minecraft:block/note_block");
+        }
         JsonArray list = new JsonArray();
         models.forEach((number, reference) -> {
             JsonObject predicate = new JsonObject();

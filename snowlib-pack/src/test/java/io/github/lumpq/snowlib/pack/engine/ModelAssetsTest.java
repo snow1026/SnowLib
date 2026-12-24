@@ -161,8 +161,8 @@ class ModelAssetsTest {
         write("mobs/zombie/zombie.png", png(64, 64));
         loader.mobs(root.resolve("mobs"), "snowlib");
         assertEquals(java.util.List.of(), report.warnings());
-        assertEquals(2.0, input.mobs().get(AssetId.of("snowlib", "golem")));
-        assertEquals(1.0, input.mobs().get(AssetId.of("snowlib", "small")));
+        assertEquals(2.0, input.mobs().get(AssetId.of("snowlib", "golem")).bones().getFirst().scale());
+        assertEquals(1.0, input.mobs().get(AssetId.of("snowlib", "small")).bones().getFirst().scale());
         JsonObject cube = json("26.4", "assets/snowlib/models/item/mob/golem.json").getAsJsonArray("elements").get(0).getAsJsonObject();
         assertEquals("[4.0,4.0,4.0]", cube.get("from").toString());
         assertEquals("[12.0,32.0,12.0]", cube.get("to").toString());

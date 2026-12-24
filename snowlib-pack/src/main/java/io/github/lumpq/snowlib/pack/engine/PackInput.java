@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.pack.engine;
 
 import io.github.lumpq.snowlib.pack.PackResult.Kind;
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -11,12 +12,14 @@ import java.util.TreeMap;
 /** 폴더와 API에서 모은 원본. 먼저 들어온 쪽이 우선함 */
 public final class PackInput {
     static final String MOB_FOLDER = "mob/";
+    static final String BLOCK_FOLDER = "custom_block/";
 
     private final Map<AssetId, ItemAsset> items = new TreeMap<>();
     private final Map<AssetId, GuiAsset> guis = new TreeMap<>();
     private final Map<AssetId, BlockAsset> blocks = new TreeMap<>();
     private final Map<AssetId, ArmorAsset> armors = new TreeMap<>();
-    private final Map<AssetId, Double> mobs = new TreeMap<>();
+    private final Map<AssetId, MobRig> mobs = new TreeMap<>();
+    private final Map<AssetId, CustomBlockAsset> customBlocks = new TreeMap<>();
     private final Map<AssetId, SoundAsset> sounds = new TreeMap<>();
     private final Map<AssetId, IconAsset> icons = new TreeMap<>();
     private final Map<AssetId, FontAsset> fonts = new TreeMap<>();
@@ -27,6 +30,7 @@ public final class PackInput {
     private final Map<String, byte[]> raw = new TreeMap<>();
     private final PackReport report;
     private int replaced;
+    private int hiddenItems; // 몹의 부분 모델처럼 사용자가 직접 만들지 않은 아이템
 
     public PackInput(PackReport report) {
         this.report = report;
@@ -80,9 +84,30 @@ public final class PackInput {
         texts.forEach(target::putIfAbsent);
     }
 
-    /** 몹 모델은 mob/ 아래의 아이템으로 만들고, 화면에서 되돌릴 배율을 따로 기억함 */
-    public void addMob(AssetId id, ItemAsset item, double scale) {
-        if (add(item)) mobs.put(id, scale);
+    /** 몹 모델의 각 부분은 mob/ 아래의 아이템으로 만들고, 조립하는 방법을 따로 기억함 */
+    public void addMob(AssetId id, List<ItemAsset> parts, MobRig rig, String origin) {
+        if (mobs.containsKey(id)) {
+            duplicate(origin, id, "다른 몹 모델");
+            return;
+        }
+        for (ItemAsset part : parts) if (add(part)) hiddenItems++;
+        mobs.put(id, rig);
+    }
+
+    /** 손에 드는 아이템도 함께 만듦 */
+    public void add(CustomBlockAsset block) {
+        CustomBlockAsset old = customBlocks.putIfAbsent(block.id(), block);
+        if (old != null) {
+            duplicate(block.origin(), block.id(), old.origin());
+            return;
+        }
+        JsonObject model = new JsonObject();
+        model.addProperty("parent", block.id().namespace() + ":block/" + BLOCK_FOLDER + block.id().path());
+        if (add(new ItemAsset(blockItem(block.id()), model, false, List.of("note_block"), block.origin()))) hiddenItems++;
+    }
+
+    public static AssetId blockItem(AssetId block) {
+        return new AssetId(block.namespace(), BLOCK_FOLDER + block.path());
     }
 
     public static AssetId mobItem(AssetId mob) {
@@ -122,8 +147,9 @@ public final class PackInput {
 
     public Map<AssetId, ArmorAsset> armors() { return armors; }
 
-    /** 몹 ID와 모델을 원래 크기로 되돌릴 배율 */
-    public Map<AssetId, Double> mobs() { return mobs; }
+    public Map<AssetId, MobRig> mobs() { return mobs; }
+
+    public Map<AssetId, CustomBlockAsset> customBlocks() { return customBlocks; }
 
     public Map<String, byte[]> textures() { return textures; }
 
@@ -144,7 +170,8 @@ public final class PackInput {
     /** 종류별 개수. 0개인 종류는 넣지 않음 */
     public Map<Kind, Integer> counts() {
         Map<Kind, Integer> counts = new EnumMap<>(Kind.class);
-        counts.put(Kind.ITEM, items.size() - mobs.size());
+        counts.put(Kind.ITEM, items.size() - hiddenItems);
+        counts.put(Kind.CUSTOM_BLOCK, customBlocks.size());
         counts.put(Kind.BLOCK, blocks.size());
         counts.put(Kind.ARMOR, armors.size());
         counts.put(Kind.MOB, mobs.size());

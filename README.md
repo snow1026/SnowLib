@@ -36,7 +36,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
-| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델, GUI 배경, 글리프, 소리, 언어, 셰이더 |
+| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 애니메이션, 새 블록 추가, GUI 배경, 글리프, 소리, 언어, 셰이더 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -378,6 +378,7 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 plugins/SnowLibrary/pack/
 ├─ items/    아이템 PNG, 모델 JSON, bbmodel
 ├─ blocks/   바닐라 블록의 새 텍스처나 모델
+├─ custom-blocks/ 새로 추가할 블록
 ├─ armor/    입었을 때 보이는 갑옷 텍스처
 ├─ mobs/     몹 모델과 바닐라 몹 텍스처
 ├─ gui/      GUI 배경 PNG
@@ -397,7 +398,7 @@ plugins/SnowLibrary/pack/
 
 - **PNG만 넣으면** 모델과 정의 JSON을 자동으로 만듭니다.
 - **`.json` 모델을 넣으면** 그 모델을 사용합니다. 모델이 참조하는 PNG는 같은 폴더나 `items` 아래에 두면 자동으로 연결됩니다. 대상 버전이 지원하지 않는 회전 각도는 가까운 값으로 바꾸고 경고합니다.
-- **`.bbmodel`** 은 Blockbench 프로젝트를 그대로 넣으면 됩니다. 프로젝트에 포함된 텍스처를 꺼내 쓰고 그룹 회전도 계산합니다. 큐브만 지원하며 mesh가 있으면 경고하고 건너뜁니다. 모델 애니메이션은 아직 적용하지 않습니다.
+- **`.bbmodel`** 은 Blockbench 프로젝트를 그대로 넣으면 됩니다. 프로젝트에 포함된 텍스처를 꺼내 쓰고 그룹 회전도 계산합니다. 큐브만 지원하며 mesh가 있으면 경고하고 건너뜁니다. 모델 애니메이션은 몹에서만 재생됩니다.
 - **`.png.mcmeta`** 가 있으면 함께 포함합니다.
 - **같은 이름의 `.yml`** 로 세부 설정을 바꿀 수 있습니다.
 
@@ -411,7 +412,7 @@ plugins/SnowLibrary/pack/
 | `blocks` | `random-rotation: true` | 위치마다 가로 방향을 무작위로 회전 |
 | `blocks` | `states: {"facing=east": 90}` | 블록 상태별 회전. `[위아래, 가로]`로도 적을 수 있음 |
 
-`cache/ids.lock.yml`은 파일이 늘어나도 이미 지급한 아이템의 모양이 바뀌지 않도록 번호를 고정합니다. 서버를 옮길 때 함께 옮기세요.
+`cache/ids.lock.yml`은 파일이 늘어나도 이미 지급한 아이템이나 설치한 블록의 모양이 바뀌지 않도록 번호를 고정합니다. 서버를 옮길 때 함께 옮기세요.
 
 ### 아이템과 GUI에 적용
 
@@ -433,7 +434,7 @@ SnowGui.of(this, "<gold>상점").rows(6).texture(shop).open(player);
 
 ### 블록
 
-`blocks`에 PNG만 넣으면 같은 이름의 바닐라 텍스처(`textures/block/stone.png` 등)를 교체합니다. 모델이나 같은 이름의 `.yml`이 있으면 그 블록의 모델을 바꿉니다. **서버에 있는 그 블록 전체의 모양이 바뀌며**, 새 블록을 추가하는 기능은 아닙니다.
+`blocks`에 PNG만 넣으면 같은 이름의 바닐라 텍스처(`textures/block/stone.png` 등)를 교체합니다. 모델이나 같은 이름의 `.yml`이 있으면 그 블록의 모델을 바꿉니다. **서버에 있는 그 블록 전체의 모양이 바뀝니다.** 기존 블록을 그대로 두고 추가하려면 [새 블록](#새-블록)을 사용하세요.
 
 방향이 있는 블록은 `states`에 가능한 모든 상태를 적어야 합니다. 빠진 상태는 깨진 모델로 보입니다.
 
@@ -443,6 +444,31 @@ BlockTexture.builder(this, "ruby_block")
         .replaces(Material.REDSTONE_BLOCK)
         .register();
 ```
+
+### 새 블록
+
+`custom-blocks`에 PNG나 모델을 넣으면 바닐라 블록을 바꾸지 않고 새 블록이 추가됩니다. `/snowlib pack block ruby 16`으로 설치용 아이템을 받을 수 있습니다. 같은 이름의 yml에 쓸 수 있는 설정은 다음과 같습니다.
+
+```yaml
+name: "<red>루비 광석"
+drop: diamond          # self(기본값): 자기 자신, none: 없음
+amount: 2
+random-rotation: true
+```
+
+```java
+CustomBlock ruby = CustomBlock.fromId("ruby");
+player.getInventory().addItem(ruby.item(16));
+ruby.place(block);
+boolean isRuby = ruby.equals(CustomBlock.at(block));
+```
+
+노트블록의 상태 중 바닐라에서 몹 머리를 올렸을 때만 쓰이는 350개를 빌려 표시합니다. 보통의 노트블록과 레드스톤 음악은 그대로 동작합니다.
+
+- 서버 전체에서 350개까지 만들 수 있고, 지운 블록의 번호도 `ids.lock.yml`에 남습니다.
+- 단단함, 부수는 소리와 어울리는 도구는 노트블록과 같습니다. 피스톤으로 밀 수 없습니다.
+- 블록의 종류는 청크에 저장됩니다. WorldEdit처럼 블록 상태만 복사하면 모양은 같지만 새 블록으로 취급되지 않습니다.
+- 노트블록 위에 몹 머리를 올리는 장식은 새 블록의 모양으로 보일 수 있습니다.
 
 ### 갑옷
 
@@ -464,7 +490,20 @@ golem.apply(zombie);        // 이 좀비에만 모델 적용
 MobTexture.clear(zombie);   // 원래 모습으로
 ```
 
-모델은 투명하게 만든 몹에 Item Display로 태워 보여 줍니다. 몹이 보는 방향을 따라 돌지만 걷기 같은 동작은 없습니다. 적용 정보는 몹에 저장되어 재시작 후에도 유지됩니다.
+모델은 투명하게 만든 몹에 Item Display로 태워 보여 줍니다. 적용 정보는 몹에 저장되어 재시작 후에도 유지됩니다.
+
+bbmodel에 애니메이션이 있으면 뼈대(그룹)별로 나눠 재생합니다. 이름으로 용도가 정해집니다.
+
+| 이름 | 재생 시점 |
+| --- | --- |
+| `idle` | 서 있을 때 |
+| `walk` | 움직일 때 |
+| `attack` | 공격할 때 |
+| 그 외 | `MobTexture.play(entity, "roar")`로 직접 재생, `MobTexture.stop(entity)`로 중지 |
+
+회전, 이동, 크기와 linear·catmullrom·step 보간을 지원합니다. bezier는 직선으로 재생하고, `math.sin(...)` 같은 수식은 경고 후 0으로 처리합니다.
+
+- 큐브가 있는 그룹마다 엔티티가 하나씩 생깁니다. 몹이 많은 서버에서는 그룹 수를 줄이세요.
 
 - 모델이 적용된 몹은 Bukkit `teleport`가 실패할 수 있습니다. `clear` 후 이동하고 다시 적용하세요.
 - 몹이 들고 있는 아이템과 갑옷은 그대로 보입니다.
@@ -585,7 +624,7 @@ PluginPack.builder(this)
 
 `pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
 
-모델 애니메이션과 노트블록을 이용한 새 블록 추가는 아직 지원하지 않습니다.
+아이템과 블록의 모델 애니메이션, 몹의 사망 애니메이션은 지원하지 않습니다.
 
 ## 레지스트리와 영속 저장
 
@@ -684,6 +723,7 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
+| `/snowlib pack block <블록> [개수]` | 새 블록을 설치하는 아이템 받기 |
 | `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |
 | `/snowlib pack send [대상]` | 플레이어에게 팩 다시 보내기 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
