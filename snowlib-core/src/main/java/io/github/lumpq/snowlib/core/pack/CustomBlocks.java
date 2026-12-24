@@ -18,8 +18,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockDataMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -54,8 +56,13 @@ public final class CustomBlocks implements Listener {
         AssetId id = pack.parse(block.id());
         CustomBlockAsset asset = pack.customBlock(id);
         String name = asset == null || asset.settings().name() == null ? id.path().substring(id.path().lastIndexOf('/') + 1) : asset.settings().name();
+        BlockData state = state(id);
         return SnowItem.of(Material.NOTE_BLOCK).amount(amount).itemName(name)
                 .texture(new ItemTexture(PackInput.blockItem(id).toString()))
+                // 클라이언트가 서버 응답 전에 기본 노트블록을 그리지 않고 처음부터 새 블록을 그리게 함
+                .meta(BlockDataMeta.class, meta -> {
+                    if (state != null) meta.setBlockData(state);
+                })
                 .data(ITEM, PersistentDataType.STRING, id.toString()).build();
     }
 
@@ -234,6 +241,16 @@ public final class CustomBlocks implements Listener {
 
     private static int position(Block block) {
         return (block.getY() + 2048) << 8 | (block.getX() & 15) << 4 | block.getZ() & 15;
+    }
+
+    /** 번호가 바뀌었거나 플러그인이 꺼진 동안 달라진 상태를 되돌림 */
+    @EventHandler
+    public void onLoad(ChunkLoadEvent event) {
+        Chunk chunk = event.getChunk();
+        if (!chunk.getPersistentDataContainer().has(CHUNK, PersistentDataType.STRING)) return;
+        for (int position : read(chunk.getPersistentDataContainer()).keySet()) {
+            repairLater(chunk.getBlock(position >> 4 & 15, (position >> 8) - 2048, position & 15));
+        }
     }
 
     @EventHandler

@@ -48,12 +48,12 @@ final class BlockCompiler {
             files.put("assets/" + id.namespace() + "/models/block/" + id.path() + ".json", PackCompiler.json(model));
             used.add(index);
             JsonObject part = new JsonObject();
-            part.add("when", NoteState.of(index).condition());
+            part.add("when", NoteState.of(index).condition(input.hideFlicker() && NoteState.canHideFlicker(index)));
             part.add("apply", choices(List.of(reference(id)), 0, 0, block.settings().randomRotation()));
             parts.add(part);
         }
         JsonObject vanilla = new JsonObject();
-        vanilla.add("when", NoteState.vanilla(used));
+        vanilla.add("when", NoteState.vanilla(used, input.hideFlicker()));
         vanilla.add("apply", choices(List.of("minecraft:block/note_block"), 0, 0, false));
         parts.add(vanilla);
         JsonObject root = new JsonObject();

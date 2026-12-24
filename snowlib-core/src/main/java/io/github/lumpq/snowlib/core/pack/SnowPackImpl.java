@@ -110,6 +110,9 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.build.on-start", true)
                 .defaults("pack.build.on-reload", true, "/snowlib reload 때 다시 빌드")
                 .defaults("pack.build.target", "server", "server 또는 버전 목록 (예: [\"1.21.4\", \"26.4\"])")
+                .defaults("pack.custom-blocks.hide-flicker", true,
+                        "새 블록의 위아래에 블록을 놓을 때 깜빡이지 않게 함 (먼저 만든 25개까지)",
+                        "켜면 같은 음으로 맞춘 보통 노트블록이 레드스톤 신호를 받는 동안 새 블록 모양으로 보임")
                 .defaults("pack.merge.plugins", true, "다른 플러그인이 등록한 텍스처와 팩을 포함할지 여부")
                 .defaults("pack.merge.folder", true, "merge 폴더의 팩을 포함할지 여부")
                 .defaults("pack.merge.on-conflict", "priority",
@@ -340,8 +343,8 @@ public final class SnowPackImpl implements SnowPack {
         SnowImpl.get().bridge().items().model(meta, new NamespacedKey(id.namespace(), id.path()), () -> lock().item(id));
     }
 
-    public void apply(ItemMeta meta, ArmorTexture texture, EquipmentSlot slot) {
-        AssetId id = parse(texture.id());
+    public void apply(ItemMeta meta, ArmorTexture texture, EquipmentSlot slot, Material type) {
+        AssetId id = type == Material.ELYTRA ? ArmorAsset.wings(parse(texture.id())) : parse(texture.id());
         checkKnown(id, !builtArmors.contains(id));
         SnowImpl.get().bridge().items().armor(meta, slot, new NamespacedKey(id.namespace(), id.path()));
     }
@@ -434,7 +437,7 @@ public final class SnowPackImpl implements SnowPack {
                 zips.put(path, PackZip.zip(compile(bundle, target, report, new LinkedHashSet<>(), newGlyphs, newIcons)));
             }
             built.addAll(bundle.input().items().keySet());
-            newArmors.addAll(bundle.input().armors().keySet());
+            newArmors.addAll(bundle.input().equipment());
             newRigs.putAll(bundle.input().mobs());
             newBlocks.putAll(bundle.input().customBlocks());
         }
@@ -452,7 +455,7 @@ public final class SnowPackImpl implements SnowPack {
         }
         PackInput server = bundle.input();
         built.addAll(server.items().keySet());
-        newArmors.addAll(server.armors().keySet());
+        newArmors.addAll(server.equipment());
         newRigs.putAll(server.mobs());
         newBlocks.putAll(server.customBlocks());
 
@@ -483,6 +486,7 @@ public final class SnowPackImpl implements SnowPack {
 
     private SortedMap<String, byte[]> compile(Bundle bundle, PackTarget target, PackReport report, Set<String> conflicts,
                                               Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons) {
+        bundle.input().hideFlicker(config.getBoolean("pack.custom-blocks.hide-flicker", true));
         PackCompiler.Output compiled = new PackCompiler(bundle.input(), lock(),
                 config.getString("pack.description", ""), SnowPackImpl::isPlainItem).compile(target);
         glyphs.putAll(compiled.glyphs());

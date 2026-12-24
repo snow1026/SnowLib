@@ -17,10 +17,10 @@ public record NoteState(String instrument, int note, boolean powered) {
     /** 만들 수 있는 블록 수 */
     public static final int COUNT = HALF * 2;
 
-    /** 신호까지 필요한 가장 드문 상태부터 사용함 */
+    /** 신호까지 필요한 가장 드문 상태부터, 잘 쓰이지 않는 높은 음부터 사용함 */
     public static NoteState of(int index) {
         if (index < 0 || index >= COUNT) throw new IllegalArgumentException("새 블록은 " + COUNT + "개까지 만들 수 있습니다.");
-        return new NoteState(INSTRUMENTS.get(index % HALF / NOTES), index % NOTES, index < HALF);
+        return new NoteState(INSTRUMENTS.get(index % HALF / NOTES), NOTES - 1 - index % NOTES, index < HALF);
     }
 
     /** Bukkit.createBlockData에 넣을 문자열 */
@@ -28,22 +28,42 @@ public record NoteState(String instrument, int note, boolean powered) {
         return "minecraft:note_block[instrument=" + instrument + ",note=" + note + ",powered=" + powered + "]";
     }
 
-    JsonObject condition() {
-        return condition(instrument, String.valueOf(note), powered);
+    /** 음이 서로 겹치지 않는 첫 25개만 음과 신호로 구분할 수 있음 */
+    static boolean canHideFlicker(int index) { return index < NOTES; }
+
+    /**
+     * 위아래 블록이 바뀌면 클라이언트는 서버 응답을 기다리지 않고 악기만 바꿔 그림.
+     * hideFlicker면 악기가 바뀌어도 음과 신호가 같을 때 같은 모양을 유지함.
+     */
+    JsonObject condition(boolean hideFlicker) {
+        String others = "!" + String.join("|", INSTRUMENTS.subList(1, INSTRUMENTS.size()));
+        return condition(hideFlicker ? others : instrument, String.valueOf(note), powered);
     }
 
     /** 배정하지 않은 모든 상태. 앞으로 추가될 악기도 포함되도록 부정 조건을 씀 */
-    static JsonObject vanilla(Set<Integer> used) {
+    static JsonObject vanilla(Set<Integer> used, boolean hideFlicker) {
         JsonArray list = new JsonArray();
-        JsonObject others = new JsonObject();
-        others.addProperty("instrument", "!" + String.join("|", INSTRUMENTS));
-        list.add(others);
+        String natural = "!" + String.join("|", INSTRUMENTS);
+        List<String> hidden = !hideFlicker ? List.of()
+                : used.stream().filter(NoteState::canHideFlicker).map(index -> String.valueOf(of(index).note())).toList();
+        if (hidden.isEmpty()) {
+            JsonObject others = new JsonObject();
+            others.addProperty("instrument", natural);
+            list.add(others);
+        } else {
+            list.add(condition(natural, "!" + String.join("|", hidden), true));
+            JsonObject silent = new JsonObject();
+            silent.addProperty("instrument", natural);
+            silent.addProperty("powered", "false");
+            list.add(silent);
+        }
         for (int group = 0; group < COUNT / NOTES; group++) {
             StringBuilder free = new StringBuilder();
             for (int note = 0; note < NOTES; note++) {
-                if (used.contains(group * NOTES + note)) continue;
+                int index = group * NOTES + note;
+                if (used.contains(index)) continue;
                 if (!free.isEmpty()) free.append('|');
-                free.append(note);
+                free.append(of(index).note());
             }
             NoteState first = of(group * NOTES);
             if (!free.isEmpty()) list.add(condition(first.instrument(), free.toString(), first.powered()));

@@ -96,7 +96,7 @@ class AnimationAndNoteTest {
         for (int i = 0; i < NoteState.COUNT; i++) all.add(NoteState.of(i));
         assertEquals(350, all.size());
         assertThrows(IllegalArgumentException.class, () -> NoteState.of(350));
-        assertEquals("minecraft:note_block[instrument=skeleton,note=1,powered=true]", NoteState.of(26).blockData());
+        assertEquals("minecraft:note_block[instrument=skeleton,note=23,powered=true]", NoteState.of(26).blockData());
     }
 
     @Test
@@ -118,6 +118,19 @@ class AnimationAndNoteTest {
         for (int i = 0; i < NoteState.COUNT; i++) assertEquals(1, matches(parts, NoteState.of(i)), "상태마다 모델이 정확히 하나");
         assertEquals(1, matches(parts, new NoteState("harp", 3, false)));
         assertEquals(1, matches(parts, new NoteState("future_instrument", 3, true)));
+
+        // 클라이언트가 악기만 바꿔 그려도 같은 모양이어야 하고, 어떤 상태든 모델은 정확히 하나여야 함
+        input.hideFlicker(true);
+        parts = json("26.4", "assets/minecraft/blockstates/note_block.json").getAsJsonArray("multipart");
+        for (int i = 0; i < NoteState.COUNT; i++) assertEquals(1, matches(parts, NoteState.of(i)));
+        for (int note = 0; note < 25; note++) {
+            for (boolean powered : new boolean[] {true, false}) {
+                NoteState natural = new NoteState("bass", note, powered);
+                assertEquals(1, matches(parts, natural));
+                boolean custom = powered && note >= 23; // 새 블록 두 개가 24, 23을 사용
+                assertEquals(custom ? 0 : 1, matches(lastOnly(parts), natural));
+            }
+        }
         assertEquals("snowlib:block/custom_block/ore/skin", json("26.4", "assets/snowlib/models/block/custom_block/ore/deep.json")
                 .getAsJsonObject("textures").get("0").getAsString());
         assertTrue(compile("26.4").files().containsKey("assets/snowlib/items/custom_block/ruby.json"));
@@ -126,6 +139,13 @@ class AnimationAndNoteTest {
         assertEquals(2, held.getAsJsonArray("overrides").size());
         assertEquals(2, input.counts().get(Kind.CUSTOM_BLOCK));
         assertNull(input.counts().get(Kind.ITEM));
+    }
+
+    /** 마지막 항목은 바닐라 노트블록 */
+    private static JsonArray lastOnly(JsonArray parts) {
+        JsonArray last = new JsonArray();
+        last.add(parts.get(parts.size() - 1));
+        return last;
     }
 
     /** 클라이언트가 multipart 조건을 평가하는 방식 */

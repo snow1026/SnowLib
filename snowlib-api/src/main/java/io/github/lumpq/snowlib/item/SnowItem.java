@@ -452,6 +452,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
 
     /**
      * 입었을 때의 모습을 바꿉니다. 장착 부위는 재료(투구, 흉갑, 레깅스, 신발, 겉날개)로 정하며, 그 외 재료에서는 경고 후 무시합니다.
+     * 겉날개에는 날개 이미지만, 나머지에는 갑옷 이미지만 적용됩니다.
      * 1.21.3 미만 서버에서는 무시됩니다.
      *
      * @param texture 적용할 갑옷 텍스처

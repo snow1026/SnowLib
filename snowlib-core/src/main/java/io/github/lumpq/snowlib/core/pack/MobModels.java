@@ -187,7 +187,12 @@ public final class MobModels implements Listener {
     /** 눈에 보이지 않는 차이는 보내지 않음 */
     private static boolean close(Transformation a, Transformation b) {
         return a.getTranslation().distance(b.getTranslation()) < 0.002f && a.getScale().distance(b.getScale()) < 0.002f
-                && Math.abs(a.getLeftRotation().dot(b.getLeftRotation())) > 0.999995f;
+                && Math.abs(dot(a.getLeftRotation(), b.getLeftRotation())) > 0.999995f;
+    }
+
+    /** Quaternionf.dot은 서버에 든 JOML 버전에 따라 매개변수 타입이 달라 직접 계산함 */
+    private static float dot(Quaternionf a, Quaternionf b) {
+        return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
     }
 
     private void remove(UUID entity) {

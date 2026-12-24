@@ -25,6 +25,7 @@ public final class PackInput {
     private final Map<String, byte[]> textures = new TreeMap<>();
     private final Map<String, byte[]> raw = new TreeMap<>();
     private final PackReport report;
+    private boolean hideFlicker;
     private int replaced;
     private int hiddenItems; // 몹의 부분 모델처럼 사용자가 직접 만들지 않은 아이템
 
@@ -184,6 +185,21 @@ public final class PackInput {
     }
 
     public PackReport report() { return report; }
+
+    /** 아이템에 적용할 수 있는 착용 모습. 겉날개는 따로 구분함 */
+    public Set<AssetId> equipment() {
+        Set<AssetId> result = new TreeSet<>();
+        for (ArmorAsset armor : armors.values()) {
+            if (armor.body() != null || armor.leggings() != null) result.add(armor.id());
+            if (armor.wings() != null) result.add(ArmorAsset.wings(armor.id()));
+        }
+        return result;
+    }
+
+    /** 새 블록 25개까지, 클라이언트가 잠깐 바꿔 그리는 상태에도 같은 모양을 연결함 */
+    public void hideFlicker(boolean value) { hideFlicker = value; }
+
+    boolean hideFlicker() { return hideFlicker; }
 
     public boolean isEmpty() {
         return counts().isEmpty() && textures.isEmpty() && raw.isEmpty();

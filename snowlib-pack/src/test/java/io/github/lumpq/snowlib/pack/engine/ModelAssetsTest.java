@@ -138,12 +138,16 @@ class ModelAssetsTest {
     void armorPerVersion() throws IOException {
         write("armor/ruby_layer_1.png", png(64, 32));
         write("armor/ruby_layer_2.png", png(64, 32));
+        write("armor/ruby_wings.png", png(64, 32));
         write("armor/wrong.png", png(64, 32));
         loader.armor(root.resolve("armor"), "snowlib");
         assertEquals(1, report.warnings().size());
         JsonObject layers = json("26.4", "assets/snowlib/equipment/ruby.json").getAsJsonObject("layers");
         assertEquals("snowlib:ruby", layers.getAsJsonArray("humanoid").get(0).getAsJsonObject().get("texture").getAsString());
-        assertFalse(layers.has("wings"));
+        assertFalse(layers.has("wings"), "흉갑에 날개가 그려지지 않아야 함");
+        JsonObject wings = json("26.4", "assets/snowlib/equipment/ruby_wings.json").getAsJsonObject("layers");
+        assertEquals(1, wings.size());
+        assertEquals("snowlib:ruby", wings.getAsJsonArray("wings").get(0).getAsJsonObject().get("texture").getAsString());
         assertTrue(compile("26.4").files().containsKey("assets/snowlib/textures/entity/equipment/humanoid_leggings/ruby.png"));
         assertTrue(compile("1.21.3").files().containsKey("assets/snowlib/models/equipment/ruby.json"));
         assertFalse(compile("1.21.1").files().keySet().stream().anyMatch(path -> path.contains("equipment")));

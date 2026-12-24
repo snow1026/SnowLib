@@ -259,14 +259,14 @@ public final class SnowItemImpl implements SnowItem {
     public SnowItemImpl armor(ArmorTexture texture) {
         return step((m, c) -> {
             EquipmentSlot slot = wearSlot(c.type());
-            if (slot != null) SnowImpl.get().pack().apply(m, texture, slot);
+            if (slot != null) SnowImpl.get().pack().apply(m, texture, slot, c.type());
             else Bukkit.getLogger().warning("[SnowLibrary] " + c.type() + "의 장착 부위를 알 수 없습니다. armor(texture, slot)을 사용하세요.");
         });
     }
 
     @Override
     public SnowItemImpl armor(ArmorTexture texture, EquipmentSlot slot) {
-        return step((m, c) -> SnowImpl.get().pack().apply(m, texture, slot));
+        return step((m, c) -> SnowImpl.get().pack().apply(m, texture, slot, c.type()));
     }
 
     @Override

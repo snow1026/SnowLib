@@ -477,8 +477,9 @@ ruby.place(block);
 boolean isRuby = ruby.equals(CustomBlock.at(block));
 ```
 
-노트블록의 상태 중 바닐라에서 몹 머리를 올렸을 때만 쓰이는 350개를 빌려 표시합니다. 보통의 노트블록과 레드스톤 음악은 그대로 동작합니다.
+노트블록의 상태 중 바닐라에서 몹 머리를 올렸을 때만 쓰이는 350개를 빌려 표시합니다. 보통의 노트블록은 그대로 조율하고 연주할 수 있습니다.
 
+- 위아래에 블록을 놓으면 클라이언트가 노트블록의 악기를 바꿔 그려 잠깐 깜빡입니다. `pack.custom-blocks.hide-flicker`(기본값 `true`)가 먼저 만든 25개의 깜빡임을 없앱니다. 대신 높은 음(24부터 차례로)으로 맞춘 보통 노트블록이 레드스톤 신호를 받는 동안 새 블록 모양으로 보일 수 있습니다. 노트블록 음악이 많은 서버에서는 `false`로 바꾸세요.
 - 서버 전체에서 350개까지 만들 수 있고, 지운 블록의 번호도 `ids.lock.yml`에 남습니다.
 - 단단함, 부수는 소리와 어울리는 도구는 노트블록과 같습니다. 피스톤으로 밀 수 없습니다.
 - 블록의 종류는 청크에 저장됩니다. WorldEdit처럼 블록 상태만 복사하면 모양은 같지만 새 블록으로 취급되지 않습니다.
@@ -486,7 +487,7 @@ boolean isRuby = ruby.equals(CustomBlock.at(block));
 
 ### 갑옷
 
-`armor`에 `ruby_layer_1.png`(투구·흉갑·신발)와 `ruby_layer_2.png`(레깅스)를 넣습니다. 겉날개는 `ruby_wings.png`입니다. 없는 부분은 생략할 수 있습니다.
+`armor`에 `ruby_layer_1.png`(투구·흉갑·신발)와 `ruby_layer_2.png`(레깅스)를 넣습니다. 겉날개는 `ruby_wings.png`이며 재료가 겉날개(`ELYTRA`)인 아이템에만 적용됩니다. 없는 부분은 생략할 수 있습니다.
 
 ```java
 SnowItem.of(Material.DIAMOND_CHESTPLATE).armor(ArmorTexture.fromId("ruby"));
