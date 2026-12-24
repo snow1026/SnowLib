@@ -17,6 +17,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 - [설정 파일](#설정-파일)
 - [아이템](#아이템)
 - [GUI](#gui)
+- [리소스팩](#리소스팩)
 - [레지스트리와 영속 저장](#레지스트리와-영속-저장)
 - [이벤트와 스케줄러](#이벤트와-스케줄러)
 - [쿨다운](#쿨다운)
@@ -35,6 +36,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
+| 리소스팩 | PNG·모델 JSON을 서버 버전에 맞는 팩으로 자동 변환, 아이템 모델과 GUI 배경 적용 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -73,6 +75,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 모듈 | 역할 |
 | --- | --- |
 | `snowlib-api` | 플러그인이 컴파일 시 사용하는 공개 Java API 및 Kotlin 확장 DSL |
+| `snowlib-pack` | 리소스팩 변환 엔진. Bukkit에 의존하지 않아 서버 없이 테스트 가능 |
 | `snowlib-core` | 명령어, 설정, GUI, 아이템, 레지스트리 등 플랫폼 공통 구현 |
 | `snowlib-plugin` | 서버에 설치하는 `SnowLibrary` 플러그인; 공개 API와 플랫폼 구현을 단일 shaded JAR로 묶음 |
 | `mappings:platform:paper` | Paper 명령·텍스트·스케줄러 어댑터 |
@@ -96,7 +99,7 @@ Windows PowerShell에서는 다음 명령을 사용합니다.
 .\gradlew.bat build
 ```
 
-빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
 
 ## 다른 플러그인에서 API 사용
 
@@ -343,7 +346,7 @@ shop:
     name: "<red>닫기"
 ```
 
-아이템 설정은 `material`, `amount`, `name`, `item-name`, `lore`, `enchantments`, `flags`, `hide-all`, `unbreakable`, `glow`, `custom-model-data`, `item-model`, `max-stack-size`, `rarity`, `damage`, `repair-cost`, `color`, `skull-texture`, `potion`, `attributes`를 지원합니다. `enchantments`는 `이름: 레벨` 맵이고, `attributes`는 `attribute`, `amount`, 선택적 `operation`·`slot` 필드를 가진 목록입니다. 슬롯 지정은 `slot`, `slots`(숫자 또는 범위), `area`(시작·끝 슬롯), `position: [행, 열]`, `row`, `column`을 사용할 수 있습니다. `pattern`과 `ingredients`를 이용해 문자 레이아웃을 정의할 수도 있습니다.
+아이템 설정은 `material`, `amount`, `name`, `item-name`, `lore`, `enchantments`, `flags`, `hide-all`, `unbreakable`, `glow`, `custom-model-data`, `item-model`, `texture`, `max-stack-size`, `rarity`, `damage`, `repair-cost`, `color`, `skull-texture`, `potion`, `attributes`를 지원합니다. `enchantments`는 `이름: 레벨` 맵이고, `attributes`는 `attribute`, `amount`, 선택적 `operation`·`slot` 필드를 가진 목록입니다. 슬롯 지정은 `slot`, `slots`(숫자 또는 범위), `area`(시작·끝 슬롯), `position: [행, 열]`, `row`, `column`을 사용할 수 있습니다. `pattern`과 `ingredients`를 이용해 문자 레이아웃을 정의할 수도 있습니다.
 
 GUI YAML의 주요 옵션에는 `fill`, `border`, `fill-empty`, `editable`, `lock-player-inventory`, `refresh`, `click-cooldown`, `click-sound`, `parent`, `prev-page`, `next-page`, `back-button`, `close-button`, `on-open`, `on-close`와 `actions`·`left-actions`·`right-actions`·`shift-left-actions`·`shift-right-actions`·`middle-actions`가 있습니다. 목록형 `pagination.source`는 `SnowRegistry.guis().source(plugin, name, source)`로 제공자를 등록해 연결할 수 있습니다.
 
@@ -364,6 +367,62 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 | `console` | `console say <player> joined` | console sender로 명령을 예약 실행 |
 
 `actions` 배열에는 임의의 등록 action을 순서대로 넣을 수 있습니다. 사용자 정의 action은 `SnowRegistry.actions().register(plugin, "myplugin:action", (context, args) -> { ... })`처럼 등록하며, action 이름은 전역에서 고유해야 합니다.
+
+## 리소스팩
+
+`plugins/SnowLibrary/pack`에 파일을 넣으면 서버 버전에 맞는 리소스팩을 만듭니다. 서버를 시작할 때와 `/snowlib reload`, `/snowlib pack build`를 실행할 때 빌드합니다.
+
+```text
+plugins/SnowLibrary/pack/
+├─ items/    아이템 PNG 또는 모델 JSON
+├─ gui/      GUI 배경 PNG
+├─ raw/      가공 없이 포함할 assets 폴더와 pack.png
+├─ cache/    ids.lock.yml (자동 생성, 삭제 금지)
+└─ output/   SnowPack-<버전>.zip과 report.txt
+```
+
+파일 경로가 텍스처 ID가 됩니다. `items/weapon/ruby.png`의 ID는 `snowlib:weapon/ruby`이고, `snowlib:`은 생략할 수 있습니다. 파일 이름에는 영문, 숫자, `_`, `.`, `-`만 쓸 수 있으며 한글 이름은 경고를 남기고 건너뜁니다.
+
+- **PNG만 넣으면** 모델과 정의 JSON을 자동으로 만듭니다.
+- **`.json` 모델을 넣으면** 그 모델을 사용합니다. 모델이 참조하는 PNG는 같은 폴더나 `items` 아래에 두면 자동으로 연결됩니다. 대상 버전이 지원하지 않는 회전 각도는 가까운 값으로 바꾸고 경고합니다.
+- **`.png.mcmeta`** 가 있으면 함께 포함합니다.
+- **같은 이름의 `.yml`** 로 세부 설정을 바꿀 수 있습니다.
+
+| 위치 | 설정 | 의미 |
+| --- | --- | --- |
+| `items` | `handheld: true` | 검이나 도구처럼 쥔 모습으로 표시 |
+| `items` | `materials: [diamond_sword]` | 1.21.3 미만에서 이 모양을 쓸 재료 (기본값 `paper`) |
+| `gui` | `x: 0`, `y: 0` | 창 왼쪽 위 모서리 기준 이미지 위치(픽셀) |
+
+`cache/ids.lock.yml`은 파일이 늘어나도 이미 지급한 아이템의 모양이 바뀌지 않도록 번호를 고정합니다. 서버를 옮길 때 함께 옮기세요.
+
+### 아이템과 GUI에 적용
+
+```java
+// SnowLibrary 폴더의 텍스처
+SnowItem.of(Material.DIAMOND_SWORD).texture(ItemTexture.fromId("weapon/ruby"));
+
+// 플러그인이 제공하는 텍스처: ID는 exampleplugin:ruby_axe, exampleplugin:shop
+ItemTexture axe = ItemTexture.fromResource(this, "items/ruby_axe.json");
+GuiTexture shop = GuiTexture.builder(this, "shop")
+        .source(TextureSource.file(this, "gui/shop.png"))
+        .offset(0, 0)
+        .build();
+
+SnowGui.of(this, "<gold>상점").rows(6).texture(shop).open(player);
+```
+
+텍스처는 `fromId`, `fromPath`(data folder), `fromResource`(JAR), `fromImage`, `fromBytes`로 가져옵니다. `onEnable()`에서 등록하면 서버 시작 후 첫 빌드에 포함됩니다. 나중에 등록했다면 `Snow.get().pack().build()`를 호출하고 팩을 다시 적용해야 합니다. YAML에서는 아이템과 GUI 정의에 `texture: weapon/ruby`처럼 적습니다.
+
+GUI 이미지는 최대 256×256이며 6줄 상자 창은 176×222입니다. 이미지는 제목의 특수 문자로 그리므로 팩을 적용하지 않은 플레이어에게는 제목 앞에 깨진 문자가 보입니다.
+
+### 플레이어에게 적용
+
+자동 배포는 아직 없습니다. `output`의 zip을 직접 다운로드되는 주소에 올리고 `config.yml`의 `pack.delivery.url`에 적은 다음 `/snowlib reload`와 `/snowlib pack send [대상]`을 실행하세요. 다시 빌드해 내용이 바뀌면 zip도 다시 올려야 하며, 다르면 클라이언트가 적용을 거부합니다.
+
+`pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
+
+bbmodel, 블록·갑옷·몹 모델, 외부 팩 병합, 내장 HTTP 배포는 아직 지원하지 않습니다.
 
 ## 레지스트리와 영속 저장
 
@@ -461,6 +520,9 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib info` | 플랫폼, Minecraft 버전, 선택된 버전 모듈 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
+| `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
+| `/snowlib pack info` | 마지막 빌드 결과 표시 |
+| `/snowlib pack send [대상]` | `pack.delivery.url`의 팩 적용 요청 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
 
 ## 개발 및 검증
@@ -483,4 +545,4 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 
 ### 검증 범위
 
-현재 저장소에는 별도 테스트 소스가 포함되어 있지 않으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.
+단위 테스트는 리소스팩 엔진(`snowlib-pack`)에만 있으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.

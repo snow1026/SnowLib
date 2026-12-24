@@ -12,6 +12,7 @@ listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRunt
 
 dependencies {
     implementation(project(":snowlib-api")) // Kotlin 표준 라이브러리도 함께 포함됨
+    implementation(project(":snowlib-pack"))
     implementation(project(":snowlib-core"))
     implementation(project(":mappings:platform:paper"))
     implementation(project(":mappings:platform:folia"))

@@ -2,9 +2,11 @@ package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.command.Arguments;
+import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -58,6 +60,7 @@ final class AdminCommand {
                             Snow.get().customRegistries().forEach(CustomRegistry::saveAll);
                             ctx.reply("&a저장했습니다.");
                         }))
+                .sub("pack", AdminCommand::pack)
                 .sub("gui", sub -> sub
                         .description("등록된 GUI 열기")
                         .argument(guiKey)
@@ -75,5 +78,51 @@ final class AdminCommand {
                             }
                             SnowScheduler.of(plugin).entity(target).run(() -> SnowRegistry.guis().open(target, key));
                         })));
+    }
+
+    private static void pack(Commands command) {
+        var viewer = Arguments.player("대상").optional();
+        command.description("서버 리소스팩 관리")
+                .sub("build", sub -> sub
+                        .description("리소스팩 다시 만들기")
+                        .executes(ctx -> {
+                            ctx.reply("&7리소스팩을 만드는 중입니다...");
+                            Snow.get().pack().build().whenComplete((result, error) -> {
+                                if (error != null) {
+                                    ctx.reply("&c빌드 실패: " + error.getMessage() + " &7(기존 파일은 유지됩니다)");
+                                    return;
+                                }
+                                report(ctx, result);
+                            });
+                        }))
+                .sub("info", sub -> sub
+                        .description("마지막 빌드 결과 보기")
+                        .executes(ctx -> Snow.get().pack().last().ifPresentOrElse(
+                                result -> report(ctx, result),
+                                () -> ctx.reply("&7아직 빌드한 리소스팩이 없습니다."))))
+                .sub("send", sub -> sub
+                        .description("플레이어에게 리소스팩 적용 요청")
+                        .argument(viewer)
+                        .executes(ctx -> {
+                            Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                            if (target == null) {
+                                ctx.reply("&c대상을 지정하세요.");
+                            } else if (SnowImpl.get().pack().url() == null) {
+                                ctx.reply("&cconfig.yml의 pack.delivery.url에 zip을 올린 http(s) 주소를 적고 /snowlib reload를 실행하세요.");
+                            } else if (Snow.get().pack().send(target)) {
+                                ctx.reply("&a" + target.getName() + "에게 리소스팩을 보냈습니다.");
+                            } else {
+                                ctx.reply("&c보낼 리소스팩이 없습니다. 먼저 /snowlib pack build를 실행하세요.");
+                            }
+                        }));
+    }
+
+    private static void report(CommandContext ctx, PackResult result) {
+        if (result.files().isEmpty()) ctx.reply("&7팩에 넣을 파일이 없습니다. plugins/SnowLibrary/pack 폴더에 파일을 넣으세요.");
+        else ctx.reply("&b아이템 &f" + result.items() + " &7| &bGUI &f" + result.guis() + " &7| &b경고 &f" + result.warnings().size());
+        result.files().forEach(file -> ctx.reply("&f" + file.version() + " &7" + file.path().getFileName()
+                + " (" + (file.size() + 1023) / 1024 + "KB, SHA-1 " + file.sha1() + ")"));
+        result.warnings().stream().limit(5).forEach(warning -> ctx.reply("&e- " + warning));
+        if (result.warnings().size() > 5) ctx.reply("&7전체 내용은 pack/output/report.txt에 있습니다.");
     }
 }

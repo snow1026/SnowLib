@@ -1,0 +1,86 @@
+package io.github.lumpq.snowlib.pack;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * 폴더의 파일과 플러그인이 등록한 텍스처로 서버 리소스팩을 만드는 서비스입니다.
+ * {@link io.github.lumpq.snowlib.Snow#pack()}으로 얻습니다.
+ *
+ * <p>텍스처는 보통 {@link ItemTexture}와 {@link GuiTexture}의 정적 메서드로 등록하세요. 등록한 텍스처는 소유 플러그인이
+ * 비활성화되면 해제되며, 이미 만든 팩에서는 다음 빌드 때 빠집니다.
+ */
+public interface SnowPack {
+    /**
+     * 설정에서 리소스팩 기능을 켰는지 확인합니다.
+     *
+     * @return 켜져 있으면 {@code true}
+     */
+    boolean enabled();
+
+    /**
+     * 비동기로 팩을 다시 만듭니다. 실패하면 기존 파일과 {@link #last()} 결과를 그대로 유지합니다.
+     *
+     * <p>문제가 있는 파일은 건너뛰고 {@link PackResult#warnings()}에 기록합니다. future의 callback은 비동기 스레드에서
+     * 실행될 수 있습니다.
+     *
+     * @return 빌드 결과; 기능이 꺼져 있거나 빌드하지 못하면 예외로 완료
+     */
+    CompletableFuture<PackResult> build();
+
+    /**
+     * 서버가 시작된 뒤 마지막으로 성공한 빌드 결과를 반환합니다.
+     *
+     * @return 마지막 결과; 아직 빌드하지 않았으면 빈 Optional
+     */
+    Optional<PackResult> last();
+
+    /**
+     * 플레이어에게 {@code config.yml}의 {@code pack.delivery.url}에 있는 팩을 적용하도록 요청합니다.
+     *
+     * <p>URL에는 마지막으로 빌드한 파일을 올려 두어야 합니다. 내용이 다르면 클라이언트가 적용을 거부합니다.
+     *
+     * @param player 팩을 받을 플레이어
+     * @return 요청을 보냈으면 {@code true}; URL이나 빌드 결과가 없으면 {@code false}
+     */
+    boolean send(Player player);
+
+    /**
+     * 텍스처 ID를 소문자로 정리하고, namespace가 없으면 기본 namespace를 붙입니다.
+     *
+     * @param id 정리할 ID
+     * @return {@code namespace:path} 형식의 ID
+     * @throws IllegalArgumentException 사용할 수 없는 문자가 있는 경우
+     */
+    String resolveId(String id);
+
+    /**
+     * 아이템 텍스처를 등록합니다. 보통 {@link ItemTexture#builder(Plugin, String)}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source 이미지 또는 모델을 읽을 곳
+     * @param handheld 손에 쥔 모습 사용 여부; {@code null}이면 같은 이름의 yml을 따름
+     * @param materials 1.21.3 미만에서 사용할 재료; {@code null}이면 같은 이름의 yml 또는 종이
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerItem(Plugin plugin, String name, TextureSource source, Boolean handheld, List<Material> materials);
+
+    /**
+     * GUI 이미지를 등록합니다. 보통 {@link GuiTexture#builder(Plugin, String)}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source PNG를 읽을 곳
+     * @param x 창 왼쪽 위 기준 가로 위치; {@code null}이면 같은 이름의 yml 또는 0
+     * @param y 창 왼쪽 위 기준 세로 위치; {@code null}이면 같은 이름의 yml 또는 0
+     * @return 등록된 ID
+     * @throws IllegalArgumentException PNG가 아니거나 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerGui(Plugin plugin, String name, TextureSource source, Integer x, Integer y);
+}

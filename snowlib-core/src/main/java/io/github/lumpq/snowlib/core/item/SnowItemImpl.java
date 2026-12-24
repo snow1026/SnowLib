@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.item;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -253,6 +254,11 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     @Override
+    public SnowItemImpl texture(ItemTexture texture) {
+        return step((m, c) -> SnowImpl.get().pack().apply(m, texture));
+    }
+
+    @Override
     public SnowItemImpl maxStackSize(int size) {
         return step((m, c) -> m.setMaxStackSize(size));
     }
@@ -463,7 +469,7 @@ public final class SnowItemImpl implements SnowItem {
     // ---- 설정 파일에서 읽기 ----
     /**
      * 키: material, amount, name, item-name, lore, enchantments(이름: 레벨), flags, hide-all,
-     * unbreakable, glow, custom-model-data, item-model, max-stack-size, rarity, damage,
+     * unbreakable, glow, custom-model-data, item-model, texture, max-stack-size, rarity, damage,
      * repair-cost, color, skull-texture, potion, attributes(목록)
      *
      * <p>attributes 항목: attribute, amount, operation(ADD_NUMBER 등), slot
@@ -497,6 +503,7 @@ public final class SnowItemImpl implements SnowItem {
         if (s.getBoolean("glow")) item.glow();
         if (s.contains("custom-model-data")) item.customModelData((float) s.getDouble("custom-model-data"));
         if (s.contains("item-model")) item.itemModel(s.getString("item-model", ""));
+        if (s.contains("texture")) item.texture(ItemTexture.fromId(s.getString("texture", "")));
         if (s.contains("max-stack-size")) item.maxStackSize(s.getInt("max-stack-size"));
         if (s.contains("rarity")) {
             try {

@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.lookup.GameLookup;
+import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.registry.ActionRegistry;
 import io.github.lumpq.snowlib.registry.CommandRegistry;
 import io.github.lumpq.snowlib.registry.ConfigRegistry;
@@ -213,4 +214,11 @@ public interface Snow {
      * @return 게임 데이터 조회 서비스
      */
     GameLookup lookup();
+
+    /**
+     * 서버 리소스팩을 만드는 서비스를 반환합니다.
+     *
+     * @return 리소스팩 서비스
+     */
+    SnowPack pack();
 }

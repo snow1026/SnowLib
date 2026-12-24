@@ -25,7 +25,7 @@ public final class SnowBootstrap {
         PlatformAdapter platform = PlatformLoader.load();
         Platform type = Platform.valueOf(platform.name().toUpperCase(Locale.ROOT));
         VersionBridge bridge = VersionLoader.load(MinecraftVersion.current(), type, plugin.getLogger());
-        snow = new SnowImpl(platform, bridge);
+        snow = new SnowImpl(plugin, platform, bridge);
         SnowProvider.set(snow);
         var events = plugin.getServer().getPluginManager();
         events.registerEvents(snow, plugin);
@@ -33,6 +33,7 @@ public final class SnowBootstrap {
         BuiltinActions.register(plugin);
         BuiltinPlaceholders.register(plugin);
         AdminCommand.register(plugin);
+        snow.pack().start();
         plugin.getLogger().info("Platform: " + platform.name());
     }
 

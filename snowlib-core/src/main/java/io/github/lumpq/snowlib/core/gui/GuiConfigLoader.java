@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.GuiSource;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,7 @@ public final class GuiConfigLoader {
         InventoryType type = parseType(s.getString("type"));
         if (type != null) gui.type(type);
         else gui.rows(rows);
+        if (s.contains("texture")) gui.texture(GuiTexture.fromId(s.getString("texture", "")));
 
         ConfigurationSection fill = s.getConfigurationSection("fill");
         if (fill != null) gui.fill(item(fill));

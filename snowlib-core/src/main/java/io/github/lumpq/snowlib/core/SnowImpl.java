@@ -17,6 +17,7 @@ import io.github.lumpq.snowlib.core.gui.GuiRegistryImpl;
 import io.github.lumpq.snowlib.core.gui.GuiManager;
 import io.github.lumpq.snowlib.core.gui.SnowGuiImpl;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
+import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
 import io.github.lumpq.snowlib.core.registry.ActionRegistryImpl;
@@ -63,8 +64,10 @@ public final class SnowImpl implements Snow, Listener {
     private final ActionRegistryImpl actions = new ActionRegistryImpl();
     private final Map<String, CooldownsImpl> cooldowns = new ConcurrentHashMap<>();
     private final VersionBridge bridge;
+    private final SnowPackImpl pack;
 
-    public SnowImpl(PlatformAdapter platform, VersionBridge bridge) {
+    public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
+        this.pack = new SnowPackImpl(library);
         this.platform = platform;
         this.bridge = bridge;
         this.commands = new CommandRegistryImpl(platform, this::scheduler);
@@ -76,6 +79,9 @@ public final class SnowImpl implements Snow, Listener {
     }
 
     public VersionBridge bridge() { return bridge; }
+
+    @Override
+    public SnowPackImpl pack() { return pack; }
 
     @Override
     public GameLookup lookup() { return bridge.registries(); }
@@ -181,5 +187,6 @@ public final class SnowImpl implements Snow, Listener {
         placeholders.releaseAll(owner);
         actions.releaseAll(owner);
         guis.releaseAll(owner);
+        pack.release(owner);
     }
 }

@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.GuiSession;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Sound;
@@ -40,6 +41,7 @@ public final class SnowGuiImpl implements SnowGui {
     private final Plugin plugin;
     private String id;
     private SnowText title;
+    private GuiTexture texture;
     private int rows = 3;
     private InventoryType type;
     private final List<Op> ops = new ArrayList<>();
@@ -88,6 +90,12 @@ public final class SnowGuiImpl implements SnowGui {
     @Override
     public SnowGui title(SnowText value) {
         title = value;
+        return this;
+    }
+
+    @Override
+    public SnowGui texture(GuiTexture value) {
+        texture = value;
         return this;
     }
 
@@ -383,6 +391,7 @@ public final class SnowGuiImpl implements SnowGui {
     public SnowGui copy() {
         SnowGuiImpl copy = new SnowGuiImpl(plugin, title);
         copy.id = id;
+        copy.texture = texture;
         copy.rows = rows;
         copy.type = type;
         copy.ops.addAll(ops);
@@ -487,7 +496,8 @@ public final class SnowGuiImpl implements SnowGui {
         SnowText text = titleOf(session).with("page", session.page + 1).with("pages", pageCount());
         for (Map.Entry<String, Object> entry : vars.entrySet()) text = text.with(entry.getKey(), entry.getValue());
         for (Map.Entry<String, String> entry : raws.entrySet()) text = text.raw(entry.getKey(), entry.getValue());
-        return text.build(session.viewer());
+        String built = text.build(session.viewer());
+        return texture == null ? built : SnowImpl.get().pack().titlePrefix(texture) + built;
     }
 
     /** 제목에 페이지 번호가 있고 표시된 값과 달라졌을 때만 다시 보냄 */

@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.version.item;
 
+import java.util.function.IntSupplier;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -10,6 +11,11 @@ public interface ItemBridge {
     void customModelDataStrings(ItemMeta meta, String[] values);
 
     void itemModel(ItemMeta meta, NamespacedKey key);
+
+    /** 리소스팩 모델 적용. item_model이 없는 버전은 legacyId를 custom model data로 씀 */
+    default void model(ItemMeta meta, NamespacedKey key, IntSupplier legacyId) {
+        itemModel(meta, key);
+    }
 
     void tooltipStyle(ItemMeta meta, NamespacedKey key);
 

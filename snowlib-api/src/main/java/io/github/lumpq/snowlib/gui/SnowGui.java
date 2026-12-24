@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.gui;
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.component.SnowComponent;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -155,6 +156,14 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
      * @return fluent GUI builder
      */
     SnowGui title(SnowText title);
+
+    /**
+     * 창에 서버 리소스팩의 배경 이미지를 그립니다. 제목은 원래 위치에 그대로 표시됩니다.
+     *
+     * @param texture 배경 이미지; {@code null}이면 제거
+     * @return fluent GUI builder
+     */
+    SnowGui texture(GuiTexture texture);
 
     /**
      * chest GUI 행 수를 설정합니다. 기본값은 3이며, 앞서 지정한 {@link #type(InventoryType)}은 해제됩니다.

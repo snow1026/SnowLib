@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.item;
 
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.component.SnowComponent;
+import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -442,6 +443,15 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
      * @return fluent item builder
      */
     SnowItem itemModel(String key);
+
+    /**
+     * 서버 리소스팩의 텍스처나 3D 모델을 적용합니다. 서버 버전에 맞춰 item model 또는 custom model data를 설정하므로
+     * {@link #itemModel(String)}, {@link #customModelData(float...)}와 함께 쓰면 나중에 호출한 값이 적용됩니다.
+     *
+     * @param texture 적용할 아이템 텍스처
+     * @return fluent item builder
+     */
+    SnowItem texture(ItemTexture texture);
 
     /**
      * 아이템의 최대 스택 수량을 설정합니다.
