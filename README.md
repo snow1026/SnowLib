@@ -736,6 +736,27 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 ./gradlew build
 ```
 
+### 테스트 서버 실행
+
+방금 빌드한 플러그인을 넣어 Paper 서버를 켭니다. Paper는 처음 실행할 때 자동으로 내려받습니다.
+
+```shell
+./gradlew runServer                # 26.3
+./gradlew runServer -Pmc=1.21.4    # 원하는 버전
+```
+
+버전마다 `.server/<버전>` 폴더에 월드와 설정을 따로 보관하며, 이 폴더는 Git에 포함되지 않습니다. 버전별로 처음 한 번은 EULA 안내와 함께 종료됩니다. [Minecraft EULA](https://aka.ms/MinecraftEULA)를 읽고 동의한다면 그 폴더의 `eula.txt`에서 `eula=true`로 바꾼 뒤 다시 실행하세요. 서버를 끄려면 콘솔에 `stop`을 입력합니다.
+
+1.21 계열은 Java 21, 26.x는 Java 25로 실행합니다. 동작이 갈리는 버전은 다음과 같습니다.
+
+| 버전 | 확인할 것 |
+| --- | --- |
+| 1.21.1 | custom model data 방식의 아이템 모델 |
+| 1.21.3 | `item_model`과 갑옷이 처음 지원되는 버전 |
+| 1.21.4 | 아이템 정의 파일(`items/*.json`) 방식 |
+| 1.21.11 | 여러 축으로 회전한 모델 |
+| 26.3 | Java 25와 최신 안정 버전 |
+
 ### 새 Minecraft 버전 추가
 
 `newVersion` 작업은 기존 버전 모듈을 복사해 새 모듈을 만듭니다. `mappings/version` 아래에서 `build.gradle.kts`가 있는 폴더는 자동으로 프로젝트에 포함됩니다.

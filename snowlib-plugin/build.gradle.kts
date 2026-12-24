@@ -1,6 +1,7 @@
 plugins {
     java
     id("com.gradleup.shadow") version "9.6.1"
+    id("xyz.jpenilla.run-paper") version "3.2.0"
 }
 
 // Java 25용 버전 모듈도 JAR에 담을 수 있게 함. 이 모듈 자체는 Java 21 바이트코드로 컴파일됨
@@ -34,6 +35,18 @@ tasks {
         mergeServiceFiles("META-INF/snowlib") // 버전 모듈들의 nms-versions를 하나로 합침
     }
     build { dependsOn(shadowJar) }
+
+    // ./gradlew runServer -Pmc=1.21.4: 방금 빌드한 플러그인을 넣어 Paper 테스트 서버를 켬
+    runServer {
+        val mc = providers.gradleProperty("mc").getOrElse("26.3")
+        require(Regex("\\d+\\.\\d+(\\.\\d+)?").matches(mc)) { "-Pmc에는 1.21.4 같은 Minecraft 버전을 적으세요: $mc" }
+        minecraftVersion(mc)
+        runDirectory.set(rootProject.layout.projectDirectory.dir(".server/$mc")) // 버전마다 월드와 설정을 따로 보관
+        javaLauncher.set(project.javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(if (mc.startsWith("1.")) 21 else 25))
+        })
+        jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
+    }
     processResources {
         val props = mapOf("version" to project.version)
         inputs.properties(props)
