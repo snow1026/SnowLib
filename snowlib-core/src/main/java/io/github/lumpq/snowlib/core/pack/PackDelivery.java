@@ -15,6 +15,7 @@ import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -114,6 +115,28 @@ public final class PackDelivery implements Listener {
         if (server == null) return "HTTP 서버를 열지 못했습니다: " + serverError;
         if (!now.base().isEmpty()) return isHttp(now.base()) ? null : "pack.delivery.public-url은 http:// 또는 https://로 시작해야 합니다.";
         return player == null || host(player) != null ? null : "플레이어가 접속할 주소를 알 수 없습니다. config.yml의 pack.delivery.public-url을 설정하세요.";
+    }
+
+    /** 방화벽과 관계없이 HTTP 서버 자체가 파일을 제공하는지 확인함 */
+    String check() throws IOException {
+        Settings now = settings;
+        String hash = sha1;
+        if (hash == null || !now.enabled() || !now.http()) return null;
+        synchronized (this) {
+            if (server == null) throw new IOException("HTTP 서버를 열지 못했습니다: " + serverError);
+        }
+        String host = now.bind().equals("0.0.0.0") || now.bind().isEmpty() ? "127.0.0.1" : now.bind();
+        URI uri = URI.create("http://" + (host.contains(":") ? "[" + host + "]" : host) + ":" + now.port() + "/" + hash + ".zip");
+        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+        connection.setRequestMethod("HEAD");
+        connection.setConnectTimeout(3000);
+        connection.setReadTimeout(3000);
+        try {
+            if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode() + ": " + uri);
+        } finally {
+            connection.disconnect();
+        }
+        return uri.toString();
     }
 
     synchronized void stop() {

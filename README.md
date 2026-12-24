@@ -120,7 +120,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.lumpq:snowlib-api:1.0.0")
+    compileOnly("io.github.snow1026:snowlib-api:1.0.0")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -514,6 +514,7 @@ bbmodel에 애니메이션이 있으면 뼈대(그룹)별로 나눠 재생합니
 | `idle` | 서 있을 때 |
 | `walk` | 움직일 때 |
 | `attack` | 공격할 때 |
+| `hurt` | 맞았을 때 |
 | 그 외 | `MobTexture.play(entity, "roar")`로 직접 재생, `MobTexture.stop(entity)`로 중지 |
 
 회전, 이동, 크기와 linear·catmullrom·step 보간을 지원합니다. bezier는 직선으로 재생하고, `math.sin(...)` 같은 수식은 경고 후 0으로 처리합니다.
@@ -521,6 +522,7 @@ bbmodel에 애니메이션이 있으면 뼈대(그룹)별로 나눠 재생합니
 - 큐브가 있는 그룹마다 엔티티가 하나씩 생깁니다. 몹이 많은 서버에서는 그룹 수를 줄이세요.
 
 - 모델이 적용된 몹은 Bukkit `teleport`가 실패할 수 있습니다. `clear` 후 이동하고 다시 적용하세요.
+- 몹이 맞으면 모델이 0.5초 동안 빨갛게 변합니다. 부모 모델만 참조하는 JSON처럼 자기 큐브(`elements`)가 없는 모델에는 적용되지 않습니다.
 - 몹이 들고 있는 아이템과 갑옷은 그대로 보입니다.
 - SnowLibrary를 제거하기 전에 `clear`하지 않은 몹은 투명한 채로 남습니다.
 
@@ -735,6 +737,7 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | 명령 | 설명 |
 | --- | --- |
 | `/snowlib info` | 플랫폼, Minecraft 버전, 선택된 버전 모듈 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
+| `/snowlib debug` | 모든 기능이 이 서버에서 동작하는지 점검 |
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
@@ -742,6 +745,21 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |
 | `/snowlib pack send [대상]` | 플레이어에게 팩 다시 보내기 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
+
+### 시작 시 기능 점검
+
+서버가 켜지고 3초 뒤에 텍스트, 아이템, GUI, 몹 모델, 리소스팩 배포 등을 실제로 한 번씩 실행해 보고 결과를 콘솔에 표시합니다. 평소에는 요약 한 줄과 실패한 항목만 나옵니다.
+
+```yaml
+startup-check: true   # false면 점검하지 않음
+debug: false          # true면 모든 항목의 결과를 표시
+```
+
+실패한 항목이 있으면 그 기능만 이 서버 버전과 맞지 않는 것입니다. 오류 내용과 함께 [이슈](https://github.com/snow1026/SnowLib/issues)로 알려 주세요.
+
+### 새 버전 알림
+
+GitHub의 최신 정식 릴리스가 현재 버전보다 높으면 콘솔에 표시하고, `snowlib.admin` 권한이 있는 플레이어에게 접속할 때 알립니다. 서버 정보는 보내지 않습니다. `update-check.enabled`로 끌 수 있고 `update-check.interval-hours`(기본값 12)마다 다시 확인합니다.
 
 ## 개발 및 검증
 
@@ -771,6 +789,33 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | 1.21.4 | 아이템 정의 파일(`items/*.json`) 방식 |
 | 1.21.11 | 여러 축으로 회전한 모델 |
 | 26.3 | Java 25와 최신 안정 버전 |
+
+### 새 버전 배포
+
+1. [gradle.properties](gradle.properties)의 `version`을 올립니다. `plugin.yml`, JAR 이름, Maven 버전에 모두 적용됩니다.
+2. 커밋하고 `./gradlew build`로 만든 `build/libs/SnowLibrary-<버전>.jar`를 GitHub 릴리스에 올립니다. 태그는 `v1.0.1` 형식으로 붙입니다. **이 릴리스를 게시하면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** pre-release로 표시한 릴리스는 알리지 않습니다.
+3. 개발자용 API를 Maven Central에 올립니다.
+
+```shell
+./gradlew :snowlib-api:publishToMavenCentral            # 업로드만. 웹에서 확인 후 게시
+./gradlew :snowlib-api:publishAndReleaseToMavenCentral  # 업로드 후 바로 게시
+```
+
+**Maven Central에 게시한 버전은 지우거나 바꿀 수 없습니다.** 처음 한 번은 다음 준비가 필요합니다.
+
+1. [Central Portal](https://central.sonatype.com)에 가입하고 namespace `io.github.snow1026`을 인증합니다. GitHub 계정 `snow1026`으로 로그인하면 됩니다.
+2. Portal의 계정 메뉴에서 user token을 만듭니다.
+3. GPG 키를 만들고 공개 키를 `keyserver.ubuntu.com`에 올립니다.
+4. 저장소가 아닌 `~/.gradle/gradle.properties`에 적습니다. **이 값들은 절대 커밋하지 마세요.**
+
+```properties
+mavenCentralUsername=<token 이름>
+mavenCentralPassword=<token 비밀번호>
+signingInMemoryKey=<ASCII 형식 비밀 키에서 머리글과 줄바꿈을 뺀 내용>
+signingInMemoryKeyPassword=<키 비밀번호>
+```
+
+게시한 뒤에는 다른 개발자가 `mavenCentral()`만으로 `compileOnly("io.github.snow1026:snowlib-api:<버전>")`을 사용할 수 있습니다.
 
 ### 새 Minecraft 버전 추가
 

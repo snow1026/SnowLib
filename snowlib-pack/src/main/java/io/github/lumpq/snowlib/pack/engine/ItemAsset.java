@@ -9,8 +9,9 @@ import java.util.List;
  *
  * @param model 텍스처 참조가 정리된 모델 JSON; null이면 같은 ID의 텍스처로 자동 생성
  * @param materials 1.21.3 미만에서 모양을 바꿀 재료 이름(소문자)
+ * @param tinted 가죽처럼 아이템 색을 모델에 입힘
  * @param origin 보고서에 표시할 출처
  */
-public record ItemAsset(AssetId id, JsonObject model, boolean handheld, List<String> materials, String origin) {
+public record ItemAsset(AssetId id, JsonObject model, boolean handheld, List<String> materials, boolean tinted, String origin) {
     public static final List<String> DEFAULT_MATERIALS = List.of("paper");
 }

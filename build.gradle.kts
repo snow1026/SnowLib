@@ -7,8 +7,6 @@ subprojects {
     if (childProjects.isNotEmpty()) return@subprojects
 
     apply(plugin = "java-library")
-    group = "io.github.lumpq"
-    version = "1.0.0"
 
     repositories {
         mavenCentral()

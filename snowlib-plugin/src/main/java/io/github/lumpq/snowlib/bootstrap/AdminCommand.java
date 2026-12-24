@@ -18,12 +18,13 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.concurrent.Callable;
+import java.util.logging.Level;
 
 @SuppressWarnings("unused")
 final class AdminCommand {
     private AdminCommand() {}
 
-    static void register(Plugin plugin) {
+    static void register(Plugin plugin, UpdateChecker updates) {
         var pluginName = Arguments.string("플러그인")
                 .suggests(ctx -> SnowRegistry.configs().values().stream()
                         .map(config -> config.plugin().getName()).distinct().toList())
@@ -64,6 +65,18 @@ final class AdminCommand {
                             Snow.get().customRegistries().forEach(CustomRegistry::saveAll);
                             ctx.reply("&a저장했습니다.");
                         }))
+                .sub("debug", sub -> sub
+                        .description("모든 기능이 이 서버에서 동작하는지 점검")
+                        .executes(ctx -> Diagnostics.run(plugin, updates, results -> {
+                            results.forEach(result -> ctx.reply(switch (result.status()) {
+                                case OK -> "&a✔ ";
+                                case SKIP -> "&7- ";
+                                case FAIL -> "&c✘ ";
+                            } + "&f" + result.name() + " &7" + result.detail()));
+                            ctx.reply("&b" + Diagnostics.summary(results));
+                            results.stream().filter(result -> result.error() != null).forEach(result ->
+                                    plugin.getLogger().log(Level.WARNING, "[실패] " + result.name(), result.error()));
+                        })))
                 .sub("pack", sub -> pack(plugin, sub))
                 .sub("gui", sub -> sub
                         .description("등록된 GUI 열기")

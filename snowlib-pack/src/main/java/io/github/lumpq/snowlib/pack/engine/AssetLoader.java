@@ -210,7 +210,7 @@ public final class AssetLoader {
             boolean hand = handheld != null ? handheld : Boolean.TRUE.equals(settings.get("handheld"));
             List<String> bases = materials != null ? materials : names(settings.get("materials"));
             JsonObject model = appearance(files, path, id, "item", used);
-            input.add(new ItemAsset(id, model, hand, bases.isEmpty() ? ItemAsset.DEFAULT_MATERIALS : bases, path));
+            input.add(new ItemAsset(id, model, hand, bases.isEmpty() ? ItemAsset.DEFAULT_MATERIALS : bases, false, path));
         });
         return used;
     }
@@ -258,7 +258,7 @@ public final class AssetLoader {
             if (hasExtension(path, ".bbmodel") && rig(files, path, id, item)) return;
             JsonObject model = appearance(files, path, item, "item", used);
             double scale = MobModel.fit(Objects.requireNonNull(model));
-            input.addMob(id, List.of(new ItemAsset(item, model, false, ItemAsset.DEFAULT_MATERIALS, path)), MobRig.still(item, scale), path);
+            input.addMob(id, List.of(MobModel.item(item, model, path)), MobRig.still(item, scale), path);
         });
         return used;
     }
@@ -277,7 +277,7 @@ public final class AssetLoader {
         for (BbModel.BonePart part : rig.bones()) {
             AssetId model = part.model() == null ? null : new AssetId(item.namespace(), item.path() + "/" + bones.size());
             double scale = model == null ? 1 : MobModel.fit(part.model());
-            if (model != null) parts.add(new ItemAsset(model, part.model(), false, ItemAsset.DEFAULT_MATERIALS, path));
+            if (model != null) parts.add(MobModel.item(model, part.model(), path));
             bones.add(new MobRig.Bone(part.name(), part.parent(), part.pivot(), part.rotation(), model, scale));
         }
         if (parts.size() > 40) input.report().warn(path, "움직이는 부분이 " + parts.size() + "개입니다. 몹마다 엔티티가 그만큼 생기므로 뼈대를 줄이는 것이 좋습니다.");

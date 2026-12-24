@@ -95,6 +95,7 @@ public final class PackCompiler {
                 JsonObject model = new JsonObject();
                 model.addProperty("type", "minecraft:model");
                 model.addProperty("model", reference);
+                if (item.tinted()) model.add("tints", dye());
                 files.put(assets + "items/" + id.path() + ".json", json(object("model", model)));
             } else if (target.usesOverrides()) {
                 int number = ids.item(id);
@@ -148,7 +149,18 @@ public final class PackCompiler {
         return model;
     }
 
+    /** 염색한 색을 tintindex 0에 적용. 염색하지 않았으면 원래 색 */
+    private static JsonArray dye() {
+        JsonObject tint = new JsonObject();
+        tint.addProperty("type", "minecraft:dye");
+        tint.addProperty("default", 0xFFFFFF);
+        JsonArray tints = new JsonArray();
+        tints.add(tint);
+        return tints;
+    }
+
     private static boolean isComplex(String material) {
+        if (material.equals("leather_horse_armor")) return false; // 바닐라 모델이 평범한 한 장짜리
         return COMPLEX.contains(material) || material.startsWith("leather_")
                 || material.matches(".*_(helmet|chestplate|leggings|boots|spawn_egg|head|skull|banner)");
     }

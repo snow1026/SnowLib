@@ -1,0 +1,178 @@
+package io.github.lumpq.snowlib.bootstrap;
+
+import io.github.lumpq.snowlib.MinecraftVersion;
+import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.pack.MobModels;
+import io.github.lumpq.snowlib.core.version.inventory.NoopInventoryBridge;
+import io.github.lumpq.snowlib.gui.SnowGui;
+import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.PackResult;
+import io.github.lumpq.snowlib.pack.engine.NoteState;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowText;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+
+/** 이 서버에서 각 기능이 실제로 동작하는지 짧게 실행해 봄. 월드와 플레이어에는 영향을 주지 않음 */
+final class Diagnostics {
+    enum Status { OK, SKIP, FAIL }
+
+    /** @param error 실패 원인; 없으면 null */
+    record Result(String name, Status status, String detail, Throwable error) {}
+
+    /** 이 환경에서 쓰지 않는 기능 */
+    private static final class Skip extends Exception {
+        Skip(String message) { super(message, null, false, false); }
+    }
+
+    private final Plugin plugin;
+    private final UpdateChecker updates;
+    private final List<Result> results = new ArrayList<>();
+
+    private Diagnostics(Plugin plugin, UpdateChecker updates) {
+        this.plugin = plugin;
+        this.updates = updates;
+    }
+
+    /** 전역 스레드에서 점검하고, 네트워크 점검은 비동기로 한 뒤 결과를 넘김 */
+    static void run(Plugin plugin, UpdateChecker updates, Consumer<List<Result>> done) {
+        SnowScheduler scheduler = SnowScheduler.of(plugin);
+        scheduler.global().run(() -> {
+            Diagnostics diagnostics = new Diagnostics(plugin, updates);
+            diagnostics.features();
+            scheduler.async().run(() -> {
+                diagnostics.network();
+                done.accept(List.copyOf(diagnostics.results));
+            });
+        });
+    }
+
+    static String summary(List<Result> results) {
+        return "기능 점검: 정상 " + count(results, Status.OK) + ", 해당 없음 " + count(results, Status.SKIP) + ", 실패 " + count(results, Status.FAIL);
+    }
+
+    private static long count(List<Result> results, Status status) {
+        return results.stream().filter(result -> result.status() == status).count();
+    }
+
+    // ---- 점검 항목 ----
+    private void features() {
+        SnowImpl snow = SnowImpl.get();
+        MinecraftVersion version = snow.version();
+        check("버전 모듈", () -> {
+            require(!snow.bridge().id().equals("baseline"), "Minecraft " + version + "에 맞는 모듈을 불러오지 못했습니다");
+            return snow.bridge().id() + " (" + snow.platform() + ", Minecraft " + version + ", Java " + Runtime.version().feature() + ")";
+        });
+        check("설정과 저장", () -> {
+            Path file = Files.createTempFile(plugin.getDataFolder().toPath(), "check", ".tmp");
+            Files.delete(file);
+            return "data folder에 쓸 수 있음";
+        });
+        check("명령어", () -> {
+            require(snow.adapter().commandMap().getCommand("snowlib") != null, "/snowlib이 서버에 등록되지 않았습니다");
+            return "등록된 명령어 " + SnowRegistry.commands().values().size() + "개";
+        });
+        check("텍스트", () -> {
+            SnowText text = SnowText.of("<red><value>").with("value", "a<b");
+            require(text.plain().equals("a<b"), "변환 결과가 다릅니다: " + text.plain());
+            require(!snow.textAdapter().json(text.build()).isEmpty(), "JSON으로 바꿀 수 없습니다");
+            return "MiniMessage 변환";
+        });
+        check("소리와 속성 조회", () -> {
+            require(snow.lookup().sound("ui.button.click").isPresent(), "ui.button.click을 찾을 수 없습니다");
+            require(snow.lookup().attribute("attack_damage").isPresent(), "attack_damage를 찾을 수 없습니다");
+            return "소리 " + snow.lookup().soundKeys().size() + "개, 속성 " + snow.lookup().attributeKeys().size() + "개";
+        });
+        check("아이템", () -> {
+            ItemStack item = SnowItem.of(Material.DIAMOND_SWORD).name("<red>a").lore("b").enchant(Enchantment.UNBREAKING, 1).glow()
+                    .attribute(snow.lookup().attribute("attack_damage").orElseThrow(), 1).id(plugin, "check").build();
+            require(SnowItem.hasId(item, plugin, "check"), "아이템 데이터가 저장되지 않았습니다");
+            return "이름, 인챈트, 속성, 데이터";
+        });
+        check("아이템 모델", () -> {
+            snow.bridge().items().model(meta(Material.PAPER), key(), () -> 1);
+            return version.isAtLeast("1.21.3") ? "item_model" : "custom model data";
+        });
+        check("갑옷 모양", () -> {
+            if (!version.isAtLeast("1.21.3")) throw new Skip("1.21.3부터 지원");
+            snow.bridge().items().armor(meta(Material.DIAMOND_CHESTPLATE), EquipmentSlot.CHEST, key());
+            return "equippable";
+        });
+        check("GUI", () -> {
+            Inventory inventory = SnowGui.of(plugin, "check").rows(1).set(0, SnowItem.of(Material.STONE)).build();
+            require(inventory.getSize() == 9 && inventory.getItem(0) != null, "창을 만들 수 없습니다");
+            return "창 생성과 배치";
+        });
+        check("열린 창 제목 변경", () -> {
+            if (snow.bridge().inventory() instanceof NoopInventoryBridge) throw new Skip("Paper 또는 26.1 이상에서 지원");
+            return "사용 가능";
+        });
+        check("새 블록", () -> {
+            for (int index : new int[] {0, NoteState.COUNT - 1}) Bukkit.createBlockData(NoteState.of(index).blockData());
+            return "설치 가능한 종류 " + NoteState.COUNT + "개";
+        });
+        check("몹 모델", () -> {
+            MobModels.selfTest();
+            return "위치와 움직임 계산";
+        });
+        check("PlaceholderAPI", () -> {
+            if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) throw new Skip("설치되지 않음");
+            Class.forName("me.clip.placeholderapi.PlaceholderAPI");
+            return "연결됨";
+        });
+        check("리소스팩", () -> {
+            if (!snow.pack().enabled()) throw new Skip("pack.enabled가 꺼져 있음");
+            PackResult result = Snow.get().pack().last().orElseThrow(() -> new Skip("아직 빌드하지 않음"));
+            if (result.files().isEmpty()) throw new Skip("넣은 파일이 없음");
+            return result.files().size() + "개 버전, 경고 " + result.warnings().size() + "개, 겹침 " + result.conflicts().size() + "개";
+        });
+    }
+
+    private void network() {
+        check("리소스팩 배포", () -> {
+            String url = SnowImpl.get().pack().checkDelivery();
+            if (url == null) throw new Skip("HTTP 배포를 사용하지 않음");
+            return "이 서버에서 내려받기 확인: " + url;
+        });
+        check("새 버전 확인", () -> {
+            UpdateChecker.Release release = updates.available();
+            return release == null ? "새 버전 없음 또는 아직 확인 전" : release.version() + " 사용 가능: " + release.url();
+        });
+    }
+
+    // ---- 도우미 ----
+    /** 없는 메서드를 호출하는 문제처럼 Error로 나타나는 것도 잡아야 함 */
+    private void check(String name, Callable<String> action) {
+        try {
+            results.add(new Result(name, Status.OK, action.call(), null));
+        } catch (Skip e) {
+            results.add(new Result(name, Status.SKIP, e.getMessage(), null));
+        } catch (Exception | LinkageError e) {
+            results.add(new Result(name, Status.FAIL, e.getMessage() == null ? e.toString() : e.getMessage(), e));
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+
+    private static ItemMeta meta(Material material) { return Objects.requireNonNull(new ItemStack(material).getItemMeta()); }
+
+    private static NamespacedKey key() { return Objects.requireNonNull(NamespacedKey.fromString("snowlib:check")); }
+}

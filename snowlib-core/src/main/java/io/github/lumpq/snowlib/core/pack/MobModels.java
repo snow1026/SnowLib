@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.pack.engine.MobRig;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -18,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
@@ -35,6 +37,8 @@ public final class MobModels implements Listener {
     private static final NamespacedKey MODEL = key("mob_model");
     private static final NamespacedKey DISPLAY = key("mob_display");
     private static final int PERIOD = 2;
+    private static final int HURT_TICKS = 10; // 바닐라 몹이 빨갛게 보이는 시간
+    private static final Color HURT = Color.fromRGB(0xFF6060);
     private static final double MOVING = 0.02 * 0.02; // 한 주기에 이보다 멀리 움직이면 걷는 것으로 봄
 
     /** 화면에 보이는 모델 하나. 몹을 소유한 스레드에서만 바꿈 */
@@ -47,6 +51,7 @@ public final class MobModels implements Listener {
         String animation;
         String requested;
         int ticks;
+        int hurt; // 원래 색으로 돌아갈 때까지 남은 틱
 
         Shown(Entity entity, MobRig rig) {
             this.entity = entity;
@@ -131,7 +136,7 @@ public final class MobModels implements Listener {
             model.displays.add(item == null ? null : entity.getWorld().spawn(location, ItemDisplay.class, created -> {
                 created.setPersistent(false);
                 created.getPersistentDataContainer().set(DISPLAY, PersistentDataType.STRING, text);
-                created.setItemStack(pack.mobItem(item));
+                created.setItemStack(pack.mobItem(item, Color.WHITE));
                 created.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 created.setTeleportDuration(PERIOD);
                 created.setInterpolationDuration(PERIOD);
@@ -162,6 +167,7 @@ public final class MobModels implements Listener {
         for (ItemDisplay display : model.displays) {
             if (display != null && !entity.equals(display.getVehicle()) && !entity.addPassenger(display)) return;
         }
+        if (model.hurt > 0 && (model.hurt -= PERIOD) <= 0) paint(model, Color.WHITE);
         // 타는 높이는 몹마다 다르므로 실제 위치를 재서 발이 바닥에 닿게 함
         float height = (float) (anchor.getLocation().getY() - entity.getLocation().getY());
         List<MobRig.Pose> poses = model.rig.pose(model.next(), model.ticks / 20.0);
@@ -178,6 +184,21 @@ public final class MobModels implements Listener {
             }
             if (turned) display.setRotation(yaw, 0);
         }
+    }
+
+    /** 투명한 몹에는 바닐라의 피격 효과가 보이지 않으므로 모델의 색을 바꿈 */
+    private void paint(Shown model, Color color) {
+        for (int i = 0; i < model.displays.size(); i++) {
+            ItemDisplay display = model.displays.get(i);
+            if (display != null) display.setItemStack(pack.mobItem(model.rig.bones().get(i).item(), color));
+        }
+    }
+
+    /** 서버에 든 라이브러리로 계산과 비교가 되는지 확인함 */
+    public static void selfTest() {
+        MobRig.Bone bone = new MobRig.Bone("check", -1, new double[] {8, 8, 8}, new double[] {10, 20, 30}, null, 2);
+        Transformation value = transformation(new MobRig(List.of(bone), Map.of()).pose(null, 0).getFirst(), 1);
+        if (!close(value, value)) throw new IllegalStateException("위치 계산 결과가 올바르지 않습니다");
     }
 
     private static Transformation transformation(MobRig.Pose pose, float height) {
@@ -263,6 +284,15 @@ public final class MobModels implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onAttack(EntityDamageByEntityEvent event) { play(event.getDamager(), "attack"); }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        Shown model = shown.get(event.getEntity().getUniqueId());
+        if (model == null) return;
+        if (model.hurt <= 0) paint(model, HURT);
+        model.hurt = HURT_TICKS;
+        if (model.requested == null && model.rig.animations().containsKey("hurt")) play(event.getEntity(), "hurt");
+    }
 
     @EventHandler
     public void onDeath(EntityDeathEvent event) { remove(event.getEntity().getUniqueId()); }

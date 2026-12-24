@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.pack.*;
 import io.github.lumpq.snowlib.pack.engine.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -88,8 +89,11 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     /** 설정을 읽고 폴더를 준비한 뒤, 다른 플러그인이 모두 켜진 첫 틱에 빌드함 */
-    public void start() {
-        config = SnowConfig.of(plugin, "config.yml")
+    public void start() { start(SnowConfig.of(plugin, "config.yml")); }
+
+    /** @param target 다른 기본값이 이미 들어 있을 수 있는, 아직 읽지 않은 설정 */
+    public void start(SnowConfig target) {
+        config = target
                 .defaults("pack.enabled", true, "리소스팩 자동 생성 기능")
                 .defaults("pack.namespace", "snowlib", "아래 폴더의 텍스처 ID 앞에 붙는 이름")
                 .defaults("pack.description", "SnowLibrary Server Pack")
@@ -349,9 +353,13 @@ public final class SnowPackImpl implements SnowPack {
         SnowImpl.get().bridge().items().armor(meta, slot, new NamespacedKey(id.namespace(), id.path()));
     }
 
-    ItemStack mobItem(AssetId id) {
-        return SnowImpl.get().item(Material.PAPER).texture(new ItemTexture(id.toString())).build();
+    /** 가죽 말 갑옷은 모든 버전에서 모델에 색을 입힐 수 있음. 흰색이면 원래 색 */
+    ItemStack mobItem(AssetId id, Color color) {
+        return SnowImpl.get().item(Material.LEATHER_HORSE_ARMOR).color(color).texture(new ItemTexture(id.toString())).build();
     }
+
+    /** 배포 중인 팩을 이 서버에서 내려받아 봄. HTTP 배포를 쓰지 않으면 null */
+    public String checkDelivery() throws IOException { return delivery.check(); }
 
     /** 아직 팩에 없으면 null */
     MobRig mobRig(AssetId mob) {

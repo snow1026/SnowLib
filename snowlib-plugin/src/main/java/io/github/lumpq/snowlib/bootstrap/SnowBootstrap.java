@@ -10,7 +10,11 @@ import io.github.lumpq.snowlib.core.version.VersionBridge;
 import io.github.lumpq.snowlib.core.version.VersionLoader;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 
 /** 플랫폼 감지, 서비스 생성, 리스너 등록 */
 public final class SnowBootstrap {
@@ -32,9 +36,29 @@ public final class SnowBootstrap {
         events.registerEvents(snow.guiManager(), plugin);
         BuiltinActions.register(plugin);
         BuiltinPlaceholders.register(plugin);
-        AdminCommand.register(plugin);
-        snow.pack().start();
+        SnowConfig config = SnowConfig.of(plugin, "config.yml")
+                .defaults("debug", false, "켜질 때 모든 기능의 점검 결과를 자세히 표시. false면 요약과 실패한 항목만 표시")
+                .defaults("startup-check", true, "켜질 때 기능 점검을 할지 여부. /snowlib debug로 언제든 다시 할 수 있음")
+                .defaults("update-check.enabled", true, "GitHub에서 새 버전을 확인해 콘솔과 관리자(snowlib.admin)에게 알림")
+                .defaults("update-check.interval-hours", 12);
+        UpdateChecker updates = new UpdateChecker(plugin, UpdateChecker.LATEST, plugin.getDescription().getVersion());
+        AdminCommand.register(plugin, updates);
+        snow.pack().start(config);
+        updates.start(config);
+        // 다른 플러그인이 켜지고 첫 리소스팩 빌드가 끝날 시간을 준 뒤 점검
+        if (config.getBoolean("startup-check", true)) {
+            SnowScheduler.of(plugin).global().runLater(60, () -> Diagnostics.run(plugin, updates, results -> log(results, config.getBoolean("debug", false))));
+        }
         plugin.getLogger().info("Platform: " + platform.name());
+    }
+
+    private void log(List<Diagnostics.Result> results, boolean debug) {
+        plugin.getLogger().info(Diagnostics.summary(results));
+        for (Diagnostics.Result result : results) {
+            String line = result.name() + ": " + result.detail();
+            if (result.status() == Diagnostics.Status.FAIL) plugin.getLogger().log(Level.WARNING, "[실패] " + line, result.error());
+            else if (debug) plugin.getLogger().info((result.status() == Diagnostics.Status.OK ? "[정상] " : "[해당 없음] ") + line);
+        }
     }
 
     public void disable() {

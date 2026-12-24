@@ -14,9 +14,9 @@ import org.bukkit.plugin.Plugin;
  * }</pre>
  *
  * <p>bbmodel에 애니메이션이 있으면 재생합니다. 이름이 {@code idle}과 {@code walk}인 것은 서 있을 때와 움직일 때,
- * {@code attack}은 공격할 때 자동으로 재생되고, 나머지는 {@link #play(Entity, String)}로 재생합니다.
+ * {@code attack}은 공격할 때, {@code hurt}는 맞았을 때 자동으로 재생되고, 나머지는 {@link #play(Entity, String)}로 재생합니다.
  *
- * <p>모델은 몹이 보는 방향을 따라 돕니다. 적용 정보는 몹에 저장되므로 청크가 다시
+ * <p>몹이 맞으면 모델이 잠깐 빨갛게 변합니다. 모델은 몹이 보는 방향을 따라 돕니다. 적용 정보는 몹에 저장되므로 청크가 다시
  * 로드되거나 서버가 재시작되어도 유지됩니다.
  *
  * <p>모델을 태운 상태에서는 Bukkit의 {@code Entity.teleport}가 실패할 수 있습니다. 순간이동하려면 먼저 {@link #clear(Entity)}를

@@ -100,7 +100,7 @@ public final class PackInput {
         }
         JsonObject model = new JsonObject();
         model.addProperty("parent", block.id().namespace() + ":block/" + BLOCK_FOLDER + block.id().path());
-        if (add(new ItemAsset(blockItem(block.id()), model, false, List.of("note_block"), block.origin()))) hiddenItems++;
+        if (add(new ItemAsset(blockItem(block.id()), model, false, List.of("note_block"), false, block.origin()))) hiddenItems++;
     }
 
     public static AssetId blockItem(AssetId block) {
