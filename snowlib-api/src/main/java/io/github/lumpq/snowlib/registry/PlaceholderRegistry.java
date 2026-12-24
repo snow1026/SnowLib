@@ -32,6 +32,7 @@ public interface PlaceholderRegistry extends SnowRegistry<SnowPlaceholder> {
 
     /**
      * 전역 SnowLibrary placeholder를 해석하고 사용 가능한 경우 PlaceholderAPI 변환도 적용합니다.
+     * 일반 placeholder와 PlaceholderAPI의 결과는 MiniMessage 태그로 해석되지 않도록 escape합니다.
      *
      * @param template 처리할 문자열
      * @param context 치환자에 전달할 sender; {@code null}일 수 있음

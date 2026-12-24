@@ -26,7 +26,9 @@ public final class CustomRegistryImpl<T> extends BaseRegistry<T> implements Cust
     private static final class Storage<V> {
         final File file;
         final RegistrySerializer<V> serializer;
+        final Map<String, Object> unread = new ConcurrentHashMap<>(); // 읽지 못한 항목의 원본. 저장할 때 그대로 되돌려 씀
         SnowTask autoSave;
+        boolean locked; // 읽을 수 없는 파일을 옮기지도 못했으면 덮어쓰지 않음
 
         Storage(File file, RegistrySerializer<V> serializer) {
             this.file = file;
@@ -83,6 +85,12 @@ public final class CustomRegistryImpl<T> extends BaseRegistry<T> implements Cust
         super.releaseAll(owner);
     }
 
+    @Override
+    protected void added(Plugin owner, String key, T value) {
+        Storage<T> storage = storages.get(owner);
+        if (storage != null) storage.unread.remove(key);
+    }
+
     private Storage<T> storageOf(Plugin owner) {
         Storage<T> storage = storages.get(owner);
         if (storage == null) throw new IllegalStateException("persist(...)를 먼저 호출하세요.");
@@ -99,7 +107,8 @@ public final class CustomRegistryImpl<T> extends BaseRegistry<T> implements Cust
             File broken = new File(storage.file.getParentFile(), storage.file.getName() + ".broken");
             boolean renamed = storage.file.renameTo(broken);
             String message = storage.file.getName() + " 읽기 실패. ";
-            message += renamed ? broken.getName() + "로 옮겼습니다." : broken.getName() + "로 옮기지 못했습니다.";
+            message += renamed ? broken.getName() + "로 옮겼습니다." : broken.getName() + "로 옮기지 못해 저장하지 않습니다.";
+            storage.locked = !renamed;
             owner.getLogger().log(Level.SEVERE, message, e);
             return;
         }
@@ -107,18 +116,23 @@ public final class CustomRegistryImpl<T> extends BaseRegistry<T> implements Cust
         if (entries == null) return;
         for (String key : entries.getKeys(false)) {
             ConfigurationSection section = entries.getConfigurationSection(key);
-            if (section == null) continue;
+            if (section == null) {
+                storage.unread.put(normalize(key), entries.get(key));
+                owner.getLogger().warning(storage.file.getName() + "의 '" + key + "' 항목을 건너뜁니다. 원본은 파일에 유지됩니다.");
+                continue;
+            }
             try {
                 put(owner, key, storage.serializer.deserialize(toMap(section)));
             } catch (RuntimeException e) {
-                owner.getLogger().log(Level.WARNING, storage.file.getName() + "의 '" + key + "' 항목을 건너뜁니다.", e);
+                storage.unread.put(normalize(key), toMap(section));
+                owner.getLogger().log(Level.WARNING, storage.file.getName() + "의 '" + key + "' 항목을 건너뜁니다. 원본은 파일에 유지됩니다.", e);
             }
         }
     }
 
     private void write(Plugin owner, boolean async) {
         Storage<T> storage = storages.get(owner);
-        if (storage == null) return;
+        if (storage == null || storage.locked) return;
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.options().pathSeparator('/');
         ConfigurationSection root = yaml.createSection("entries");
@@ -126,6 +140,10 @@ public final class CustomRegistryImpl<T> extends BaseRegistry<T> implements Cust
             if (e.getValue().owner() != owner) continue;
             root.createSection(e.getKey(), storage.serializer.serialize(e.getValue().value()));
         }
+        storage.unread.forEach((key, value) -> {
+            if (value instanceof Map<?, ?> map) root.createSection(key, map);
+            else root.set(key, value);
+        });
         String text = yaml.saveToString();
         Runnable task = () -> writeFile(owner, storage.file, text);
         if (async) schedulers.apply(owner).async().run(task);

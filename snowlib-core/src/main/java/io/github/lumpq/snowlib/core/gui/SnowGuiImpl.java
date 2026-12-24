@@ -224,6 +224,7 @@ public final class SnowGuiImpl implements SnowGui {
     @Override
     public <T> SnowGui paginate(Supplier<List<T>> items, int[] slots,
                                 BiFunction<Player, T, SnowItem> mapper, BiConsumer<GuiClick, T> onClick) {
+        if (slots.length == 0) throw new IllegalArgumentException("paginate에는 슬롯이 하나 이상 필요합니다.");
         int[] area = slots.clone();
         areas.add(new PageArea<>(items, area.length));
         ops.add((layout, session) -> {
@@ -345,14 +346,10 @@ public final class SnowGuiImpl implements SnowGui {
     public Inventory build(CommandSender context) {
         Player viewer = context instanceof Player player ? player : null;
         GuiSessionImpl session = new GuiSessionImpl(this, viewer);
-        SnowText text = title;
-        for (Map.Entry<String, Object> entry : vars.entrySet()) text = text.with(entry.getKey(), entry.getValue());
-        for (Map.Entry<String, String> entry : raws.entrySet()) text = text.raw(entry.getKey(), entry.getValue());
-        String mini = text.build(viewer);
+        String mini = titleMini(session);
+        session.shownPages = pageCount();
         var adapter = SnowImpl.get().textAdapter();
-        session.inventory = type != null
-                ? adapter.inventory(session, type, mini)
-                : adapter.inventory(session, size(), mini);
+        session.inventory = type != null ? adapter.inventory(session, type, mini) : adapter.inventory(session, size(), mini);
         render(session);
         return session.inventory;
     }
@@ -433,6 +430,7 @@ public final class SnowGuiImpl implements SnowGui {
     }
 
     void render(GuiSessionImpl session) {
+        session.page = Math.clamp(session.page, 0, pageCount() - 1); // 목록이 줄었으면 마지막 페이지로
         Layout layout = new Layout(size(), new HashMap<>());
         for (Op op : ops) op.apply(layout, session);
         session.cells = layout.cells();
@@ -483,5 +481,23 @@ public final class SnowGuiImpl implements SnowGui {
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "GUI 처리 중 오류", e);
         }
+    }
+
+    String titleMini(GuiSessionImpl session) {
+        SnowText text = titleOf(session).with("page", session.page + 1).with("pages", pageCount());
+        for (Map.Entry<String, Object> entry : vars.entrySet()) text = text.with(entry.getKey(), entry.getValue());
+        for (Map.Entry<String, String> entry : raws.entrySet()) text = text.raw(entry.getKey(), entry.getValue());
+        return text.build(session.viewer());
+    }
+
+    /** 제목에 페이지 번호가 있고 표시된 값과 달라졌을 때만 다시 보냄 */
+    void refreshTitle(GuiSessionImpl session) {
+        if (session.viewer() == null || !titleOf(session).template().contains("<page")) return;
+        if (session.shownPage == session.page && session.shownPages == pageCount()) return;
+        session.sendTitle();
+    }
+
+    private SnowText titleOf(GuiSessionImpl session) {
+        return session.title != null ? session.title : title;
     }
 }

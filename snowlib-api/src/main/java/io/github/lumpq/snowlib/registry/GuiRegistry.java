@@ -53,6 +53,9 @@ public interface GuiRegistry extends SnowRegistry<SnowGui> {
     /**
      * 설정 구역을 GUI로 생성·등록하고 설정 reload 시 재생성하도록 listener를 연결합니다.
      *
+     * <p>reload하면 새 GUI 객체로 교체되므로 반환값을 보관하지 말고 {@link #open(Player, Plugin, String)}으로 여세요.
+     * 코드에서 추가한 handler도 새 객체에는 남지 않습니다. 구역이 삭제되었으면 등록이 해제되며, 이미 열린 창은 그대로 유지됩니다.
+     *
      * @param config 이미 load된 설정 객체
      * @param path GUI 정의 구역
      * @return 생성·등록된 GUI

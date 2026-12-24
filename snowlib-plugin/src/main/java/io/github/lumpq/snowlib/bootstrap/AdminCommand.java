@@ -32,7 +32,8 @@ final class AdminCommand {
                 .sub("info", sub -> sub
                         .description("등록 현황 보기")
                         .executes(ctx -> {
-                            ctx.reply("&bPlatform: &f" + SnowImpl.get().platform().name());
+                            ctx.reply("&bPlatform: &f" + Snow.get().platform() + " &7| &bMinecraft: &f" + Snow.get().version()
+                                    + " &7| &b어댑터: &f" + SnowImpl.get().bridge().id());
                             ctx.reply("&b커맨드 &f" + SnowRegistry.commands().values().size()
                                     + " &7| &bconfig &f" + SnowRegistry.configs().values().size()
                                     + " &7| &bGUI &f" + SnowRegistry.guis().values().size());

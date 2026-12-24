@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.core.gui;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.*;
 import org.bukkit.plugin.Plugin;
@@ -13,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class GuiManager implements Listener {
     private final Set<GuiSessionImpl> sessions = ConcurrentHashMap.newKeySet();
 
-    @EventHandler
+    // 다른 플러그인이 열기를 취소한 창은 session으로 등록하지 않음
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
         if (event.getInventory().getHolder() instanceof GuiSessionImpl session) {
             sessions.add(session);
@@ -24,8 +26,7 @@ public final class GuiManager implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof GuiSessionImpl session) {
-            sessions.remove(session);
-            session.closed();
+            if (sessions.remove(session)) session.closed();
         }
     }
 
@@ -46,7 +47,8 @@ public final class GuiManager implements Listener {
             }
             return;
         }
-        if (!gui.isEditable(raw)) event.setCancelled(true);
+        // 더블클릭 모으기는 편집 가능한 칸에서 눌러도 잠긴 칸의 아이템까지 가져감
+        if (!gui.isEditable(raw) || event.getAction() == InventoryAction.COLLECT_TO_CURSOR) event.setCancelled(true);
         if (!gui.passesCooldown(session)) return;
         gui.handleClick(session.cells.get(raw), new GuiClickImpl(session, event));
     }

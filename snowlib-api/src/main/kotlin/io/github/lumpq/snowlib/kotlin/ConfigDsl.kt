@@ -20,7 +20,10 @@ fun Plugin.snowConfig(name: String = "config.yml", block: ConfigDsl.() -> Unit =
 /** [Plugin.snowConfig]에서 사용하는 설정 DSL scope입니다. */
 @SnowDsl
 @Suppress("unused")
-class ConfigDsl(val config: SnowConfig) {
+class ConfigDsl(
+    /** 이 DSL이 설정하는 설정 객체입니다. */
+    val config: SnowConfig,
+) {
     /** 기본값과 선택적 YAML 주석을 추가합니다. */
     fun default(path: String, value: Any, vararg comments: String) {
         config.defaults(path, value, *comments)
@@ -35,6 +38,11 @@ class ConfigDsl(val config: SnowConfig) {
 /**
  * 접근할 때마다 현재 설정 값을 읽는 읽기 전용 property delegate를 만듭니다.
  * 따라서 delegate를 다시 만들지 않아도 config reload 결과가 반영됩니다.
+ *
+ * ```kotlin
+ * val config = snowConfig { default("shop.enabled", true) }
+ * val shopEnabled by config.value("shop.enabled", true)
+ * ```
  *
  * @param path YAML 경로
  * @param default 경로가 없거나 타입 변환에 실패할 때 반환할 값

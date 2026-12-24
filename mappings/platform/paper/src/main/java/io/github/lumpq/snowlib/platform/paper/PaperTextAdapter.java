@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.core.platform.TextAdapter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -69,6 +70,11 @@ final class PaperTextAdapter implements TextAdapter {
     @Override
     public Inventory inventory(InventoryHolder holder, InventoryType type, String mini) {
         return Bukkit.createInventory(holder, type, parse(mini));
+    }
+
+    @Override
+    public String json(String mini) {
+        return GsonComponentSerializer.gson().serialize(parse(mini));
     }
 
     private static Component parse(String mini) {

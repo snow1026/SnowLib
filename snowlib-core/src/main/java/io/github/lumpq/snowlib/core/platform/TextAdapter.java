@@ -30,4 +30,6 @@ public interface TextAdapter {
     Inventory inventory(InventoryHolder holder, int size, String mini);
 
     Inventory inventory(InventoryHolder holder, InventoryType type, String mini);
+
+    String json(String mini);
 }

@@ -5,6 +5,7 @@ import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.registry.ActionRegistry;
 import io.github.lumpq.snowlib.registry.CommandRegistry;
 import io.github.lumpq.snowlib.registry.ConfigRegistry;
@@ -93,13 +94,14 @@ public interface Snow {
      *
      * <p>같은 ID를 다시 요청하면 기존 인스턴스를 반환합니다. ID가 이미 다른 타입으로 생성된 경우
      * {@link IllegalStateException}이 발생합니다. 생성된 registry는 여러 플러그인이 공유하므로
-     * 항목 키는 registry 전체에서 고유해야 합니다.
+     * 항목 키는 registry 전체에서 고유해야 합니다. 기존 인스턴스를 반환할 때 {@code keyOf}는 무시됩니다.
      *
      * @param id registry의 전역 ID
      * @param type 저장할 값의 런타임 타입
      * @param keyOf 값에서 registry 키를 추출하는 함수
      * @param <T> 저장할 값의 타입
      * @return 동일 ID에 해당하는 타입화 registry
+     * @throws IllegalStateException 같은 ID가 이미 다른 타입으로 생성된 경우
      */
     <T> CustomRegistry<T> custom(String id, Class<T> type, Function<T, String> keyOf);
 
@@ -183,6 +185,9 @@ public interface Snow {
     /**
      * 지정 ID의 쿨다운 저장소를 가져오거나 생성합니다.
      *
+     * <p>ID는 대소문자를 구분하지 않고 모든 플러그인이 공유합니다. 충돌을 피하려면 {@code myplugin:heal}처럼
+     * 플러그인 이름을 접두사로 붙이세요. 저장소는 플러그인이 비활성화되어도 유지되며 서버 재시작 시 사라집니다.
+     *
      * @param id 서로 독립된 저장소를 구분하는 ID
      * @return 해당 ID의 쿨다운 저장소
      */
@@ -194,4 +199,18 @@ public interface Snow {
      * @return 감지된 플랫폼
      */
     Platform platform();
+
+    /**
+     * 실행 중인 서버의 Minecraft 버전을 반환합니다.
+     *
+     * @return 서버 버전
+     */
+    MinecraftVersion version();
+
+    /**
+     * 소리와 속성을 서버 버전에 관계없이 이름으로 찾는 조회 서비스를 반환합니다.
+     *
+     * @return 게임 데이터 조회 서비스
+     */
+    GameLookup lookup();
 }

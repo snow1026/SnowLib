@@ -59,7 +59,7 @@ public record CommandContext(
      *
      * @param argument 파싱에 사용한 인자 정의
      * @param <T> 예상 값 타입
-     * @return 값; optional 인자가 기본값 없이 생략되었다면 {@code null}
+     * @return 값; optional 인자가 기본값 없이 생략되었거나 자동완성 중 아직 파싱되지 않았다면 {@code null}
      */
     @SuppressWarnings("unchecked")
     public <T> T get(Argument<T> argument) {
@@ -106,7 +106,8 @@ public record CommandContext(
     }
 
     /**
-     * sender에게 Bukkit legacy 색 코드를 처리한 메시지를 보냅니다.
+     * sender에게 {@code &} 색 코드를 처리한 메시지를 보냅니다. MiniMessage와 placeholder는 처리하지 않으므로
+     * 필요하면 {@code SnowText.of(...).send(context.sender())}를 사용하세요.
      *
      * @param message 전송할 문자열
      */

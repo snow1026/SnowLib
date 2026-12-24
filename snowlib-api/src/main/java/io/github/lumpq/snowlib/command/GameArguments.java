@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.command;
 
+import io.github.lumpq.snowlib.Snow;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Biome;
@@ -8,7 +9,6 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.registry.RegistryAware;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -68,9 +68,9 @@ public final class GameArguments {
             Material m = Material.matchMaterial(input);
             if (m == null || !allowed.test(m)) throw new CommandException("사용할 수 없는 값: " + input);
             return m;
-        }).suggests(_ -> Arrays.stream(Material.values())
+        }).suggests(ctx -> Arrays.stream(Material.values())
                 .filter(allowed)
-                .map(m -> m.getKeyOrThrow().toString())
+                .map(m -> m.getKey().toString())
                 .toList());
     }
 
@@ -82,15 +82,15 @@ public final class GameArguments {
      * @param <T> registry 값 타입
      * @return namespace key를 파싱하고 registry 항목을 제안하는 인자
      */
-    public static <T extends Keyed & RegistryAware> Argument<T> registry(String name, Registry<T> registry) {
+    public static <T extends Keyed> Argument<T> registry(String name, Registry<T> registry) {
         return Arguments.custom(name, (sender, input) -> {
             NamespacedKey key = NamespacedKey.fromString(input.toLowerCase(Locale.ROOT));
             T value = key == null ? null : registry.get(key);
             if (value == null) throw new CommandException("알 수 없는 값: " + input);
             return value;
-        }).suggests(_ -> {
+        }).suggests(ctx -> {
             List<String> keys = new ArrayList<>();
-            registry.forEach(value -> keys.add(value.getKeyOrThrow().toString()));
+            registry.forEach(value -> keys.add(value.getKey().toString()));
             return keys;
         });
     }
@@ -132,7 +132,8 @@ public final class GameArguments {
      * @return sound registry 인자
      */
     public static Argument<Sound> sound(String name) {
-        return registry(name, Registry.SOUNDS);
+        return Arguments.custom(name, (sender, input) -> Snow.get().lookup().sound(input)
+                        .orElseThrow(() -> new CommandException("알 수 없는 소리: " + input))).suggests(ctx -> Snow.get().lookup().soundKeys());
     }
 
     /**
@@ -152,7 +153,8 @@ public final class GameArguments {
      * @return attribute registry 인자
      */
     public static Argument<Attribute> attribute(String name) {
-        return registry(name, Registry.ATTRIBUTE);
+        return Arguments.custom(name, (sender, input) -> Snow.get().lookup().attribute(input)
+                        .orElseThrow(() -> new CommandException("알 수 없는 속성: " + input))).suggests(ctx -> Snow.get().lookup().attributeKeys());
     }
 
     /**
@@ -174,13 +176,7 @@ public final class GameArguments {
      * @return 발견한 sound; 일치 항목이 없으면 {@code null}
      */
     public static Sound findSound(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        for (String candidate : new String[] {lower, lower.replace('_', '.')}) {
-            NamespacedKey key = NamespacedKey.fromString(candidate);
-            Sound sound = key == null ? null : Registry.SOUNDS.get(key);
-            if (sound != null) return sound;
-        }
-        return null;
+        return Snow.get().lookup().sound(name).orElse(null);
     }
 
     /**
@@ -192,15 +188,15 @@ public final class GameArguments {
      * @return 아이템 생성 parser와 material 자동완성을 가진 인자
      */
     public static Argument<ItemStack> itemStack(String name) {
-        return Arguments.custom(name, (_, input) -> {
+        return Arguments.custom(name, (sender, input) -> {
             try {
                 return Bukkit.getItemFactory().createItemStack(input);
             } catch (IllegalArgumentException e) {
                 throw new CommandException("잘못된 아이템: " + input);
             }
-        }).suggests(_ -> Arrays.stream(Material.values())
+        }).suggests(ctx -> Arrays.stream(Material.values())
                 .filter(m -> !m.name().startsWith("LEGACY_") && m.isItem())
-                .map(m -> m.getKeyOrThrow().toString())
+                .map(m -> m.getKey().toString())
                 .toList());
     }
 
@@ -211,15 +207,15 @@ public final class GameArguments {
      * @return block data parser와 블록 재료 자동완성을 가진 인자
      */
     public static Argument<BlockData> blockData(String name) {
-        return Arguments.custom(name, (_, input) -> {
+        return Arguments.custom(name, (sender, input) -> {
             try {
                 return Bukkit.createBlockData(input);
             } catch (IllegalArgumentException e) {
                 throw new CommandException("잘못된 블록: " + input);
             }
-        }).suggests(_ -> Arrays.stream(Material.values())
+        }).suggests(ctx -> Arrays.stream(Material.values())
                 .filter(m -> !m.name().startsWith("LEGACY_") && m.isBlock())
-                .map(m -> m.getKeyOrThrow().toString())
+                .map(m -> m.getKey().toString())
                 .toList());
     }
 
@@ -232,12 +228,12 @@ public final class GameArguments {
      * @return 오프라인 플레이어 이름 자동완성을 제공하는 인자
      */
     public static Argument<OfflinePlayer> offlinePlayer(String name) {
-        return Arguments.custom(name, (_, input) -> {
+        return Arguments.custom(name, (sender, input) -> {
             for (OfflinePlayer p : Bukkit.getOfflinePlayers()) {
                 if (input.equalsIgnoreCase(p.getName())) return p;
             }
             throw new CommandException("접속 기록이 없습니다: " + input);
-        }).suggests(_ -> offlineNames());
+        }).suggests(ctx -> offlineNames());
     }
 
     // 키 입력마다 전체 조회하지 않도록 30초 캐시

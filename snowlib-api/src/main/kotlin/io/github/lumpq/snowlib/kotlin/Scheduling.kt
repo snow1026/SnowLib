@@ -23,7 +23,13 @@ fun Entity.executor(plugin: Plugin): SnowExecutor = SnowScheduler.of(plugin).ent
 @Suppress("unused")
 fun Location.executor(plugin: Plugin): SnowExecutor = SnowScheduler.of(plugin).region(this)
 
-/** [delay]를 정수 Minecraft tick으로 변환해 그 뒤에 [block]을 한 번 예약합니다. */
+/**
+ * [delay] 뒤에 [block]을 한 번 실행합니다. 기간은 50ms 단위의 tick으로 버림 변환됩니다.
+ *
+ * ```kotlin
+ * player.executor(plugin).later(3.seconds) { player.sendMessage("3초 지났습니다") }
+ * ```
+ */
 @Suppress("unused")
 fun SnowExecutor.later(delay: Duration, block: () -> Unit): SnowTask =
     runLater(delay.ticks) { block() }
@@ -31,7 +37,7 @@ fun SnowExecutor.later(delay: Duration, block: () -> Unit): SnowTask =
 /**
  * [delay] 뒤 첫 실행을 시작하고 [period] 간격으로 [block]을 반복합니다.
  *
- * <p>반복을 멈추려면 [block] 내부에서 receiver task를 취소하세요. 기간은 정수 tick으로 버림 변환됩니다.
+ * 반복을 멈추려면 [block] 내부에서 receiver task를 취소하세요. 기간은 정수 tick으로 버림 변환됩니다.
  */
 @Suppress("unused")
 fun SnowExecutor.every(

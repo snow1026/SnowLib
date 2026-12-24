@@ -2,11 +2,12 @@
 
 SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, 설정, 텍스트, 아이템, GUI, 이벤트, 스케줄링, 데이터 저장 작업을 일관된 Java/Kotlin API로 제공하는 라이브러리 플러그인입니다. Paper·Spigot·Folia 플랫폼 어댑터를 포함하며, 서버 플랫폼은 시작 시 자동으로 감지됩니다.
 
-> API와 빌드 설정은 Java 25 및 Minecraft 서버 API 26.4 계열을 대상으로 합니다. `plugin.yml`은 `api-version: '26.4'`와 `folia-supported: true`를 선언하므로, 실제 배포 전에는 대상 서버 버전에서 직접 검증하세요.
+하나의 JAR에 Minecraft 버전별 모듈이 함께 들어 있으며, 서버 버전에 맞는 모듈이 시작 시 자동으로 선택됩니다. 자세한 범위는 [지원 버전](#지원-버전)을 참고하세요.
 
 ## 목차
 
 - [주요 기능](#주요-기능)
+- [지원 버전](#지원-버전)
 - [프로젝트 모듈](#프로젝트-모듈)
 - [빌드 및 서버 설치](#빌드-및-서버-설치)
 - [다른 플러그인에서 API 사용](#다른-플러그인에서-api-사용)
@@ -19,6 +20,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 - [레지스트리와 영속 저장](#레지스트리와-영속-저장)
 - [이벤트와 스케줄러](#이벤트와-스케줄러)
 - [쿨다운](#쿨다운)
+- [서버 버전과 게임 데이터 조회](#서버-버전과-게임-데이터-조회)
 - [Kotlin DSL](#kotlin-dsl)
 - [내장 관리 기능](#내장-관리-기능)
 - [개발 및 검증](#개발-및-검증)
@@ -34,6 +36,37 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
+| 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
+
+## 지원 버전
+
+`mappings/version`의 각 모듈은 시작 버전부터 다음 모듈의 시작 버전 직전까지를 담당합니다. 서버보다 높은 Java를 요구하는 모듈은 선택하지 않습니다.
+
+| 모듈 | 시작 버전 | Java |
+| --- | --- | --- |
+| `v1_21_R1` | 1.21 | 21 |
+| `v1_21_R2` | 1.21.3 | 21 |
+| `v1_21_R3` | 1.21.4 | 21 |
+| `v1_21_R4` | 1.21.5 | 21 |
+| `v1_21_R5` | 1.21.6 | 21 |
+| `v1_21_R6` | 1.21.9 | 21 |
+| `v1_21_R7` | 1.21.11 | 21 |
+| `v26_1` | 26.1 | 25 |
+| `v26_2` | 26.2 | 25 |
+| `v26_3` | 26.3 | 25 |
+| `v26_4` | 26.4 | 25 |
+
+26.4보다 새로운 서버에서도 가장 최신 모듈인 `v26_4`가 선택됩니다. 맞는 모듈이 없거나 로드에 실패하면 경고를 남기고 기본 구현으로 동작하며, 이때 소리·속성 조회와 아래 표의 기능은 사용할 수 없습니다.
+
+서버에 따라 동작이 달라지는 기능은 다음과 같습니다. 지원하지 않는 아이템 기능은 처음 한 번만 경고하고 무시합니다.
+
+| 기능 | 조건 | 그 외 환경 |
+| --- | --- | --- |
+| `itemModel`, `tooltipStyle`, `enchantable`, `glider` | 1.21.3 이상 | 무시 |
+| `customModelData`의 여러 값 | 1.21.4 이상 | 첫 값만 정수로 적용 |
+| `customModelDataStrings` | 1.21.4 이상 | 무시 |
+| `GuiSession.title`로 열린 창의 제목 변경 | Paper·Folia, 또는 26.1 이상 | 변화 없음 |
+| click·hover·gradient 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
 
 ## 프로젝트 모듈
 
@@ -45,10 +78,13 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `mappings:platform:paper` | Paper 명령·텍스트·스케줄러 어댑터 |
 | `mappings:platform:spigot` | Spigot 명령·텍스트·스케줄러 어댑터 |
 | `mappings:platform:folia` | Folia 리전·엔티티 스케줄러 어댑터 |
+| `mappings:version:*` | Minecraft 버전별 아이템·registry·인벤토리 구현 |
 
 ## 빌드 및 서버 설치
 
-필요한 도구는 Java 25 JDK입니다. 저장소 루트에서 플러그인을 빌드합니다.
+빌드에는 JDK 25와 JDK 21이 필요합니다. 공통 모듈과 1.21 계열 모듈은 Java 21 바이트코드로, 26.x 모듈은 Java 25 바이트코드로 컴파일됩니다. 첫 빌드에서는 버전 모듈마다 Paper 개발 번들을 내려받으므로 시간이 걸립니다.
+
+저장소 루트에서 플러그인을 빌드합니다.
 
 ```shell
 ./gradlew build
@@ -60,7 +96,7 @@ Windows PowerShell에서는 다음 명령을 사용합니다.
 .\gradlew.bat build
 ```
 
-빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core 및 세 플랫폼 어댑터를 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
 
 ## 다른 플러그인에서 API 사용
 
@@ -82,7 +118,7 @@ repositories {
 
 dependencies {
     compileOnly("io.github.lumpq:snowlib-api:1.0.0")
-    compileOnly("org.spigotmc:spigot-api:26.4.1-R0.1-SNAPSHOT")
+    compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
 
@@ -94,7 +130,7 @@ Paper 또는 Folia를 대상으로 하는 플러그인은 소비 플러그인의
 name: ExamplePlugin
 version: 1.0.0
 main: example.plugin.ExamplePlugin
-api-version: '26.4'
+api-version: '1.21'
 depend:
   - SnowLibrary
 ```
@@ -156,6 +192,8 @@ String plain = text.plain(player);
 ```
 
 플러그인 치환자는 `<키>` 또는 `<키:인자1:인자2>` 형태입니다. 보통 `SnowRegistry.placeholders().register(plugin, key, resolver)`로 등록하고, 반환 문자열은 안전을 위해 일반 텍스트로 취급합니다. `registerRaw`는 반환값을 MiniMessage로 해석하므로 신뢰할 수 있는 입력에만 사용하세요. resolver의 sender는 콘솔 등에서 `null`일 수 있으며, `null` 반환은 빈 문자열이 됩니다. PlaceholderAPI가 설치되어 있고 출력 context가 플레이어일 때 `%placeholder%` 형식도 처리합니다.
+
+`%...%`는 템플릿과 `raw` 값에서만 변환하므로 `with`로 넣은 플레이어 입력은 그대로 표시됩니다. 변환 결과는 일반 텍스트로 취급하며 `§` 색 코드만 반영합니다.
 
 내장 플레이스홀더는 별도 등록 없이 사용할 수 있습니다.
 
@@ -221,7 +259,7 @@ boolean enabled = config.getBoolean("features.shop", true);
 SnowText message = config.text("messages.welcome");
 ```
 
-`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getStringList`, `getEnum`, `getDuration`, `section`, `keys`, `contains`, `set`으로 접근할 수 있습니다. 기간은 초 단위 숫자 또는 `1d2h30m10s` 형태의 문자열을 읽습니다. `text(path)`와 `texts(path)`는 설정 최상위의 `prefix`가 있으면 메시지에 자동으로 `<prefix>` 치환값을 넣습니다. `reload()`는 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. 변경 내용을 직접 저장하려면 `save()`를 호출하세요.
+`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getStringList`, `getEnum`, `getDuration`, `section`, `keys`, `contains`, `set`으로 접근할 수 있습니다. 기간은 초 단위 숫자 또는 `1d2h30m10s` 형태의 문자열을 읽습니다. `text(path)`와 `texts(path)`는 설정 최상위의 `prefix`가 있으면 메시지에 자동으로 `<prefix>` 치환값을 넣습니다. `reload()`는 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. 변경 내용을 직접 저장하려면 `save()`를 호출하세요. YAML 문법 오류로 읽기에 실패하면 사용자의 파일을 보호하기 위해 다시 읽기에 성공할 때까지 저장하지 않습니다.
 
 ## 아이템
 
@@ -238,6 +276,8 @@ ItemStack reward = SnowItem.of(Material.DIAMOND_SWORD)
 ```
 
 PDC 데이터는 `data` 또는 `tag`로 저장할 수 있으며, `SnowItem.id(plugin, id)`는 플러그인 네임스페이스의 커스텀 아이템 식별자를 기록합니다. `SnowItem.hasId(stack, plugin, id)`로 확인하세요. 색상 변경은 지원하는 아이템 메타데이터(가죽 방어구 및 포션 등)에 한정됩니다. Bukkit에서 지원하지 않는 메타 유형에 색상 설정을 강제하지 않습니다.
+
+`attribute(attribute, amount)`와 YAML `attributes`의 modifier key는 재료, 이름과 설정값으로 자동 생성되므로 투구와 흉갑처럼 서로 다른 아이템의 효과는 합산됩니다. 똑같은 아이템을 양손에 들면 key가 같아 한 번만 적용됩니다.
 
 ## GUI
 
@@ -258,6 +298,10 @@ menu.open(player);
 ```
 
 `editable(slots...)`로 지정한 상단 GUI 칸은 플레이어가 아이템을 넣고 뺄 수 있습니다. 지정하지 않은 상단 슬롯은 잠겨 있습니다. 기본적으로 플레이어 인벤토리에서 shift 이동·더블클릭 모으기는 차단되며, `lockPlayerInventory()`는 플레이어 인벤토리 클릭도 모두 차단합니다. 클릭·열기·닫기 핸들러 예외는 로그에 기록되고 GUI 동작은 계속됩니다. `GuiClick.close`, `back`, `open`은 인벤토리 이벤트 도중의 조작을 피하기 위해 다음 틱에 실행됩니다.
+
+편집 가능한 칸에 넣은 아이템은 창을 닫아도 자동으로 반환되지 않습니다. `onClose`에서 `session.inventory()`를 읽어 돌려주거나 저장하세요.
+
+열린 창의 제목은 `session.title("<gold>새 제목")`으로 바꿀 수 있으며 아이템과 페이지는 유지됩니다. 제목에 `<page>`나 `<pages>`가 있으면 페이지를 이동할 때 함께 갱신됩니다. 둘 다 위 [지원 버전](#지원-버전) 표의 조건을 만족하는 서버에서만 동작합니다.
 
 ### YAML GUI
 
@@ -340,7 +384,9 @@ profiles.register(this, new PlayerProfile("Alex", 12));
 profiles.save(this);
 ```
 
-`persist`는 `<plugin data folder>/<fileName>`의 YAML을 불러오고, `RegistrySerializer`는 값과 YAML 호환 `Map<String, Object>` 사이의 변환을 맡습니다. `RegistrySerializer.record`는 record 구성요소 중 기본형, 문자열, enum, UUID, 리스트·맵을 지원합니다. Bukkit `ConfigurationSerializable` 타입에는 `RegistrySerializer.serializable`을 사용할 수 있으며, 해당 타입 등록은 Bukkit 요구사항을 따릅니다. `autoSave` 주기는 틱 단위이며 파일 쓰기는 비동기입니다. 플러그인 비활성화 시 저장된 값을 먼저 기록한 다음 해당 소유 항목을 정리합니다.
+`persist`는 `<plugin data folder>/<fileName>`의 YAML을 불러오고, `RegistrySerializer`는 값과 YAML 호환 `Map<String, Object>` 사이의 변환을 맡습니다. `RegistrySerializer.record`는 record 구성요소 중 기본형, 문자열, enum, UUID, 리스트·맵을 지원합니다. Bukkit `ConfigurationSerializable` 타입에는 `RegistrySerializer.serializable`을 사용할 수 있으며, 해당 타입 등록은 Bukkit 요구사항을 따릅니다. `autoSave` 주기는 틱 단위이며 파일 쓰기는 비동기입니다. 플러그인 비활성화 시 현재 값을 먼저 저장한 다음 해당 소유 항목을 정리합니다. 이 저장은 플러그인의 `onDisable()`보다 먼저 실행되므로 `onDisable()`에서 바꾼 값은 저장되지 않습니다.
+
+읽지 못한 항목은 경고를 남기고 건너뛰지만 파일에는 원본을 유지합니다. 같은 key로 새 값을 등록하면 새 값으로 바뀝니다.
 
 ## 이벤트와 스케줄러
 
@@ -360,11 +406,31 @@ subscription.unsubscribe();
 
 `filter(predicate)`, `ignoreCancelled()`, `once()`를 builder에 추가할 수 있습니다. `SnowEvents.on(plugin, Event.class, handler)`는 단순 구독 편의 메서드입니다. Kotlin에서는 `Plugin.listen<E> { ... }`와 `Listener.unregister()` 확장 함수를 사용할 수 있습니다.
 
-`SnowScheduler.of(plugin)`은 `global()`, `async()`, `region(location)`, `entity(entity)` executor를 제공합니다. 지연과 반복 주기는 모두 틱 단위입니다. Folia에서 월드·엔티티 상태를 다룰 때는 해당 대상의 `region` 또는 `entity` executor를 사용하고, 임의의 비동기 executor에서 Bukkit API를 호출하지 마세요. `runOwned(entity, task)`와 `runOwned(location, task)`는 현재 실행 위치가 소유 스레드가 아니면 작업을 적절한 executor로 전달합니다. 서버 종료 또는 플러그인 비활성화 때 플러그인 소유 scheduler의 작업은 취소됩니다.
+`SnowScheduler.of(plugin)`은 `global()`, `async()`, `region(location)`, `entity(entity)` executor를 제공합니다. 지연과 반복 주기는 모두 틱 단위입니다. Folia에서 월드·엔티티 상태를 다룰 때는 해당 대상의 `region` 또는 `entity` executor를 사용하고, 임의의 비동기 executor에서 Bukkit API를 호출하지 마세요. `runOwned(entity, task)`와 `runOwned(location, task)`는 현재 실행 위치가 소유 스레드가 아니면 작업을 적절한 executor로 전달합니다. 서버 종료 또는 플러그인 비활성화 때 플러그인 소유 scheduler의 작업은 취소됩니다. `cancelAll()`을 직접 호출할 때 Paper·Folia에서는 전역·비동기 작업만 취소되므로, 리전·엔티티 작업은 반환된 `SnowTask`로 취소하세요.
 
 ## 쿨다운
 
 `Snow.get().cooldowns(id)`는 ID별 독립 쿨다운 저장소를 돌려줍니다. 보통 UUID를 플레이어 식별자로 사용합니다. `tryUse(uuid, duration)`은 사용 가능할 때 즉시 쿨다운을 설정하고 `true`를 반환하며, 아직 대기 중이면 `false`를 반환합니다. 남은 시간은 `remaining`, 상태는 `isReady`, 초기화는 `reset` 또는 `resetAll`로 처리합니다.
+
+ID는 모든 플러그인이 공유하므로 `myplugin:heal`처럼 플러그인 이름을 접두사로 붙이세요. 상태는 메모리에만 있어 서버를 재시작하면 초기화됩니다.
+
+## 서버 버전과 게임 데이터 조회
+
+`Snow.get().version()`은 비교 가능한 `MinecraftVersion`을 반환합니다. `Snow.get().lookup()`은 서버 버전마다 타입과 이름이 다른 소리와 속성을 같은 방법으로 찾습니다.
+
+```java
+if (Snow.get().version().isAtLeast("1.21.4")) {
+    getLogger().info("1.21.4 이상의 서버입니다");
+}
+
+Snow.get().lookup().sound("ui.button.click")
+        .ifPresent(sound -> player.playSound(player.getLocation(), sound, 1f, 1f));
+
+Snow.get().lookup().attribute("attack_damage")
+        .ifPresent(attribute -> getLogger().info("속성을 찾았습니다: " + attribute));
+```
+
+소리는 `ui.button.click`, `minecraft:ui.button.click`, `UI_BUTTON_CLICK` 형식을, 속성은 `attack_damage`, `generic.attack_damage`, `minecraft:attack_damage` 형식을 받습니다. 찾지 못하면 빈 `Optional`을 반환합니다. 명령어 자동완성에는 `soundKeys()`와 `attributeKeys()`를 사용할 수 있습니다.
 
 ## Kotlin DSL
 
@@ -392,7 +458,7 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 
 | 명령 | 설명 |
 | --- | --- |
-| `/snowlib info` | 플랫폼 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
+| `/snowlib info` | 플랫폼, Minecraft 버전, 선택된 버전 모듈 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
@@ -404,5 +470,17 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 ```shell
 ./gradlew build
 ```
+
+### 새 Minecraft 버전 추가
+
+`newVersion` 작업은 기존 버전 모듈을 복사해 새 모듈을 만듭니다. `mappings/version` 아래에서 `build.gradle.kts`가 있는 폴더는 자동으로 프로젝트에 포함됩니다.
+
+```shell
+./gradlew newVersion -Pid=<새 모듈> -Pfrom=<복사할 모듈> -Psince=<시작 버전> -Pbundle=<Paper 개발 번들 버전> -Pjava=<Java 버전>
+```
+
+`-Pjava`를 생략하면 원본 모듈의 값을 사용합니다. 모듈 정보는 `src/main/resources/META-INF/snowlib/nms-versions`에 `<Provider 클래스> <시작 버전> <Java 버전>` 한 줄로 기록됩니다. 생성 후 빌드하고 달라진 API만 수정하세요. Java 버전은 이 파일의 값이 컴파일에도 사용됩니다.
+
+### 검증 범위
 
 현재 저장소에는 별도 테스트 소스가 포함되어 있지 않으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.

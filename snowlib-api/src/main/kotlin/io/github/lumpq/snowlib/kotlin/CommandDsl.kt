@@ -21,6 +21,17 @@ annotation class SnowDsl
 /**
  * 이 플러그인 소유의 명령어를 정의하고 즉시 등록합니다.
  *
+ * ```kotlin
+ * command("heal") {
+ *     permission("example.heal")
+ *     val target = player("target")
+ *     runs {
+ *         target().health = 20.0
+ *         reply("&a회복했습니다.")
+ *     }
+ * }
+ * ```
+ *
  * @receiver 명령어를 소유할 플러그인
  * @param name 최상위 명령어 이름
  * @param block 명령어 설정 DSL
@@ -34,7 +45,10 @@ fun Plugin.command(name: String, block: CommandDsl.() -> Unit) {
 /** 최상위 또는 하위 명령어를 설정하는 fluent DSL scope입니다. */
 @SnowDsl
 @Suppress("unused")
-class CommandDsl(val builder: Commands) {
+class CommandDsl(
+    /** 이 DSL이 설정하는 Java 명령어 builder입니다. */
+    val builder: Commands,
+) {
     /** 도움말에 표시할 설명을 설정합니다. */
     fun description(text: String) { builder.description(text) }
     /** 사용법 문자열을 설정합니다. */
@@ -146,7 +160,10 @@ class CommandDsl(val builder: Commands) {
 /** 파싱된 sender·인자·flag와 응답 기능을 제공하는 명령 실행 scope입니다. */
 @SnowDsl
 @Suppress("unused")
-class RunScope(val context: CommandContext) {
+class RunScope(
+    /** 원본 명령 실행 context입니다. */
+    val context: CommandContext,
+) {
     /** Bukkit 명령 sender입니다. */
     val sender: CommandSender get() = context.sender
     /** 플레이어 sender입니다. 플레이어 명령이 아니면 [CommandException]을 던집니다. */

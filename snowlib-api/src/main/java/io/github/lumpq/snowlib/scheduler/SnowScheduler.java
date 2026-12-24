@@ -13,6 +13,14 @@ import org.bukkit.plugin.Plugin;
  *
  * <p>Folia에서는 world/entity가 소유한 execution context를 선택해야 합니다. Paper와 Spigot에서는
  * 플랫폼 어댑터가 지원하는 범위에서 global 및 async 실행을 제공합니다. 플러그인 종료 시 이 객체의 작업은 정리됩니다.
+ *
+ * <pre>{@code
+ * SnowScheduler scheduler = SnowScheduler.of(plugin);
+ * scheduler.async().run(() -> {
+ *     int coins = database.load(player.getUniqueId());
+ *     scheduler.entity(player).run(() -> player.sendMessage("코인: " + coins));
+ * });
+ * }</pre>
  */
 @SuppressWarnings("unused")
 public interface SnowScheduler {
@@ -51,12 +59,18 @@ public interface SnowScheduler {
     /**
      * 엔티티 소유 context에서 실행하는 executor를 반환합니다.
      *
+     * <p>엔티티가 제거되면 예약된 작업은 실행되지 않습니다.
+     *
      * @param entity 대상으로 삼을 엔티티
      * @return 해당 엔티티 실행기
      */
     SnowExecutor entity(Entity entity);
 
-    /** 이 scheduler facade를 통해 등록한 플러그인 작업을 모두 취소합니다. */
+    /**
+     * 플러그인의 예약 작업을 취소합니다. Bukkit scheduler에 직접 등록한 같은 플러그인의 작업도 포함될 수 있습니다.
+     *
+     * <p>Paper·Folia에서는 global과 async 작업만 취소합니다. region·entity 작업은 반환된 {@link SnowTask}로 직접 취소하세요.
+     */
     void cancelAll();
 
     // ---- 아래는 Folia에서 의미가 있고, Paper/Spigot에서는 메인 스레드 기준의 기본 구현으로 동작 ----

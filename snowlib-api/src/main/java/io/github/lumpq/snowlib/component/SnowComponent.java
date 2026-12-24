@@ -20,7 +20,7 @@ public interface SnowComponent<S extends SnowComponent<S, R>, R> {
      *
      * @param key 치환할 변수 이름
      * @param value 삽입할 값
-     * @return 같은 빌더 인스턴스 또는 이에 해당하는 fluent 결과
+     * @return fluent 결과; {@code SnowText}는 새 객체를, 아이템과 GUI는 같은 객체를 반환하므로 항상 반환값을 사용하세요
      */
     S with(String key, Object value);
 

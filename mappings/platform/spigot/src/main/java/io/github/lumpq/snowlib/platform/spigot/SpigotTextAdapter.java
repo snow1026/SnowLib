@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.platform.spigot;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -64,5 +65,10 @@ final class SpigotTextAdapter implements TextAdapter {
     @Override
     public Inventory inventory(InventoryHolder holder, InventoryType type, String mini) {
         return Bukkit.createInventory(holder, type, legacy(mini));
+    }
+
+    @Override
+    public String json(String mini) {
+        return ComponentSerializer.toString(TextComponent.fromLegacy(legacy(mini)));
     }
 }

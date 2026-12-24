@@ -78,11 +78,11 @@ public interface SnowRegistry<T> {
     /**
      * 값에서 key를 추출해 지정 플러그인의 소유로 등록합니다.
      *
-     * <p>owner 범위 registry에서 다른 플러그인이 이미 같은 키를 차지하고 있으면 등록은 거부됩니다.
-     * 같은 owner가 이미 등록한 값은 기존 값 대신 새 값으로 대체됩니다.
+     * <p>같은 owner가 이미 등록한 값은 새 값으로 대체됩니다. 전역 registry에서는 다른 플러그인이 차지한 키를 등록할 수 없습니다.
      *
      * @param owner 등록 항목을 소유할 플러그인
      * @param value 등록할 값
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 키를 등록한 경우
      */
     void register(Plugin owner, T value);
 

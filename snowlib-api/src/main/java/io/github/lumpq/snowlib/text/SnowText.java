@@ -13,6 +13,19 @@ import java.util.Map;
  * <p>{@link #build(CommandSender)} 결과는 SnowLibrary placeholder, 템플릿 변수 및 사용 가능한
  * PlaceholderAPI 변환을 적용한 MiniMessage 문자열입니다. {@link #with(String, Object)}는 일반 텍스트를
  * 안전하게 삽입하고, {@link #raw(String, String)}은 값 자체를 MiniMessage로 해석합니다.
+ *
+ * <pre>{@code
+ * SnowText.of("<green>환영합니다, <name>!")
+ *         .with("name", player.getName())
+ *         .send(player);
+ * }</pre>
+ *
+ * <p>불변 객체입니다. {@code with}와 {@code raw}는 새 객체를 반환하므로 반환값을 사용해야 합니다. 상수로 두고 공유해도 안전합니다.
+ *
+ * <p>Spigot에서는 legacy 색 코드로 변환해 출력하므로 click, hover, gradient 등은 제거되고 텍스트만 남습니다.
+ *
+ * <p>PlaceholderAPI의 {@code %...%}는 템플릿과 {@code raw} 값에서만 변환하며, {@code with}로 넣은 값은 그대로 표시합니다.
+ * 변환 결과는 일반 텍스트로 취급하고 {@code §} 색 코드만 반영하므로 결과 안의 MiniMessage 태그는 해석하지 않습니다.
  */
 @SuppressWarnings("unused")
 public interface SnowText extends SnowComponent<SnowText, String> {
@@ -113,7 +126,7 @@ public interface SnowText extends SnowComponent<SnowText, String> {
         title(player, subtitle, 10, 70, 20);
     }
 
-    /** 완성된 메시지를 Bukkit broadcast로 온라인 수신자에게 보냅니다. */
+    /** 온라인 플레이어 전원과 콘솔에 보냅니다. placeholder는 수신자마다 따로 적용됩니다. */
     void broadcast();
 
     /**

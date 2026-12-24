@@ -1,7 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     `java-library`
     `maven-publish`
-    kotlin("jvm") version "2.4.10"
+    kotlin("jvm")
 }
 
 java {
@@ -10,17 +12,20 @@ java {
 
 kotlin {
     jvmToolchain(25)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        freeCompilerArgs.add("-Xjdk-release=21")
+    }
 }
 
 dependencies {
-    // 최소 지원 버전으로 컴파일
-    compileOnly("org.spigotmc:spigot-api:26.4.1-R0.1-SNAPSHOT")
+    compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
+    compileOnly("org.jspecify:jspecify:1.0.0")
 }
 
 publishing {
     publications {
         create<MavenPublication>("maven") {
-            artifactId = "snowlib-api"
             from(components["java"])
         }
     }

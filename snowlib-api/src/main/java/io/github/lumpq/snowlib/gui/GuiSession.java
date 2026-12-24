@@ -41,7 +41,8 @@ public interface GuiSession {
     int page();
 
     /**
-     * 현재 페이지를 설정하고 즉시 새로 고칩니다. 요청 페이지는 유효 범위로 제한됩니다.
+     * 현재 페이지를 설정하고 새로 고칩니다. 요청 페이지는 유효 범위로 제한됩니다.
+     * 제목에 {@code <page>}나 {@code <pages>}가 있으면 {@link #title(String)}을 지원하는 서버에서 함께 갱신됩니다.
      *
      * @param page 이동할 0 기반 페이지 번호
      */
@@ -66,4 +67,17 @@ public interface GuiSession {
      * @return 이 session에만 속하는 mutable 데이터 맵
      */
     Map<String, Object> data();
+
+    /**
+     * 창을 다시 열지 않고 제목을 바꿉니다. 아이템, 페이지와 {@link #data()}는 유지됩니다.
+     *
+     * <p>문자열은 MiniMessage로 해석하며 viewer 기준으로 placeholder를 적용하고, {@code <page>}, {@code <pages>}와
+     * GUI에 지정한 변수도 사용할 수 있습니다. GUI 정의의 제목은 바뀌지 않으므로
+     * 다음에 열 때는 원래 제목이 표시됩니다.
+     *
+     * <p>Paper·Folia 또는 26.1 이상의 서버에서만 동작합니다. 그 외 환경이거나 viewer가 없으면 아무 일도 하지 않습니다.
+     *
+     * @param mini 새 제목의 MiniMessage 템플릿
+     */
+    void title(String mini);
 }

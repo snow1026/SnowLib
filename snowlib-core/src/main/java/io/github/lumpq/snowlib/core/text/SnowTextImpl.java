@@ -24,7 +24,7 @@ public final class SnowTextImpl implements SnowText {
 
     @Override
     public SnowText with(String key, Object value) {
-        return put(key, SnowText.escape(String.valueOf(value)));
+        return put(key, PapiBridge.guard(SnowText.escape(String.valueOf(value))));
     }
 
     @Override

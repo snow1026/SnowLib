@@ -241,16 +241,22 @@ public final class Arguments {
      * {@code 1d2h30m10s}처럼 일·시·분·초 단위를 조합하는 기간 인자를 만듭니다.
      *
      * @param name 인자 이름
-     * @return 파싱된 {@link Duration}을 반환하는 인자
+     * @return 파싱된 {@link Duration}을 반환하는 인자; 표현할 수 없이 큰 값은 {@link CommandException}으로 거부
      */
     public static Argument<Duration> duration(String name) {
         return custom(name, (s, in) -> {
             var m = DURATION.matcher(in);
             if (in.isEmpty() || !m.matches()) throw new CommandException("시간 형식: 1h30m");
-            return Duration.ofDays(number(m.group(1)))
-                    .plusHours(number(m.group(2)))
-                    .plusMinutes(number(m.group(3)))
-                    .plusSeconds(number(m.group(4)));
+            try {
+                Duration value = Duration.ofDays(number(m.group(1)))
+                        .plusHours(number(m.group(2)))
+                        .plusMinutes(number(m.group(3)))
+                        .plusSeconds(number(m.group(4)));
+                value.toMillis(); // 밀리초로 바꿀 수 없는 값도 여기서 거부
+                return value;
+            } catch (NumberFormatException | ArithmeticException e) {
+                throw new CommandException("시간이 너무 깁니다: " + in);
+            }
         });
     }
 

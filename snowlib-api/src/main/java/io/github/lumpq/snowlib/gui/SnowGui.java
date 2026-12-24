@@ -24,6 +24,21 @@ import java.util.function.*;
  * <p>{@link #slot(int, int)}에서 행과 열은 1부터 시작하지만 일반 슬롯 인덱스는 0부터 시작합니다.
  * 레이아웃 연산은 호출 순서대로 적용되며 뒤에 추가한 연산이 앞선 배치를 덮습니다.
  * 제목은 inventory를 만들 때, 아이템은 열거나 새로 고칠 때 viewer context 기준으로 처리합니다.
+ *
+ * <pre>{@code
+ * SnowGui.of(plugin, "<gold>상점 <page>/<pages>")
+ *         .rows(6)
+ *         .border(SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" "))
+ *         .paginate(() -> products, SnowGui.area(10, 43),
+ *                 (viewer, product) -> product.icon(),
+ *                 (click, product) -> product.buy(click.player()))
+ *         .prevPage(45, SnowItem.of(Material.ARROW).name("이전"))
+ *         .nextPage(53, SnowItem.of(Material.ARROW).name("다음"))
+ *         .open(player);
+ * }</pre>
+ *
+ * <p>하나의 GUI를 여러 플레이어에게 열 수 있으며, 페이지와 data는 창마다 별도의 {@link GuiSession}에 보관됩니다.
+ * 이 객체는 가변이므로 변형을 만들려면 {@link #copy()}를 사용하세요. 이미 열린 창에는 {@link #refreshAll()} 후에 반영됩니다.
  */
 @SuppressWarnings("unused")
 public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
@@ -142,9 +157,9 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
     SnowGui title(SnowText title);
 
     /**
-     * chest GUI 행 수를 설정합니다. Bukkit의 chest inventory 제한을 따라야 합니다.
+     * chest GUI 행 수를 설정합니다. 기본값은 3이며, 앞서 지정한 {@link #type(InventoryType)}은 해제됩니다.
      *
-     * @param rows 행 수
+     * @param rows 행 수; 1~6을 벗어나면 가까운 값으로 조정
      * @return fluent GUI builder
      */
     SnowGui rows(int rows);
@@ -250,8 +265,8 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
     SnowGui fillColumn(int column, SnowItem item);
 
     /**
-     * 행마다 최대 9개 문자를 슬롯에 대응시킵니다. 공백과 {@code .}은 빈 슬롯으로 처리합니다.
-     * {@link #ingredient(char, SnowItem)}로 문자를 먼저 정의하세요.
+     * 행마다 최대 9개 문자를 슬롯에 대응시킵니다. {@link #ingredient(char, SnowItem)}로 정의하지 않은 문자는
+     * 건너뛰므로 앞서 배치한 내용이 그대로 남습니다. 문자는 렌더링할 때 찾으므로 정의 순서는 상관없습니다.
      *
      * @param rows 위에서 아래 순서의 패턴 행
      * @return fluent GUI builder
@@ -285,11 +300,12 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
      * 페이지 항목 클릭 시 {@code onClick}을 호출하며, {@code null}이면 전용 handler를 설정하지 않습니다.
      *
      * @param items 페이지에 표시할 현재 항목 공급자
-     * @param slots 항목을 배치할 슬롯(배열 순서대로 채움)
+     * @param slots 항목을 배치할 슬롯(배열 순서대로 채움); 하나 이상이어야 함
      * @param mapper viewer 및 항목을 표시용 아이템으로 변환
      * @param onClick 클릭과 원본 항목을 전달받는 handler
      * @param <T> 목록 항목 타입
      * @return fluent GUI builder
+     * @throws IllegalArgumentException {@code slots}가 비어 있는 경우
      */
     <T> SnowGui paginate(Supplier<List<T>> items, int[] slots, BiFunction<Player, T, SnowItem> mapper, BiConsumer<GuiClick, T> onClick);
 
@@ -361,7 +377,8 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
 
     // ---- 동작 ----
     /**
-     * GUI의 모든 상단 인벤토리 클릭 뒤 호출되는 공통 handler를 추가합니다.
+     * 상단 인벤토리를 클릭하면 슬롯 전용 handler 다음에 호출되는 공통 handler를 추가합니다.
+     * 빈 슬롯도 포함하며, {@link #clickCooldown(int)}에 걸린 클릭에는 호출되지 않습니다.
      *
      * @param handler 공통 클릭 handler
      * @return fluent GUI builder
@@ -386,6 +403,9 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
 
     /**
      * 지정한 상단 슬롯을 사용자 편집 가능하게 엽니다. 그 외 상단 슬롯은 잠겨 있습니다.
+     *
+     * <p>편집 가능한 슬롯은 렌더링하지 않으므로 {@code set} 등으로 배치한 아이템이 표시되지 않습니다. 창을 닫아도 넣은
+     * 아이템은 자동으로 반환되지 않으니 {@link #onClose(Consumer)}에서 {@link GuiSession#inventory()}를 읽어 처리하세요.
      *
      * @param slots 편집을 허용할 0 기반 상단 슬롯
      * @return fluent GUI builder

@@ -11,6 +11,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemRarity;
 import org.bukkit.inventory.ItemStack;
@@ -34,9 +35,21 @@ import java.util.function.Consumer;
  * <p>대부분의 변경은 {@link #build(CommandSender)} 시점에 복제본에 적용되므로 원본 스택은 보존됩니다.
  * 텍스트 속성은 {@link SnowText}와 동일하게 일반 변수 치환 및 sender별 placeholder를 지원합니다.
  *
- * <p>반환 타입은 chaining을 위한 것이므로 반환값을 사용하지 않는 호출도 유효합니다.
+ * <pre>{@code
+ * ItemStack sword = SnowItem.of(Material.DIAMOND_SWORD)
+ *         .name("<aqua>서리 검")
+ *         .lore("<gray>소유자: <player>")
+ *         .enchant(Enchantment.SHARPNESS, 5)
+ *         .id(plugin, "frost_sword")
+ *         .build(player);
+ * }</pre>
+ *
+ * <p>메서드는 이 builder를 직접 변경하고 같은 객체를 반환합니다. 공유하는 builder를 변형하려면 먼저 {@link #copy()}를 호출하세요.
+ * 재료와 맞지 않는 전용 설정(예: 검에 {@link #potion(PotionType)})은 오류 없이 무시됩니다.
+ *
+ * <p>일부 기능은 최신 서버에서만 지원됩니다. 지원하지 않는 서버에서는 기능별로 경고를 한 번 기록하고 무시합니다.
  */
-@SuppressWarnings({"unused", "UnusedReturnValue"})
+@SuppressWarnings({"unused", "UnusedReturnValue", "UnstableApiUsage"})
 public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     /** 아이템 custom ID를 저장할 때 사용하는 SnowLibrary PDC key입니다. */
     NamespacedKey ID_KEY = Objects.requireNonNull(NamespacedKey.fromString("snowlib:id"));
@@ -180,10 +193,10 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem configure(Consumer<SnowItem> block);
 
     /**
-     * 완성 아이템 한 개를 플레이어 인벤토리에 추가합니다.
+     * 플레이어를 context로 아이템을 완성해 설정된 수량만큼 인벤토리에 추가합니다.
      *
      * @param player 받을 플레이어
-     * @return 인벤토리에 들어가지 못한 아이템의 슬롯별 맵; 모두 들어갔으면 빈 맵
+     * @return 인벤토리에 들어가지 못한 나머지 스택; 모두 들어갔으면 빈 맵
      */
     Map<Integer, ItemStack> give(Player player);
 
@@ -204,7 +217,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem type(Material material);
 
     /**
-     * 스택 수량을 설정합니다. 서버의 재료별 최대 스택 제한이 적용됩니다.
+     * 스택 수량을 설정합니다. 재료별 최대 스택 수량으로 자동 조정하지 않습니다.
      *
      * @param amount 스택 수량
      * @return fluent item builder
@@ -348,9 +361,9 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem hideTooltip();
 
     /**
-     * tooltip style namespaced key를 설정합니다.
+     * tooltip style namespaced key를 설정합니다. 1.21.3 미만 서버에서는 무시됩니다.
      *
-     * @param key tooltip style key
+     * @param key {@code namespace:path} 형식의 key; 형식이 잘못되면 style이 해제됨
      * @return fluent item builder
      */
     SnowItem tooltipStyle(String key);
@@ -396,17 +409,36 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
 
     // ---- 데이터 컴포넌트 ----
     /**
-     * 정수 기반 custom model data를 설정합니다.
+     * custom model data를 float 목록으로 설정합니다.
+     * 1.21.4 미만 서버에서는 첫 값이 정수로 사용됩니다.
+     *
+     * @param values model data 값 목록
+     * @return fluent item builder
+     */
+    SnowItem customModelData(float... values);
+
+    /**
+     * 정수 하나로 custom model data를 설정하는 편의 메서드입니다.
      *
      * @param value 정수형 custom model data
      * @return fluent item builder
      */
-    SnowItem customModelData(int value);
+    default SnowItem customModelData(int value) {
+        return customModelData((float) value);
+    }
 
     /**
-     * namespaced item model key를 설정합니다.
+     * custom model data의 문자열 목록을 설정합니다. 1.21.4 미만 서버에서는 무시됩니다.
      *
-     * @param key model key
+     * @param values 문자열 값 목록
+     * @return fluent item builder
+     */
+    SnowItem customModelDataStrings(String... values);
+
+    /**
+     * namespaced item model key를 설정합니다. 1.21.3 미만 서버에서는 무시됩니다.
+     *
+     * @param key {@code namespace:path} 형식의 key; 형식이 잘못되면 model이 해제됨
      * @return fluent item builder
      */
     SnowItem itemModel(String key);
@@ -428,7 +460,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem rarity(ItemRarity rarity);
 
     /**
-     * 아이템 enchantable 값을 설정합니다.
+     * 아이템 enchantable 값을 설정합니다. 1.21.3 미만 서버에서는 무시됩니다.
      *
      * @param value enchantable 값
      * @return fluent item builder
@@ -436,7 +468,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem enchantable(int value);
 
     /**
-     * 아이템 glider 컴포넌트 값을 설정합니다.
+     * 아이템 glider 컴포넌트 값을 설정합니다. 1.21.3 미만 서버에서는 무시됩니다.
      *
      * @param value glider 활성 여부
      * @return fluent item builder
@@ -447,6 +479,9 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     /**
      * 기본 ADD_NUMBER 연산 및 전체 장착 슬롯에 적용하는 속성 modifier를 추가합니다.
      *
+     * <p>modifier key는 재료, 이름과 modifier 설정으로 자동 생성되므로 투구와 흉갑처럼 서로 다른 아이템의 효과는 합산됩니다.
+     * 서버는 같은 속성에서 key가 같은 modifier를 하나만 적용하므로, 똑같은 아이템을 양손에 들면 한 번만 적용됩니다.
+     *
      * @param attribute 변경할 attribute
      * @param amount modifier 값
      * @return fluent item builder
@@ -455,6 +490,8 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
 
     /**
      * 지정 연산과 장착 슬롯을 사용하는 속성 modifier를 생성해 추가합니다.
+     * {@code slot}이 {@code null}이면 모든 슬롯으로 취급합니다.
+     * 리터럴 {@code null}은 {@link EquipmentSlotGroup} 오버로드와 모호하므로 {@link EquipmentSlotGroup#ANY}를 사용하세요.
      *
      * @param attribute 변경할 attribute
      * @param amount modifier 값
@@ -465,7 +502,20 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem attribute(Attribute attribute, double amount, AttributeModifier.Operation operation, EquipmentSlot slot);
 
     /**
-     * Bukkit attribute modifier를 지정 속성에 추가합니다.
+     * 지정 연산과 장착 슬롯 그룹을 사용하는 속성 modifier를 생성해 추가합니다.
+     * 모든 슬롯은 {@link EquipmentSlotGroup#ANY}, 양손은 {@link EquipmentSlotGroup#HAND},
+     * 방어구 전체는 {@link EquipmentSlotGroup#ARMOR}를 사용합니다.
+     *
+     * @param attribute 변경할 attribute
+     * @param amount modifier 값
+     * @param operation modifier 연산
+     * @param slot 적용할 장착 슬롯 그룹
+     * @return fluent item builder
+     */
+    SnowItem attribute(Attribute attribute, double amount, AttributeModifier.Operation operation, EquipmentSlotGroup slot);
+
+    /**
+     * Bukkit attribute modifier를 지정 속성에 추가합니다. 동시에 장착하는 아이템끼리는 modifier key가 달라야 합니다.
      *
      * @param attribute 변경할 attribute
      * @param modifier 추가할 modifier
@@ -569,6 +619,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
      *
      * @param texture 적용할 texture 정보
      * @return fluent item builder
+     * @throws IllegalArgumentException 입력에서 올바른 texture URL을 얻을 수 없는 경우
      */
     SnowItem skullTexture(String texture);
 
@@ -593,6 +644,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
      *
      * @param hex 16진수 색상 문자열
      * @return fluent item builder
+     * @throws IllegalArgumentException 색상 형식이 잘못된 경우
      */
     SnowItem color(String hex);
 
@@ -613,7 +665,8 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem effect(PotionEffect effect);
 
     /**
-     * writable book의 author, title 및 MiniMessage 처리 페이지를 설정합니다.
+     * 책의 저자와 제목을 설정하고 페이지를 뒤에 추가합니다. 모두 MiniMessage 색·서식을 사용할 수 있지만
+     * 변수와 placeholder는 페이지에만 적용됩니다. hover·click 등 legacy 형식에 없는 기능은 제거됩니다.
      *
      * @param author 책 저자
      * @param title 책 제목

@@ -64,7 +64,13 @@ public final class SnowConfigImpl implements SnowConfig {
     public void reload() {
         if (read()) {
             applyDefaults();
-            listeners.forEach(Runnable::run);
+            for (Runnable listener : listeners) {
+                try {
+                    listener.run();
+                } catch (RuntimeException e) { // 하나가 실패해도 나머지 설정은 계속 적용
+                    plugin.getLogger().log(Level.SEVERE, fileName + " reload 처리 중 오류", e);
+                }
+            }
         }
     }
 

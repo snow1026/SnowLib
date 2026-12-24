@@ -1,10 +1,12 @@
 package io.github.lumpq.snowlib.core;
 
+import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Platform;
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.core.version.VersionBridge;
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.core.command.CommandRegistryImpl;
 import io.github.lumpq.snowlib.core.command.CommandsImpl;
@@ -26,6 +28,7 @@ import io.github.lumpq.snowlib.core.text.SnowTextImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -59,15 +62,27 @@ public final class SnowImpl implements Snow, Listener {
     private final GuiRegistryImpl guis = new GuiRegistryImpl();
     private final ActionRegistryImpl actions = new ActionRegistryImpl();
     private final Map<String, CooldownsImpl> cooldowns = new ConcurrentHashMap<>();
+    private final VersionBridge bridge;
 
-    public SnowImpl(PlatformAdapter platform) {
+    public SnowImpl(PlatformAdapter platform, VersionBridge bridge) {
         this.platform = platform;
+        this.bridge = bridge;
         this.commands = new CommandRegistryImpl(platform, this::scheduler);
     }
 
     /** core 내부에서 쓰는 접근자 */
     public static SnowImpl get() {
         return (SnowImpl) SnowProvider.get();
+    }
+
+    public VersionBridge bridge() { return bridge; }
+
+    @Override
+    public GameLookup lookup() { return bridge.registries(); }
+
+    @Override
+    public MinecraftVersion version() {
+        return MinecraftVersion.current();
     }
 
     public PlatformAdapter adapter() { return platform; }

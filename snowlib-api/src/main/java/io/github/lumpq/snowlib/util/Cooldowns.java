@@ -8,13 +8,23 @@ import java.util.UUID;
  * UUID별 만료 시각을 관리하는 쿨다운 저장소입니다.
  *
  * <p>각 저장소 ID는 다른 저장소와 상태를 공유하지 않습니다. 보통 키에는 플레이어 UUID를 사용합니다.
+ *
+ * <pre>{@code
+ * Cooldowns heal = Cooldowns.of("myplugin:heal");
+ * if (!heal.tryUse(player.getUniqueId(), Duration.ofSeconds(30))) {
+ *     player.sendMessage(heal.remaining(player.getUniqueId()).toSeconds() + "초 남았습니다.");
+ *     return;
+ * }
+ * }</pre>
+ *
+ * <p>여러 스레드에서 호출해도 안전합니다. 상태는 메모리에만 있어 서버를 재시작하면 초기화됩니다.
  */
 @SuppressWarnings("unused")
 public interface Cooldowns {
     /**
      * 전역 ID로 쿨다운 저장소를 가져오거나 생성합니다.
      *
-     * @param id 독립된 저장소를 구분하는 문자열
+     * @param id 독립된 저장소를 구분하는 문자열; 모든 플러그인이 공유하므로 플러그인 이름을 접두사로 권장
      * @return 지정 ID의 쿨다운 저장소
      */
     static Cooldowns of(String id) {

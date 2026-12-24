@@ -1,5 +1,5 @@
 name: SnowLibrary
 version: '${version}'
 main: io.github.lumpq.snowlib.SnowLibrary
-api-version: '26.4'
+api-version: '1.21'
 folia-supported: true

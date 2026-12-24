@@ -33,6 +33,15 @@ public final class PlaceholderRegistryImpl extends BaseRegistry<SnowPlaceholder>
 
     @Override
     public String resolve(String template, CommandSender context) {
+        return resolve(template, context, true);
+    }
+
+    /** 명령어처럼 MiniMessage로 해석하지 않는 문자열용. 결과를 escape하지 않음 */
+    public String resolvePlain(String template, CommandSender context) {
+        return resolve(template, context, false);
+    }
+
+    private String resolve(String template, CommandSender context, boolean mini) {
         String text = entries.isEmpty() ? template : Tags.replace(template, tag -> {
             Entry<SnowPlaceholder> entry = entries.get(tag.name().toLowerCase(Locale.ROOT));
             if (entry == null) return null;
@@ -40,12 +49,12 @@ public final class PlaceholderRegistryImpl extends BaseRegistry<SnowPlaceholder>
             try {
                 String value = placeholder.resolver().apply(context, tag.args());
                 if (value == null) return "";
-                return placeholder.raw() ? value : SnowText.escape(value);
+                return placeholder.raw() ? value : PapiBridge.guard(mini ? SnowText.escape(value) : value);
             } catch (RuntimeException e) {
                 entry.owner().getLogger().log(Level.WARNING, "치환자 오류: " + tag.name(), e);
                 return null;
             }
         });
-        return papi.apply(context, text);
+        return PapiBridge.unguard(papi.apply(context, text, mini));
     }
 }

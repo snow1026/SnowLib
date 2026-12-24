@@ -12,6 +12,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemRarity;
 import org.bukkit.inventory.ItemStack;
@@ -36,7 +37,7 @@ import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-@SuppressWarnings({"unused"})
+@SuppressWarnings({"unused", "UnstableApiUsage"})
 public final class SnowItemImpl implements SnowItem {
     private static final Pattern TEXTURE_URL = Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"");
 
@@ -44,7 +45,7 @@ public final class SnowItemImpl implements SnowItem {
         void apply(ItemMeta meta, Ctx ctx);
     }
 
-    private record Ctx(CommandSender sender, Function<SnowText, SnowText> texts) {
+    private record Ctx(CommandSender sender, Function<SnowText, SnowText> texts, String identity) {
         String mini(SnowText text) {
             return texts.apply(text).mini(sender);
         }
@@ -63,11 +64,13 @@ public final class SnowItemImpl implements SnowItem {
         this.base = base;
     }
 
+    @Override
     public SnowItemImpl configure(Consumer<SnowItem> block) {
         block.accept(this);
         return this;
     }
 
+    @Override
     public SnowItemImpl copy() {
         SnowItemImpl copy = new SnowItemImpl(base.clone());
         copy.transforms.addAll(transforms);
@@ -81,39 +84,47 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     // ---- 기본 ----
+    @Override
     public SnowItemImpl type(Material material) {
         base.setType(material);
         return this;
     }
 
+    @Override
     public SnowItemImpl amount(int amount) {
         base.setAmount(amount);
         return this;
     }
 
     // ---- 텍스트 (MiniMessage, <키> 치환 지원) ----
+    @Override
     public SnowItemImpl name(String mini) { return name(SnowText.of(mini)); }
 
+    @Override
     public SnowItemImpl name(SnowText text) {
         name = text;
         return this;
     }
 
     /** 모루로 바꿔도 유지되는 기본 이름 (item_name) */
+    @Override
     public SnowItemImpl itemName(String mini) { return itemName(SnowText.of(mini)); }
 
+    @Override
     public SnowItemImpl itemName(SnowText text) {
         itemName = text;
         return this;
     }
 
     /** lore 전체를 교체. "\n"으로 줄 나누기 가능 */
+    @Override
     public SnowItemImpl lore(String... lines) {
         lore.clear();
         loreSet = true;
         return addLore(lines);
     }
 
+    @Override
     public SnowItemImpl lore(List<SnowText> lines) {
         lore.clear();
         lore.addAll(lines);
@@ -121,6 +132,7 @@ public final class SnowItemImpl implements SnowItem {
         return this;
     }
 
+    @Override
     public SnowItemImpl addLore(String... lines) {
         loreSet = true;
         for (String line : lines) {
@@ -129,6 +141,7 @@ public final class SnowItemImpl implements SnowItem {
         return this;
     }
 
+    @Override
     public SnowItemImpl clearLore() {
         lore.clear();
         loreSet = true;
@@ -136,164 +149,203 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     /** 이름과 lore의 <key>를 값으로 바꿈 */
+    @Override
     public SnowItemImpl with(String key, Object value) {
         transforms.add(text -> text.with(key, value));
         return this;
     }
 
+    @Override
     public SnowItemImpl raw(String key, String mini) {
         transforms.add(text -> text.raw(key, mini));
         return this;
     }
 
-    @Override
-    public ItemStack build() {
-        return SnowItem.super.build();
-    }
-
     // ---- 인챈트 ----
+    @Override
     public SnowItemImpl enchant(Enchantment enchantment, int level) {
         return step((m, c) -> m.addEnchant(enchantment, level, true));
     }
 
+    @Override
     public SnowItemImpl removeEnchant(Enchantment enchantment) {
         return step((m, c) -> m.removeEnchant(enchantment));
     }
 
+    @Override
     public SnowItemImpl clearEnchants() {
         return step((m, c) -> m.removeEnchantments());
     }
 
+    @Override
     public SnowItemImpl storedEnchant(Enchantment enchantment, int level) {
         return meta(EnchantmentStorageMeta.class, m -> m.addStoredEnchant(enchantment, level, true));
     }
 
+    @Override
     public SnowItemImpl glow() { return glint(true); }
 
     /** true 강제 반짝임, false 강제 끔, null 기본값 */
+    @Override
     public SnowItemImpl glint(Boolean glint) {
         return step((m, c) -> m.setEnchantmentGlintOverride(glint));
     }
 
     // ---- 플래그와 표시 ----
+    @Override
     public SnowItemImpl flags(ItemFlag... flags) {
         return step((m, c) -> m.addItemFlags(flags));
     }
 
+    @Override
     public SnowItemImpl hideAll() {
         return flags(ItemFlag.values());
     }
 
+    @Override
     public SnowItemImpl hideTooltip() {
         return step((m, c) -> m.setHideTooltip(true));
     }
 
+    @Override
     public SnowItemImpl tooltipStyle(String key) {
-        return step((m, c) -> m.setTooltipStyle(NamespacedKey.fromString(key)));
+        return step((m, c) -> SnowImpl.get().bridge().items().tooltipStyle(m, NamespacedKey.fromString(key)));
     }
 
     // ---- 내구도 ----
+    @Override
     public SnowItemImpl unbreakable() { return unbreakable(true); }
 
+    @Override
     public SnowItemImpl unbreakable(boolean value) {
         return step((m, c) -> m.setUnbreakable(value));
     }
 
+    @Override
     public SnowItemImpl damage(int damage) {
         return meta(Damageable.class, m -> m.setDamage(damage));
     }
 
+    @Override
     public SnowItemImpl maxDamage(int maxDamage) {
         return meta(Damageable.class, m -> m.setMaxDamage(maxDamage));
     }
 
+    @Override
     public SnowItemImpl repairCost(int cost) {
         return meta(Repairable.class, m -> m.setRepairCost(cost));
     }
 
-    // ---- 데이터 컴포넌트 ----
-    @SuppressWarnings("deprecation")
-    public SnowItemImpl customModelData(int value) {
-        return step((m, c) -> m.setCustomModelData(value));
+    // ---- 데이터 컴포넌트 (버전별 차이는 VersionBridge가 처리) ----
+    @Override
+    public SnowItemImpl customModelData(float... values) {
+        return step((m, c) -> SnowImpl.get().bridge().items().customModelData(m, values));
     }
 
+    @Override
+    public SnowItemImpl customModelDataStrings(String... values) {
+        return step((m, c) -> SnowImpl.get().bridge().items().customModelDataStrings(m, values));
+    }
+
+    @Override
     public SnowItemImpl itemModel(String key) {
-        return step((m, c) -> m.setItemModel(NamespacedKey.fromString(key)));
+        return step((m, c) -> SnowImpl.get().bridge().items().itemModel(m, NamespacedKey.fromString(key)));
     }
 
+    @Override
     public SnowItemImpl maxStackSize(int size) {
         return step((m, c) -> m.setMaxStackSize(size));
     }
 
+    @Override
     public SnowItemImpl rarity(ItemRarity rarity) {
         return step((m, c) -> m.setRarity(rarity));
     }
 
+    @Override
     public SnowItemImpl enchantable(int value) {
-        return step((m, c) -> m.setEnchantable(value));
+        return step((m, c) -> SnowImpl.get().bridge().items().enchantable(m, value));
     }
 
+    @Override
     public SnowItemImpl glider(boolean value) {
-        return step((m, c) -> m.setGlider(value));
+        return step((m, c) -> SnowImpl.get().bridge().items().glider(m, value));
     }
 
     // ---- 속성 ----
+    @Override
     public SnowItemImpl attribute(Attribute attribute, double amount) {
-        return attribute(attribute, amount, AttributeModifier.Operation.ADD_NUMBER, null);
+        return attribute(attribute, amount, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY);
     }
 
-    @SuppressWarnings({"removal"})
+    @Override
     public SnowItemImpl attribute(Attribute attribute, double amount, AttributeModifier.Operation operation, EquipmentSlot slot) {
-        // 같은 입력이면 같은 아이템이 되도록 키는 순번으로 고정
-        String key = "snowlib:modifier_" + modifiers++;
-        UUID id = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
-        return attribute(attribute, new AttributeModifier(id, key, amount, operation, slot));
+        return attribute(attribute, amount, operation, group(slot));
     }
 
+    @Override
+    public SnowItemImpl attribute(Attribute attribute, double amount, AttributeModifier.Operation operation, EquipmentSlotGroup slot) {
+        int index = modifiers++;
+        return step((m, c) -> m.addAttributeModifier(attribute, new AttributeModifier(
+                modifierKey(c.identity(), index, amount, operation, slot), amount, operation, slot)));
+    }
+
+    @Override
     public SnowItemImpl attribute(Attribute attribute, AttributeModifier modifier) {
         return step((m, c) -> m.addAttributeModifier(attribute, modifier));
     }
 
+    @Override
     public SnowItemImpl clearAttributes() {
         return step((m, c) -> m.setAttributeModifiers(null));
     }
 
     // ---- PDC ----
+    @Override
     public <P, C> SnowItemImpl data(NamespacedKey key, PersistentDataType<P, C> type, C value) {
         return step((m, c) -> m.getPersistentDataContainer().set(key, type, value));
     }
 
+    @Override
     public <P, C> SnowItemImpl data(Plugin plugin, String key, PersistentDataType<P, C> type, C value) {
         return data(new NamespacedKey(plugin, key), type, value);
     }
 
+    @Override
     public SnowItemImpl tag(Plugin plugin, String key, String value) {
         return data(plugin, key, PersistentDataType.STRING, value);
     }
 
+    @Override
     public SnowItemImpl tag(Plugin plugin, String key, int value) {
         return data(plugin, key, PersistentDataType.INTEGER, value);
     }
 
+    @Override
     public SnowItemImpl tag(Plugin plugin, String key, double value) {
         return data(plugin, key, PersistentDataType.DOUBLE, value);
     }
 
+    @Override
     public SnowItemImpl tag(Plugin plugin, String key, boolean value) {
         return data(plugin, key, PersistentDataType.BOOLEAN, value);
     }
 
     /** 커스텀 아이템 식별자. hasId로 확인 */
+    @Override
     public SnowItemImpl id(Plugin plugin, String id) {
-        return data(SnowItem.ID_KEY, PersistentDataType.STRING, plugin.getName().toLowerCase(Locale.ROOT) + ":" + id.toLowerCase(Locale.ROOT));
+        return data(SnowItem.ID_KEY, PersistentDataType.STRING,
+                plugin.getName().toLowerCase(Locale.ROOT) + ":" + id.toLowerCase(Locale.ROOT));
     }
 
     // ---- 머리 ----
+    @Override
     public SnowItemImpl skullOwner(OfflinePlayer player) {
         return meta(SkullMeta.class, m -> m.setOwningPlayer(player));
     }
 
     /** base64 값, 텍스처 URL, 64자리 해시 모두 가능 */
+    @Override
     public SnowItemImpl skullTexture(String texture) {
         PlayerProfile profile = profile(texture);
         return meta(SkullMeta.class, m -> m.setOwnerProfile(profile));
@@ -301,6 +353,7 @@ public final class SnowItemImpl implements SnowItem {
 
     // ---- 색, 포션, 책, 배너, 기타 ----
     /** 가죽 방어구와 포션에 적용 */
+    @Override
     public SnowItemImpl color(Color color) {
         return step((m, c) -> {
             if (m instanceof LeatherArmorMeta leather) leather.setColor(color);
@@ -308,18 +361,23 @@ public final class SnowItemImpl implements SnowItem {
         });
     }
 
+    @Override
     public SnowItemImpl color(int rgb) { return color(Color.fromRGB(rgb)); }
 
+    @Override
     public SnowItemImpl color(String hex) { return color(parseColor(hex)); }
 
+    @Override
     public SnowItemImpl potion(PotionType type) {
         return meta(PotionMeta.class, m -> m.setBasePotionType(type));
     }
 
+    @Override
     public SnowItemImpl effect(PotionEffect effect) {
         return meta(PotionMeta.class, m -> m.addCustomEffect(effect, true));
     }
 
+    @Override
     public SnowItemImpl book(String author, String title, String... pages) {
         return step((m, c) -> {
             if (!(m instanceof BookMeta book)) return;
@@ -332,15 +390,18 @@ public final class SnowItemImpl implements SnowItem {
         });
     }
 
+    @Override
     public SnowItemImpl banner(DyeColor color, PatternType type) {
         return meta(BannerMeta.class, m -> m.addPattern(new org.bukkit.block.banner.Pattern(color, type)));
     }
 
+    @Override
     public SnowItemImpl trim(TrimMaterial material, TrimPattern pattern) {
         return meta(ArmorMeta.class, m -> m.setTrim(new ArmorTrim(material, pattern)));
     }
 
     /** 폭죽은 power와 효과들, 폭죽 별은 첫 효과 */
+    @Override
     public SnowItemImpl firework(int power, FireworkEffect... effects) {
         return step((m, c) -> {
             if (m instanceof FireworkMeta firework) {
@@ -353,17 +414,20 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     // ---- 그 밖의 모든 ItemMeta는 여기서 직접 ----
+    @Override
     public SnowItemImpl meta(Consumer<ItemMeta> action) {
         return step((m, c) -> action.accept(m));
     }
 
     /** 해당 타입의 메타일 때만 실행 (예: CompassMeta, CrossbowMeta, BundleMeta) */
+    @Override
     public <M extends ItemMeta> SnowItemImpl meta(Class<M> type, Consumer<M> action) {
         return step((m, c) -> {
             if (type.isInstance(m)) action.accept(type.cast(m));
         });
     }
 
+    // ---- 결과 ----
     /** context는 치환자와 PlaceholderAPI에 전달됨 (보통 받을 플레이어) */
     @Override
     public ItemStack build(CommandSender context) {
@@ -374,7 +438,7 @@ public final class SnowItemImpl implements SnowItem {
             SnowText result = text;
             for (UnaryOperator<SnowText> transform : transforms) result = transform.apply(result);
             return result;
-        });
+        }, stack.getType() + "|" + (name == null ? "" : name.template()) + "|" + (itemName == null ? "" : itemName.template()));
         var adapter = SnowImpl.get().textAdapter();
         if (name != null) adapter.displayName(meta, ctx.mini(name));
         if (itemName != null) adapter.itemName(meta, ctx.mini(itemName));
@@ -385,10 +449,12 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     /** 인벤토리에 넣고 남는 건 반환 */
+    @Override
     public Map<Integer, ItemStack> give(Player player) {
         return player.getInventory().addItem(build(player));
     }
 
+    @Override
     public void giveOrDrop(Player player) {
         give(player).values().forEach(left ->
                 player.getWorld().dropItemNaturally(player.getLocation(), left));
@@ -399,6 +465,9 @@ public final class SnowItemImpl implements SnowItem {
      * 키: material, amount, name, item-name, lore, enchantments(이름: 레벨), flags, hide-all,
      * unbreakable, glow, custom-model-data, item-model, max-stack-size, rarity, damage,
      * repair-cost, color, skull-texture, potion, attributes(목록)
+     *
+     * <p>attributes 항목: attribute, amount, operation(ADD_NUMBER 등), slot
+     * (any, mainhand, offhand, hand, head, chest, legs, feet, armor, body)
      */
     public static SnowItemImpl fromConfig(ConfigurationSection s) {
         String materialName = s.getString("material", "STONE");
@@ -426,7 +495,7 @@ public final class SnowItemImpl implements SnowItem {
         if (s.getBoolean("hide-all")) item.hideAll();
         if (s.getBoolean("unbreakable")) item.unbreakable();
         if (s.getBoolean("glow")) item.glow();
-        if (s.contains("custom-model-data")) item.customModelData(s.getInt("custom-model-data"));
+        if (s.contains("custom-model-data")) item.customModelData((float) s.getDouble("custom-model-data"));
         if (s.contains("item-model")) item.itemModel(s.getString("item-model", ""));
         if (s.contains("max-stack-size")) item.maxStackSize(s.getInt("max-stack-size"));
         if (s.contains("rarity")) {
@@ -451,47 +520,50 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     private void attributeFrom(Map<?, ?> map) {
-        NamespacedKey id = NamespacedKey.fromString(String.valueOf(map.get("attribute")).toLowerCase(Locale.ROOT));
-        Attribute attribute = id == null ? null : Registry.ATTRIBUTE.get(id);
+        Attribute attribute = SnowImpl.get().bridge().registries()
+                .attribute(String.valueOf(map.get("attribute"))).orElse(null);
         if (attribute == null || !(map.get("amount") instanceof Number amount)) return;
         AttributeModifier.Operation operation = AttributeModifier.Operation.ADD_NUMBER;
         if (map.get("operation") != null) {
             try {
-                operation = AttributeModifier.Operation.valueOf(String.valueOf(map.get("operation")).toUpperCase(Locale.ROOT));
+                operation = AttributeModifier.Operation.valueOf(
+                        String.valueOf(map.get("operation")).toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
             }
         }
-        String slot = map.get("slot") == null ? "any"
-                : String.valueOf(map.get("slot")).toLowerCase(Locale.ROOT);
-        switch (slot) {
-            case "hand" -> {
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.HAND);
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.OFF_HAND);
-            }
-            case "armor" -> {
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.FEET);
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.LEGS);
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.CHEST);
-                attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.HEAD);
-            }
-            case "mainhand" -> attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.HAND);
-            case "offhand" -> attribute(attribute, amount.doubleValue(), operation, EquipmentSlot.OFF_HAND);
-            case "any" -> attribute(attribute, amount.doubleValue(), operation, null);
-            default -> {
-                try {
-                    attribute(attribute, amount.doubleValue(), operation,
-                            EquipmentSlot.valueOf(slot.toUpperCase(Locale.ROOT)));
-                } catch (IllegalArgumentException ignored) {
-                    attribute(attribute, amount.doubleValue(), operation, null);
-                }
-            }
-        }
+        EquipmentSlotGroup slot = map.get("slot") == null ? null
+                : EquipmentSlotGroup.getByName(String.valueOf(map.get("slot")).toLowerCase(Locale.ROOT));
+        attribute(attribute, amount.doubleValue(), operation, slot == null ? EquipmentSlotGroup.ANY : slot);
     }
 
     // ---- 내부 ----
     private SnowItemImpl step(Step step) {
         steps.add(step);
         return this;
+    }
+
+    /**
+     * 서버는 같은 속성에서 key가 같은 modifier를 하나만 적용하므로 아이템마다 다른 key를 씀.
+     * 같은 설정의 아이템은 겹쳐져야 하므로 임의 값 대신 내용으로 만듦.
+     */
+    static NamespacedKey modifierKey(String identity, int index, double amount,
+                                     AttributeModifier.Operation operation, EquipmentSlotGroup slot) {
+        String source = identity + "|" + index + "|" + amount + "|" + operation.name() + "|" + slot;
+        return Objects.requireNonNull(NamespacedKey.fromString(
+                "snowlib:modifier_" + UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    private static EquipmentSlotGroup group(EquipmentSlot slot) {
+        if (slot == null) return EquipmentSlotGroup.ANY;
+        return switch (slot) {
+            case HAND -> EquipmentSlotGroup.MAINHAND;
+            case OFF_HAND -> EquipmentSlotGroup.OFFHAND;
+            case FEET -> EquipmentSlotGroup.FEET;
+            case LEGS -> EquipmentSlotGroup.LEGS;
+            case CHEST -> EquipmentSlotGroup.CHEST;
+            case HEAD -> EquipmentSlotGroup.HEAD;
+            default -> EquipmentSlotGroup.ANY;
+        };
     }
 
     private static Color parseColor(String hex) {

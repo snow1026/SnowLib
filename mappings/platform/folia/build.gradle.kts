@@ -2,5 +2,5 @@ dependencies {
     compileOnly(project(":snowlib-api"))
     compileOnly(project(":snowlib-core"))
     compileOnly(project(":mappings:platform:paper"))
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
+    compileOnly("dev.folia:folia-api:1.21.4-R0.1-SNAPSHOT")
 }

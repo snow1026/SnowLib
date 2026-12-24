@@ -17,6 +17,17 @@ import java.util.Set;
  *
  * <p>새 인스턴스는 파일을 읽기 전 상태입니다. 기본값과 reload listener를 설정한 다음
  * {@link #load()}를 호출해 파일을 읽고 SnowLibrary 설정 registry에 등록하세요.
+ *
+ * <pre>{@code
+ * SnowConfig config = SnowConfig.of(plugin, "config.yml")
+ *         .defaults("prefix", "<gray>[Example]</gray> ", "메시지 접두사")
+ *         .defaults("shop.enabled", true)
+ *         .load();
+ * boolean enabled = config.getBoolean("shop.enabled", true);
+ * }</pre>
+ *
+ * <p>YAML 문법 오류로 파일을 읽지 못하면 오류를 기록하고, 사용자의 파일을 덮어쓰지 않도록 다시 읽기에 성공할 때까지
+ * {@link #save()}를 무시합니다. {@link #reload()}가 실패한 경우에는 이전 값을 계속 사용합니다.
  */
 @SuppressWarnings("unused")
 public interface SnowConfig {
@@ -47,6 +58,8 @@ public interface SnowConfig {
     /**
      * 성공한 reload 후 호출할 listener를 추가합니다.
      *
+     * <p>최초 {@link #load()}에서는 호출되지 않습니다. listener의 예외는 로그에 기록하고 다음 listener를 계속 실행합니다.
+     *
      * @param listener 설정 재읽기와 기본값 적용이 완료된 뒤 실행할 callback
      * @return fluent 설정 객체
      */
@@ -64,7 +77,7 @@ public interface SnowConfig {
     /** 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. */
     void reload();
 
-    /** 현재 YAML 상태를 디스크에 저장합니다. */
+    /** 현재 YAML 상태를 디스크에 저장합니다. 마지막 읽기가 문법 오류로 실패했다면 저장하지 않습니다. */
     void save();
 
     /**
@@ -85,6 +98,7 @@ public interface SnowConfig {
      * 내부 YAML 구성 객체를 반환합니다.
      *
      * <p>반환된 객체를 직접 변경한 경우 변경 사항을 영구 반영하려면 {@link #save()}를 호출해야 합니다.
+     * {@link #reload()}는 새 객체로 교체하므로 반환값을 필드에 보관하지 마세요.
      *
      * @return 현재 설정의 YAML 객체
      */
@@ -226,11 +240,12 @@ public interface SnowConfig {
     List<SnowText> texts(String path);
 
     /**
-     * 설정 구역을 아이템 빌더로 변환합니다.
+     * 설정 구역을 아이템 빌더로 변환합니다. {@code material}을 생략하면 {@code STONE}을 사용하며,
+     * 알 수 없는 인챈트·flag·속성 등은 경고 없이 건너뜁니다.
      *
      * @param path 아이템 설정 구역
      * @return 아이템 빌더
-     * @throws IllegalArgumentException 지정 경로가 설정 구역이 아닌 경우
+     * @throws IllegalArgumentException 지정 경로가 설정 구역이 아니거나 {@code material}을 찾을 수 없는 경우
      */
     SnowItem item(String path);
 

@@ -4,7 +4,10 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** YAML GUI pagination에 표시할 동적 항목 목록 공급자입니다. */
+/**
+ * YAML GUI pagination에 표시할 동적 항목 목록 공급자입니다.
+ * {@code SnowRegistry.guis().source(plugin, name, source)}로 등록하고 YAML의 {@code pagination.source}에서 이름으로 참조합니다.
+ */
 public interface GuiSource {
     /**
      * GUI 페이지에 표시할 아이템과 선택적 클릭 handler의 쌍입니다.
@@ -25,7 +28,9 @@ public interface GuiSource {
     }
 
     /**
-     * 현재 viewer에게 표시할 항목 목록을 반환합니다.
+     * 표시할 항목 목록을 반환합니다.
+     *
+     * <p>렌더링과 페이지 수 계산 중 여러 번 호출되므로 빠르게 반환해야 합니다. 파일이나 DB 조회 결과는 미리 캐시하세요.
      *
      * @return 페이지에 표시할 item entry 목록
      */

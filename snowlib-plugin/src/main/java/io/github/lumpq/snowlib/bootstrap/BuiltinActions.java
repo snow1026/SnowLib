@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.command.GameArguments;
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -75,7 +76,7 @@ final class BuiltinActions {
     }
 
     private static String resolve(String args, Player player) {
-        String text = SnowRegistry.placeholders().resolve(args, player);
+        String text = SnowImpl.get().placeholders().resolvePlain(args, player);
         return text.startsWith("/") ? text.substring(1) : text;
     }
 }
