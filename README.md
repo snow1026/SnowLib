@@ -793,7 +793,14 @@ GitHub의 최신 정식 릴리스가 현재 버전보다 높으면 콘솔에 표
 ### 새 버전 배포
 
 1. [gradle.properties](gradle.properties)의 `version`을 올립니다. `plugin.yml`, JAR 이름, Maven 버전에 모두 적용됩니다.
-2. 커밋하고 `./gradlew build`로 만든 `build/libs/SnowLibrary-<버전>.jar`를 GitHub 릴리스에 올립니다. 태그는 `v1.0.1` 형식으로 붙입니다. **이 릴리스를 게시하면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** pre-release로 표시한 릴리스는 알리지 않습니다.
+2. 커밋하고 푸시한 뒤 같은 버전의 태그를 푸시합니다. GitHub Actions가 빌드와 테스트를 거쳐 JAR을 릴리스에 올립니다.
+
+   ```shell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+
+   **릴리스가 만들어지면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** `v1.1.0-beta`처럼 뒤에 이름을 붙이면(`version`도 `1.1.0-beta`) 시험판으로 올라가고 알리지 않습니다. 태그와 `version`이 다르면 릴리스를 만들지 않습니다. 태그 없이 빌드만 확인하려면 GitHub의 Actions 화면에서 Release를 직접 실행하세요.
 3. 개발자용 API를 Maven Central에 올립니다.
 
 ```shell
