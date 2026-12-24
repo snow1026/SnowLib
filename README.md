@@ -36,7 +36,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
-| 리소스팩 | PNG·모델 JSON을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템 모델과 GUI 배경 적용 |
+| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 GUI 배경 적용 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -64,7 +64,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 
 | 기능 | 조건 | 그 외 환경 |
 | --- | --- | --- |
-| `itemModel`, `tooltipStyle`, `enchantable`, `glider` | 1.21.3 이상 | 무시 |
+| `itemModel`, `tooltipStyle`, `enchantable`, `glider`, `armor` | 1.21.3 이상 | 무시 |
 | `customModelData`의 여러 값 | 1.21.4 이상 | 첫 값만 정수로 적용 |
 | `customModelDataStrings` | 1.21.4 이상 | 무시 |
 | `GuiSession.title`로 열린 창의 제목 변경 | Paper·Folia, 또는 26.1 이상 | 변화 없음 |
@@ -346,7 +346,7 @@ shop:
     name: "<red>닫기"
 ```
 
-아이템 설정은 `material`, `amount`, `name`, `item-name`, `lore`, `enchantments`, `flags`, `hide-all`, `unbreakable`, `glow`, `custom-model-data`, `item-model`, `texture`, `max-stack-size`, `rarity`, `damage`, `repair-cost`, `color`, `skull-texture`, `potion`, `attributes`를 지원합니다. `enchantments`는 `이름: 레벨` 맵이고, `attributes`는 `attribute`, `amount`, 선택적 `operation`·`slot` 필드를 가진 목록입니다. 슬롯 지정은 `slot`, `slots`(숫자 또는 범위), `area`(시작·끝 슬롯), `position: [행, 열]`, `row`, `column`을 사용할 수 있습니다. `pattern`과 `ingredients`를 이용해 문자 레이아웃을 정의할 수도 있습니다.
+아이템 설정은 `material`, `amount`, `name`, `item-name`, `lore`, `enchantments`, `flags`, `hide-all`, `unbreakable`, `glow`, `custom-model-data`, `item-model`, `texture`, `armor`, `max-stack-size`, `rarity`, `damage`, `repair-cost`, `color`, `skull-texture`, `potion`, `attributes`를 지원합니다. `enchantments`는 `이름: 레벨` 맵이고, `attributes`는 `attribute`, `amount`, 선택적 `operation`·`slot` 필드를 가진 목록입니다. 슬롯 지정은 `slot`, `slots`(숫자 또는 범위), `area`(시작·끝 슬롯), `position: [행, 열]`, `row`, `column`을 사용할 수 있습니다. `pattern`과 `ingredients`를 이용해 문자 레이아웃을 정의할 수도 있습니다.
 
 GUI YAML의 주요 옵션에는 `fill`, `border`, `fill-empty`, `editable`, `lock-player-inventory`, `refresh`, `click-cooldown`, `click-sound`, `parent`, `prev-page`, `next-page`, `back-button`, `close-button`, `on-open`, `on-close`와 `actions`·`left-actions`·`right-actions`·`shift-left-actions`·`shift-right-actions`·`middle-actions`가 있습니다. 목록형 `pagination.source`는 `SnowRegistry.guis().source(plugin, name, source)`로 제공자를 등록해 연결할 수 있습니다.
 
@@ -374,7 +374,10 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 
 ```text
 plugins/SnowLibrary/pack/
-├─ items/    아이템 PNG 또는 모델 JSON
+├─ items/    아이템 PNG, 모델 JSON, bbmodel
+├─ blocks/   바닐라 블록의 새 텍스처나 모델
+├─ armor/    입었을 때 보이는 갑옷 텍스처
+├─ mobs/     몹 모델과 바닐라 몹 텍스처
 ├─ gui/      GUI 배경 PNG
 ├─ raw/      가공 없이 포함할 assets 폴더와 pack.png
 ├─ merge/    합칠 다른 리소스팩 (zip 또는 폴더)
@@ -386,6 +389,7 @@ plugins/SnowLibrary/pack/
 
 - **PNG만 넣으면** 모델과 정의 JSON을 자동으로 만듭니다.
 - **`.json` 모델을 넣으면** 그 모델을 사용합니다. 모델이 참조하는 PNG는 같은 폴더나 `items` 아래에 두면 자동으로 연결됩니다. 대상 버전이 지원하지 않는 회전 각도는 가까운 값으로 바꾸고 경고합니다.
+- **`.bbmodel`** 은 Blockbench 프로젝트를 그대로 넣으면 됩니다. 프로젝트에 포함된 텍스처를 꺼내 쓰고 그룹 회전도 계산합니다. 큐브만 지원하며 mesh가 있으면 경고하고 건너뜁니다. 모델 애니메이션은 아직 적용하지 않습니다.
 - **`.png.mcmeta`** 가 있으면 함께 포함합니다.
 - **같은 이름의 `.yml`** 로 세부 설정을 바꿀 수 있습니다.
 
@@ -394,6 +398,10 @@ plugins/SnowLibrary/pack/
 | `items` | `handheld: true` | 검이나 도구처럼 쥔 모습으로 표시 |
 | `items` | `materials: [diamond_sword]` | 1.21.3 미만에서 이 모양을 쓸 재료 (기본값 `paper`) |
 | `gui` | `x: 0`, `y: 0` | 창 왼쪽 위 모서리 기준 이미지 위치(픽셀) |
+| `blocks` | `blocks: [dirt, sand]` | 모양을 바꿀 블록 (기본값 파일 이름) |
+| `blocks` | `alternatives: [ruby_2]` | 위치마다 무작위로 섞을 다른 블록 파일 |
+| `blocks` | `random-rotation: true` | 위치마다 가로 방향을 무작위로 회전 |
+| `blocks` | `states: {"facing=east": 90}` | 블록 상태별 회전. `[위아래, 가로]`로도 적을 수 있음 |
 
 `cache/ids.lock.yml`은 파일이 늘어나도 이미 지급한 아이템의 모양이 바뀌지 않도록 번호를 고정합니다. 서버를 옮길 때 함께 옮기세요.
 
@@ -414,6 +422,47 @@ SnowGui.of(this, "<gold>상점").rows(6).texture(shop).open(player);
 ```
 
 텍스처는 `fromId`, `fromPath`(data folder), `fromResource`(JAR), `fromImage`, `fromBytes`로 가져옵니다. `onEnable()`에서 등록하면 서버 시작 후 첫 빌드에 포함됩니다. 나중에 등록했다면 `Snow.get().pack().build()`를 호출하세요. YAML에서는 아이템과 GUI 정의에 `texture: weapon/ruby`처럼 적습니다.
+
+### 블록
+
+`blocks`에 PNG만 넣으면 같은 이름의 바닐라 텍스처(`textures/block/stone.png` 등)를 교체합니다. 모델이나 같은 이름의 `.yml`이 있으면 그 블록의 모델을 바꿉니다. **서버에 있는 그 블록 전체의 모양이 바뀌며**, 새 블록을 추가하는 기능은 아닙니다.
+
+방향이 있는 블록은 `states`에 가능한 모든 상태를 적어야 합니다. 빠진 상태는 깨진 모델로 보입니다.
+
+```java
+BlockTexture.builder(this, "ruby_block")
+        .source(TextureSource.file(this, "blocks/ruby_block.bbmodel"))
+        .replaces(Material.REDSTONE_BLOCK)
+        .register();
+```
+
+### 갑옷
+
+`armor`에 `ruby_layer_1.png`(투구·흉갑·신발)와 `ruby_layer_2.png`(레깅스)를 넣습니다. 겉날개는 `ruby_wings.png`입니다. 없는 부분은 생략할 수 있습니다.
+
+```java
+SnowItem.of(Material.DIAMOND_CHESTPLATE).armor(ArmorTexture.fromId("ruby"));
+```
+
+YAML 아이템에는 `armor: ruby`로 적습니다. 1.21.3 이상에서만 동작하고 인벤토리 아이콘은 바뀌지 않으므로 필요하면 `texture`를 함께 지정하세요.
+
+### 몹
+
+`mobs`의 bbmodel과 모델 JSON은 새 몹 모델이 됩니다. 나머지 PNG는 `textures/entity` 아래의 같은 경로를 교체하므로 `mobs/zombie/zombie.png`는 좀비의 모습을 바꿉니다. 바닐라 경로는 Minecraft 버전마다 다를 수 있습니다.
+
+```java
+MobTexture golem = MobTexture.fromId("golem");
+golem.apply(zombie);        // 이 좀비에만 모델 적용
+MobTexture.clear(zombie);   // 원래 모습으로
+```
+
+모델은 투명하게 만든 몹에 Item Display로 태워 보여 줍니다. 몹이 보는 방향을 따라 돌지만 걷기 같은 동작은 없습니다. 적용 정보는 몹에 저장되어 재시작 후에도 유지됩니다.
+
+- 모델이 적용된 몹은 Bukkit `teleport`가 실패할 수 있습니다. `clear` 후 이동하고 다시 적용하세요.
+- 몹이 들고 있는 아이템과 갑옷은 그대로 보입니다.
+- SnowLibrary를 제거하기 전에 `clear`하지 않은 몹은 투명한 채로 남습니다.
+
+### GUI 이미지
 
 GUI 이미지는 최대 256×256이며 6줄 상자 창은 176×222입니다. 이미지는 제목의 특수 문자로 그리므로 팩을 적용하지 않은 플레이어에게는 제목 앞에 깨진 문자가 보입니다.
 
@@ -441,7 +490,7 @@ pack:
 
 ```java
 PluginPack.builder(this)
-        .components("pack")        // pack/items, pack/gui, pack/raw를 같은 규칙으로 변환
+        .components("pack")        // pack/items, pack/blocks 등을 같은 규칙으로 변환
         .assets("combat.zip")      // 이미 완성된 팩
         .output("build/pack.zip")  // 이 플러그인의 내용만 담은 팩도 따로 저장
         .register();
@@ -470,7 +519,7 @@ PluginPack.builder(this)
 
 `pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
 
-bbmodel과 블록·갑옷·몹 모델은 아직 자동 변환하지 않습니다. 완성된 파일은 `raw`나 `merge` 폴더로 넣을 수 있습니다.
+소리, 언어, 폰트, 파티클, 셰이더는 아직 자동 변환하지 않습니다. 완성된 파일은 `raw`나 `merge` 폴더로 넣을 수 있습니다.
 
 ## 레지스트리와 영속 저장
 

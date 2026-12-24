@@ -4,6 +4,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 
 /** 모든 버전에서 되는 것만 쓰는 기본 구현. 지원하지 않는 기능은 한 번 경고하고 무시 */
@@ -21,6 +22,8 @@ public class BaselineItemBridge implements ItemBridge {
     @Override public void customModelDataStrings(ItemMeta meta, String[] values) { unsupported("custom_model_data(strings)"); }
 
     @Override public void itemModel(ItemMeta meta, NamespacedKey key) { unsupported("item_model"); }
+
+    @Override public void armor(ItemMeta meta, EquipmentSlot slot, NamespacedKey asset) { unsupported("equippable"); }
 
     @Override public void tooltipStyle(ItemMeta meta, NamespacedKey key) { unsupported("tooltip_style"); }
 

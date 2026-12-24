@@ -3,14 +3,18 @@ package io.github.lumpq.snowlib.core.pack;
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.pack.ArmorTexture;
+import io.github.lumpq.snowlib.pack.BlockTexture;
 import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
+import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.pack.PluginPack;
 import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.pack.TextureSource;
 import io.github.lumpq.snowlib.pack.engine.AssetId;
 import io.github.lumpq.snowlib.pack.engine.AssetLoader;
+import io.github.lumpq.snowlib.pack.engine.BlockAsset;
 import io.github.lumpq.snowlib.pack.engine.ExternalPack;
 import io.github.lumpq.snowlib.pack.engine.Glyph;
 import io.github.lumpq.snowlib.pack.engine.IdLock;
@@ -51,7 +55,10 @@ import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
@@ -60,7 +67,7 @@ public final class SnowPackImpl implements SnowPack {
     private static final int LOGGED_WARNINGS = 10;
 
     /** 빌드할 때 원본을 읽어 input에 넣는 등록 항목 */
-    private record Entry(Plugin owner, BiConsumer<AssetLoader, AssetId> load) {}
+    private record Registered(Plugin owner, BiConsumer<AssetLoader, AssetId> load) {}
 
     /** 합칠 팩 하나. 버전마다 overlay가 달라 대상별로 펼침 */
     private record External(String name, ExternalPack pack, PackLayer raw) {
@@ -75,19 +82,26 @@ public final class SnowPackImpl implements SnowPack {
     private final Plugin plugin;
     private final PackDelivery delivery;
     private final Map<Plugin, PluginPack> packs = new ConcurrentHashMap<>();
-    private final Map<AssetId, Entry> items = new ConcurrentHashMap<>();
-    private final Map<AssetId, Entry> guis = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> items = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> guis = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> blocks = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> armors = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> mobs = new ConcurrentHashMap<>();
+    private final MobModels mobModels;
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private SnowConfig config;
     private volatile IdLock ids;
     private volatile PackResult last;
     private volatile Map<AssetId, Glyph> glyphs = Map.of();
     private volatile Set<AssetId> builtItems = Set.of();
+    private volatile Set<AssetId> builtArmors = Set.of();
+    private volatile Map<AssetId, Double> mobScales = Map.of();
     private final Object buildLock = new Object(); // 빌드 중에도 메인 스레드가 lock()을 쓸 수 있게 따로 둠
 
     public SnowPackImpl(Plugin plugin) {
         this.plugin = plugin;
         this.delivery = new PackDelivery(plugin);
+        this.mobModels = new MobModels(plugin, this);
     }
 
     /** 설정을 읽고 폴더를 준비한 뒤, 다른 플러그인이 모두 켜진 첫 틱에 빌드함 */
@@ -98,6 +112,9 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.description", "SnowLibrary Server Pack")
                 .defaults("pack.paths.items", "pack/items", "PNG 또는 모델 JSON을 넣는 폴더 (이 폴더 기준 경로가 ID가 됨)")
                 .defaults("pack.paths.gui", "pack/gui", "GUI 배경 PNG를 넣는 폴더")
+                .defaults("pack.paths.blocks", "pack/blocks", "바닐라 블록의 텍스처나 모델을 바꾸는 폴더")
+                .defaults("pack.paths.mobs", "pack/mobs", "몹 모델(bbmodel, JSON)과 바닐라 몹 텍스처를 넣는 폴더")
+                .defaults("pack.paths.armor", "pack/armor", "이름_layer_1.png, 이름_layer_2.png, 이름_wings.png를 넣는 폴더")
                 .defaults("pack.paths.raw", "pack/raw", "assets 폴더를 가공 없이 그대로 포함할 폴더")
                 .defaults("pack.paths.merge", "pack/merge", "서버 팩에 합칠 다른 리소스팩(zip 또는 폴더)을 넣는 폴더")
                 .defaults("pack.build.on-start", true)
@@ -129,17 +146,21 @@ public final class SnowPackImpl implements SnowPack {
         prepareFolders();
         delivery.configure(config, enabled());
         Bukkit.getPluginManager().registerEvents(delivery, plugin);
+        Bukkit.getPluginManager().registerEvents(mobModels, plugin);
+        SnowScheduler.of(plugin).global().run(mobModels::start);
         if (enabled() && config.getBoolean("pack.build.on-start", true)) {
             SnowScheduler.of(plugin).global().run(this::buildAndLog);
         }
     }
 
-    public void stop() { delivery.stop(); }
+    public void stop() {
+        delivery.stop();
+        mobModels.stop();
+    }
 
     public void release(Plugin owner) {
         packs.remove(owner);
-        items.values().removeIf(entry -> entry.owner() == owner);
-        guis.values().removeIf(entry -> entry.owner() == owner);
+        for (Map<AssetId, Registered> map : registered()) map.values().removeIf(entry -> entry.owner() == owner);
     }
 
     // ---- API ----
@@ -167,6 +188,41 @@ public final class SnowPackImpl implements SnowPack {
         }
         return register(guis, owner, name, (loader, id) ->
                 loader.gui(source::read, source.path(), id.namespace(), id.path(), x, y));
+    }
+
+    @Override
+    public String registerBlock(Plugin owner, String name, TextureSource source, BlockTexture.Options options) {
+        Map<String, int[]> states = new LinkedHashMap<>();
+        options.states().forEach((state, turn) -> states.put(state, new int[] {turn.x(), turn.y()}));
+        BlockAsset.Settings settings = new BlockAsset.Settings(
+                options.blocks().stream().map(block -> block.getKey().getKey()).toList(),
+                options.alternatives().stream().map(texture -> parse(texture.id())).toList(), states, options.randomRotation());
+        return register(blocks, owner, name, (loader, id) -> loader.block(source::read, source.path(), id.namespace(), id.path(), settings));
+    }
+
+    @Override
+    public String registerArmor(Plugin owner, String name, TextureSource body, TextureSource leggings, TextureSource wings) {
+        if (body == null && leggings == null && wings == null) throw new IllegalArgumentException("갑옷 이미지를 하나 이상 지정하세요.");
+        return register(armors, owner, name, (loader, id) ->
+                loader.armor(id.namespace(), id.path(), id.toString(), part(body), part(leggings), part(wings)));
+    }
+
+    private static AssetLoader.Part part(TextureSource source) {
+        return source == null ? null : () -> source.read(source.path());
+    }
+
+    @Override
+    public String registerMob(Plugin owner, String name, TextureSource source) {
+        if (source.path().toLowerCase(Locale.ROOT).endsWith(".png")) {
+            throw new IllegalArgumentException("몹 모델은 bbmodel 또는 JSON이어야 합니다: " + source.path());
+        }
+        return register(mobs, owner, name, (loader, id) -> loader.mob(source::read, source.path(), id.namespace(), id.path()));
+    }
+
+    @Override
+    public void applyMob(Entity entity, MobTexture texture) {
+        if (texture == null) mobModels.clear(entity);
+        else mobModels.apply(entity, texture);
     }
 
     @Override
@@ -199,6 +255,22 @@ public final class SnowPackImpl implements SnowPack {
         SnowImpl.get().bridge().items().model(meta, new NamespacedKey(id.namespace(), id.path()), () -> lock().item(id));
     }
 
+    public void apply(ItemMeta meta, ArmorTexture texture, EquipmentSlot slot) {
+        AssetId id = parse(texture.id());
+        checkKnown(id, !builtArmors.contains(id));
+        SnowImpl.get().bridge().items().armor(meta, slot, new NamespacedKey(id.namespace(), id.path()));
+    }
+
+    ItemStack mobItem(AssetId mob) {
+        AssetId id = PackInput.mobItem(mob);
+        return SnowImpl.get().item(Material.PAPER).texture(new ItemTexture(id.toString())).build();
+    }
+
+    /** 좌표 제한 때문에 줄여 둔 모델을 원래 크기로 되돌릴 배율 */
+    float mobScale(AssetId mob) { return mobScales.getOrDefault(mob, 1.0).floatValue(); }
+
+    boolean isFolia() { return SnowImpl.get().platform().isFolia(); }
+
     /** 제목 앞에 붙일 MiniMessage. 아직 팩에 없으면 빈 문자열 */
     public String titlePrefix(GuiTexture texture) {
         AssetId id = AssetId.parse(texture.id(), namespace());
@@ -218,7 +290,8 @@ public final class SnowPackImpl implements SnowPack {
                 return;
             }
             if (result.files().isEmpty() && result.warnings().isEmpty()) return; // 기능을 쓰지 않는 서버
-            plugin.getLogger().info("리소스팩 빌드 완료: 아이템 " + result.items() + "개, GUI " + result.guis() + "개");
+            plugin.getLogger().info("리소스팩 빌드 완료: 아이템 " + result.items() + "개, GUI " + result.guis() + "개, 블록 " + result.blocks()
+                    + "개, 갑옷 " + result.armors() + "개, 몹 " + result.mobs() + "개, 바닐라 교체 " + result.replaced() + "개");
             if (!result.conflicts().isEmpty()) {
                 plugin.getLogger().warning("겹친 파일 " + result.conflicts().size() + "개를 우선순위대로 처리했습니다. 목록은 pack/output/report.txt에 있습니다.");
             }
@@ -241,6 +314,8 @@ public final class SnowPackImpl implements SnowPack {
         Set<String> conflicts = new LinkedHashSet<>();
         Map<AssetId, Glyph> newGlyphs = new HashMap<>();
         Set<AssetId> built = new HashSet<>();
+        Set<AssetId> newArmors = new HashSet<>();
+        Map<AssetId, Double> newScales = new HashMap<>();
         Map<Path, byte[]> zips = new LinkedHashMap<>();
 
         // 플러그인이 따로 저장하는 팩. 서버 팩에 합치지 않아도 텍스처를 쓸 수 있게 글리프를 기억함
@@ -253,14 +328,15 @@ public final class SnowPackImpl implements SnowPack {
                         pack.output().getFileName().toString().replaceFirst("\\.zip$", "-" + target.version() + ".zip"));
                 zips.put(path, PackZip.zip(compile(bundle, target, report, new LinkedHashSet<>(), newGlyphs)));
             }
-            addItems(bundle, built);
+            built.addAll(bundle.input().items().keySet());
+            newArmors.addAll(bundle.input().armors().keySet());
+            newScales.putAll(bundle.input().mobs());
         }
 
         Path output = plugin.getDataFolder().toPath().resolve("pack/output");
         List<PackResult.PackFile> files = new ArrayList<>();
         Bundle bundle = serverBundle(report);
         Map<AssetId, Glyph> serverGlyphs = new HashMap<>();
-        Set<AssetId> serverItems = new HashSet<>();
         if (!bundle.isEmpty()) {
             for (PackTarget target : targets) {
                 byte[] zip = PackZip.zip(compile(bundle, target, report, conflicts, serverGlyphs));
@@ -268,12 +344,15 @@ public final class SnowPackImpl implements SnowPack {
                 zips.put(path, zip);
                 files.add(new PackResult.PackFile(target.version().toString(), path, PackZip.sha1(zip), zip.length));
             }
-            addItems(bundle, serverItems);
         }
         newGlyphs.putAll(serverGlyphs);
-        built.addAll(serverItems);
+        PackInput server = bundle.input();
+        built.addAll(server.items().keySet());
+        newArmors.addAll(server.armors().keySet());
+        newScales.putAll(server.mobs());
 
-        PackResult result = new PackResult(Instant.now(), List.copyOf(files), serverItems.size(), serverGlyphs.size(),
+        PackResult result = new PackResult(Instant.now(), List.copyOf(files), server.items().size() - server.mobs().size(), serverGlyphs.size(),
+                server.blocks().size(), server.armors().size(), server.mobs().size(), server.replaced(),
                 report.warnings(), List.copyOf(conflicts));
         writeReport(output.resolve("report.txt"), result);
         if (!conflicts.isEmpty() && config.getString("pack.merge.on-conflict", "priority").equalsIgnoreCase("error")) {
@@ -284,6 +363,8 @@ public final class SnowPackImpl implements SnowPack {
         for (var zip : zips.entrySet()) PackZip.replace(zip.getKey(), zip.getValue());
 
         builtItems = Set.copyOf(built);
+        builtArmors = Set.copyOf(newArmors);
+        mobScales = Map.copyOf(newScales);
         glyphs = Map.copyOf(newGlyphs);
         last = result;
         warned.clear();
@@ -326,6 +407,9 @@ public final class SnowPackImpl implements SnowPack {
         PackInput input = new PackInput(report);
         AssetLoader loader = new AssetLoader(input);
         loader.items(folder("items"), namespace());
+        loader.blocks(folder("blocks"), namespace());
+        loader.mobs(folder("mobs"), namespace());
+        loader.armor(folder("armor"), namespace());
         loader.guis(folder("gui"), namespace());
         loader.raw(folder("raw"));
         List<External> externals = new ArrayList<>();
@@ -366,8 +450,7 @@ public final class SnowPackImpl implements SnowPack {
         String name = "plugin:" + pack.plugin().getName();
         if (pack.components() != null) {
             String namespace = AssetId.of(pack.plugin().getName(), "x").namespace();
-            loader.items(pack.components().resolve("items"), namespace);
-            loader.guis(pack.components().resolve("gui"), namespace);
+            loader.all(pack.components(), namespace);
             PackInput raw = new PackInput(report);
             new AssetLoader(raw).raw(pack.components().resolve("raw"));
             if (!raw.isEmpty()) externals.add(new External(name, null, new PackLayer(name, new TreeMap<>(raw.raw()))));
@@ -384,7 +467,7 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     private void loadEntries(AssetLoader loader, Predicate<Plugin> owners) {
-        for (Map<AssetId, Entry> map : List.of(items, guis)) {
+        for (Map<AssetId, Registered> map : registered()) {
             new TreeMap<>(map).forEach((id, entry) -> {
                 if (owners.test(entry.owner())) entry.load().accept(loader, id);
             });
@@ -393,10 +476,6 @@ public final class SnowPackImpl implements SnowPack {
 
     private List<PluginPack> sortedPacks() {
         return packs.values().stream().sorted(Comparator.comparing(pack -> pack.plugin().getName())).toList();
-    }
-
-    private static void addItems(Bundle bundle, Set<AssetId> out) {
-        bundle.input().items().values().stream().filter(item -> !item.textureOnly()).forEach(item -> out.add(item.id()));
     }
 
     private static void writeReport(Path path, PackResult result) throws IOException {
@@ -437,18 +516,20 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     // ---- 내부 ----
-    private String register(Map<AssetId, Entry> map, Plugin owner, String name, BiConsumer<AssetLoader, AssetId> load) {
+    private List<Map<AssetId, Registered>> registered() { return List.of(items, blocks, mobs, armors, guis); }
+
+    private String register(Map<AssetId, Registered> map, Plugin owner, String name, BiConsumer<AssetLoader, AssetId> load) {
         AssetId id = AssetId.of(owner.getName(), name);
         map.compute(id, (key, old) -> {
             if (old != null && old.owner() != owner) {
                 throw new IllegalStateException("텍스처 '" + id + "'는 이미 " + old.owner().getName() + " 플러그인이 등록함");
             }
-            return new Entry(owner, load);
+            return new Registered(owner, load);
         });
         return id.toString();
     }
 
-    private AssetId parse(String id) { return AssetId.parse(id, namespace()); }
+    AssetId parse(String id) { return AssetId.parse(id, namespace()); }
 
     private String namespace() { return config == null ? "snowlib" : config.getString("pack.namespace", "snowlib"); }
 
@@ -458,7 +539,7 @@ public final class SnowPackImpl implements SnowPack {
 
     private void prepareFolders() {
         if (!enabled()) return;
-        for (String key : List.of("items", "gui", "raw", "merge")) {
+        for (String key : List.of("items", "blocks", "mobs", "armor", "gui", "raw", "merge")) {
             try {
                 Files.createDirectories(folder(key));
             } catch (IOException | RuntimeException e) {

@@ -19,7 +19,7 @@ import org.bukkit.plugin.Plugin;
  */
 public interface TextureSource {
     /**
-     * 주 파일의 경로를 반환합니다. 확장자로 PNG 이미지인지 JSON 모델인지 구분합니다.
+     * 주 파일의 경로를 반환합니다. 확장자로 PNG 이미지, JSON 모델, Blockbench 프로젝트(bbmodel)를 구분합니다.
      *
      * @return {@code /}로 구분한 경로
      */
@@ -107,7 +107,7 @@ public interface TextureSource {
     /**
      * 직접 만든 읽기 함수를 사용합니다.
      *
-     * @param path 주 파일 경로; {@code .png} 또는 {@code .json}으로 끝나야 함
+     * @param path 주 파일 경로; {@code .png}, {@code .json}, {@code .bbmodel} 중 하나로 끝나야 함
      * @param reader 경로로 내용을 읽는 함수
      * @return 텍스처 source
      * @throws IllegalArgumentException 지원하지 않는 확장자인 경우
@@ -115,8 +115,8 @@ public interface TextureSource {
     static TextureSource of(String path, Reader reader) {
         String clean = path.replace('\\', '/');
         String lower = clean.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".png") && !lower.endsWith(".json")) {
-            throw new IllegalArgumentException("PNG 또는 JSON 파일만 사용할 수 있습니다: " + path);
+        if (!lower.endsWith(".png") && !lower.endsWith(".json") && !lower.endsWith(".bbmodel")) {
+            throw new IllegalArgumentException("PNG, JSON, bbmodel 파일만 사용할 수 있습니다: " + path);
         }
         Objects.requireNonNull(reader, "reader");
         return new TextureSource() {

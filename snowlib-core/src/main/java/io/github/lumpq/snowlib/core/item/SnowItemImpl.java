@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.item;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.ArmorTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.*;
@@ -46,7 +47,7 @@ public final class SnowItemImpl implements SnowItem {
         void apply(ItemMeta meta, Ctx ctx);
     }
 
-    private record Ctx(CommandSender sender, Function<SnowText, SnowText> texts, String identity) {
+    private record Ctx(CommandSender sender, Function<SnowText, SnowText> texts, String identity, Material type) {
         String mini(SnowText text) {
             return texts.apply(text).mini(sender);
         }
@@ -259,6 +260,20 @@ public final class SnowItemImpl implements SnowItem {
     }
 
     @Override
+    public SnowItemImpl armor(ArmorTexture texture) {
+        return step((m, c) -> {
+            EquipmentSlot slot = wearSlot(c.type());
+            if (slot != null) SnowImpl.get().pack().apply(m, texture, slot);
+            else Bukkit.getLogger().warning("[SnowLibrary] " + c.type() + "의 장착 부위를 알 수 없습니다. armor(texture, slot)을 사용하세요.");
+        });
+    }
+
+    @Override
+    public SnowItemImpl armor(ArmorTexture texture, EquipmentSlot slot) {
+        return step((m, c) -> SnowImpl.get().pack().apply(m, texture, slot));
+    }
+
+    @Override
     public SnowItemImpl maxStackSize(int size) {
         return step((m, c) -> m.setMaxStackSize(size));
     }
@@ -444,7 +459,7 @@ public final class SnowItemImpl implements SnowItem {
             SnowText result = text;
             for (UnaryOperator<SnowText> transform : transforms) result = transform.apply(result);
             return result;
-        }, stack.getType() + "|" + (name == null ? "" : name.template()) + "|" + (itemName == null ? "" : itemName.template()));
+        }, stack.getType() + "|" + (name == null ? "" : name.template()) + "|" + (itemName == null ? "" : itemName.template()), stack.getType());
         var adapter = SnowImpl.get().textAdapter();
         if (name != null) adapter.displayName(meta, ctx.mini(name));
         if (itemName != null) adapter.itemName(meta, ctx.mini(itemName));
@@ -469,7 +484,7 @@ public final class SnowItemImpl implements SnowItem {
     // ---- 설정 파일에서 읽기 ----
     /**
      * 키: material, amount, name, item-name, lore, enchantments(이름: 레벨), flags, hide-all,
-     * unbreakable, glow, custom-model-data, item-model, texture, max-stack-size, rarity, damage,
+     * unbreakable, glow, custom-model-data, item-model, texture, armor, max-stack-size, rarity, damage,
      * repair-cost, color, skull-texture, potion, attributes(목록)
      *
      * <p>attributes 항목: attribute, amount, operation(ADD_NUMBER 등), slot
@@ -504,6 +519,7 @@ public final class SnowItemImpl implements SnowItem {
         if (s.contains("custom-model-data")) item.customModelData((float) s.getDouble("custom-model-data"));
         if (s.contains("item-model")) item.itemModel(s.getString("item-model", ""));
         if (s.contains("texture")) item.texture(ItemTexture.fromId(s.getString("texture", "")));
+        if (s.contains("armor")) item.armor(ArmorTexture.fromId(s.getString("armor", "")));
         if (s.contains("max-stack-size")) item.maxStackSize(s.getInt("max-stack-size"));
         if (s.contains("rarity")) {
             try {
@@ -558,6 +574,14 @@ public final class SnowItemImpl implements SnowItem {
         String source = identity + "|" + index + "|" + amount + "|" + operation.name() + "|" + slot;
         return Objects.requireNonNull(NamespacedKey.fromString(
                 "snowlib:modifier_" + UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    private static EquipmentSlot wearSlot(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return EquipmentSlot.HEAD;
+        if (name.endsWith("_CHESTPLATE") || name.equals("ELYTRA")) return EquipmentSlot.CHEST;
+        if (name.endsWith("_LEGGINGS")) return EquipmentSlot.LEGS;
+        return name.endsWith("_BOOTS") ? EquipmentSlot.FEET : null;
     }
 
     private static EquipmentSlotGroup group(EquipmentSlot slot) {

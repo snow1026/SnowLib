@@ -9,7 +9,7 @@ import org.bukkit.plugin.Plugin;
  *
  * <pre>{@code
  * PluginPack.builder(this)
- *         .components("pack")          // pack/items, pack/gui, pack/raw를 SnowLibrary와 같은 규칙으로 변환
+ *         .components("pack")          // pack/items, pack/gui 등을 SnowLibrary와 같은 규칙으로 변환
  *         .assets("combat.zip")        // 이미 완성된 팩
  *         .output("build/pack.zip")    // 이 플러그인의 내용만 담은 팩도 따로 저장
  *         .register();
@@ -49,7 +49,7 @@ public record PluginPack(Plugin plugin, Path components, Path assets, Path outpu
         }
 
         /**
-         * {@code items}, {@code gui}, {@code raw}가 들어 있는 원본 폴더를 지정합니다. 텍스처 namespace는 플러그인 이름입니다.
+         * {@code items}, {@code blocks}, {@code mobs}, {@code armor}, {@code gui}, {@code raw}가 들어 있는 원본 폴더를 지정합니다. 텍스처 namespace는 플러그인 이름입니다.
          *
          * @param path data folder 기준 폴더
          * @return fluent builder

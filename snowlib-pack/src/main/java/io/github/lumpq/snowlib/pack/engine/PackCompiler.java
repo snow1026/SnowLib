@@ -56,7 +56,10 @@ public final class PackCompiler {
         TreeMap<String, byte[]> files = new TreeMap<>();
         Map<AssetId, Glyph> glyphs = new TreeMap<>();
         files.put("pack.mcmeta", json(metadata(target)));
+        files.putAll(input.textures());
         items(target, files);
+        BlockCompiler.compile(input, target, files);
+        ArmorCompiler.compile(input, target, files);
         guis(files, glyphs);
         raw(files);
         return new Output(files, glyphs);
@@ -84,11 +87,6 @@ public final class PackCompiler {
             AssetId id = item.id();
             String assets = "assets/" + id.namespace() + "/";
             String reference = id.namespace() + ":item/" + id.path();
-            if (item.texture() != null) {
-                files.put(assets + "textures/item/" + id.path() + ".png", item.texture());
-                if (item.animation() != null) files.put(assets + "textures/item/" + id.path() + ".png.mcmeta", item.animation());
-            }
-            if (item.textureOnly()) continue;
             files.put(assets + "models/item/" + id.path() + ".json", json(model(item, target, reference)));
             if (target.usesDefinitions()) {
                 JsonObject model = new JsonObject();
@@ -241,7 +239,7 @@ public final class PackCompiler {
         return object;
     }
 
-    private static byte[] json(JsonObject object) {
+    static byte[] json(JsonObject object) {
         return GSON.toJson(object).getBytes(StandardCharsets.UTF_8);
     }
 }

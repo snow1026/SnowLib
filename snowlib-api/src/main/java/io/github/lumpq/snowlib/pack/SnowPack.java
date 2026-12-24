@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Material;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -11,7 +12,7 @@ import org.bukkit.plugin.Plugin;
  * 폴더의 파일과 플러그인이 등록한 텍스처로 서버 리소스팩을 만드는 서비스입니다.
  * {@link io.github.lumpq.snowlib.Snow#pack()}으로 얻습니다.
  *
- * <p>텍스처는 보통 {@link ItemTexture}와 {@link GuiTexture}의 정적 메서드로 등록하세요. 등록한 텍스처는 소유 플러그인이
+ * <p>텍스처는 보통 {@link ItemTexture}, {@link GuiTexture} 같은 {@link Texture} 하위 타입의 정적 메서드로 등록하세요. 등록한 텍스처는 소유 플러그인이
  * 비활성화되면 해제되며, 이미 만든 팩에서는 다음 빌드 때 빠집니다.
  */
 public interface SnowPack {
@@ -84,6 +85,51 @@ public interface SnowPack {
      * @throws IllegalArgumentException PNG가 아니거나 이름에 사용할 수 없는 문자가 있는 경우
      */
     String registerGui(Plugin plugin, String name, TextureSource source, Integer x, Integer y);
+
+    /**
+     * 블록 모양을 등록합니다. 보통 {@link BlockTexture#builder(Plugin, String)}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source PNG 또는 모델을 읽을 곳
+     * @param options 적용할 블록과 변형
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerBlock(Plugin plugin, String name, TextureSource source, BlockTexture.Options options);
+
+    /**
+     * 갑옷 텍스처를 등록합니다. 보통 {@link ArmorTexture}를 사용하세요. 실제로 없는 파일은 건너뜁니다.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param body 투구·흉갑·신발 이미지; 없으면 {@code null}
+     * @param leggings 레깅스 이미지; 없으면 {@code null}
+     * @param wings 겉날개 이미지; 없으면 {@code null}
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 이름에 사용할 수 없는 문자가 있거나 모든 이미지가 {@code null}인 경우
+     */
+    String registerArmor(Plugin plugin, String name, TextureSource body, TextureSource leggings, TextureSource wings);
+
+    /**
+     * 몹 모델을 등록합니다. 보통 {@link MobTexture}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source bbmodel 또는 JSON 모델을 읽을 곳
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 모델 파일이 아니거나 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerMob(Plugin plugin, String name, TextureSource source);
+
+    /**
+     * 엔티티에 몹 모델을 적용하거나 제거합니다. 보통 {@link MobTexture#apply(Entity)}를 사용하세요.
+     *
+     * @param entity 대상 엔티티
+     * @param texture 적용할 모델; {@code null}이면 제거
+     * @throws IllegalArgumentException 플레이어에게 적용하려는 경우
+     */
+    void applyMob(Entity entity, MobTexture texture);
 
     /**
      * 플러그인이 관리하는 팩을 등록합니다. 보통 {@link PluginPack#builder(Plugin)}를 사용하세요.

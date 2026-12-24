@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.item;
 
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.component.SnowComponent;
+import io.github.lumpq.snowlib.pack.ArmorTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.*;
@@ -452,6 +453,25 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
      * @return fluent item builder
      */
     SnowItem texture(ItemTexture texture);
+
+    /**
+     * 입었을 때의 모습을 바꿉니다. 장착 부위는 재료(투구, 흉갑, 레깅스, 신발, 겉날개)로 정하며, 그 외 재료에서는 경고 후 무시합니다.
+     * 1.21.3 미만 서버에서는 무시됩니다.
+     *
+     * @param texture 적용할 갑옷 텍스처
+     * @return fluent item builder
+     */
+    SnowItem armor(ArmorTexture texture);
+
+    /**
+     * 지정한 부위에 장착할 수 있게 만들고 입었을 때의 모습을 정합니다. 갑옷이 아닌 재료에도 쓸 수 있습니다.
+     * 1.21.3 미만 서버에서는 무시됩니다.
+     *
+     * @param texture 적용할 갑옷 텍스처
+     * @param slot 장착 부위
+     * @return fluent item builder
+     */
+    SnowItem armor(ArmorTexture texture, EquipmentSlot slot);
 
     /**
      * 아이템의 최대 스택 수량을 설정합니다.

@@ -237,6 +237,7 @@ public final class PackMerger {
         return copy;
     }
 
+    @SuppressWarnings("SameParameterValue")
     private static double number(JsonElement predicate, String key) {
         return predicate instanceof JsonObject object && object.has(key) ? object.get(key).getAsDouble() : 0;
     }

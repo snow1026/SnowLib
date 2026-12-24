@@ -38,7 +38,7 @@ public record ItemTexture(String id) implements Texture {
     }
 
     /**
-     * 플러그인 data folder의 PNG 또는 모델 JSON을 등록합니다. ID는 확장자와 맨 앞의 {@code items/}를 뺀 경로입니다.
+     * 플러그인 data folder의 PNG, 모델 JSON 또는 bbmodel을 등록합니다. ID는 확장자와 맨 앞의 {@code items/}를 뺀 경로입니다.
      *
      * @param plugin 텍스처를 소유할 플러그인
      * @param path data folder 기준 경로
@@ -50,7 +50,7 @@ public record ItemTexture(String id) implements Texture {
     }
 
     /**
-     * 플러그인 JAR 안의 PNG 또는 모델 JSON을 등록합니다. ID는 {@link #fromPath(Plugin, String)}와 같은 규칙으로 정합니다.
+     * 플러그인 JAR 안의 PNG, 모델 JSON 또는 bbmodel을 등록합니다. ID는 {@link #fromPath(Plugin, String)}와 같은 규칙으로 정합니다.
      *
      * @param plugin 텍스처를 소유할 플러그인
      * @param path JAR 기준 경로
@@ -125,7 +125,7 @@ public record ItemTexture(String id) implements Texture {
         }
 
         /**
-         * 검이나 도구처럼 손에 쥔 모습으로 표시합니다. 모델 JSON을 직접 제공했다면 무시됩니다.
+         * 검이나 도구처럼 손에 쥔 모습으로 표시합니다. 모델을 직접 제공했다면 무시됩니다.
          *
          * @return fluent builder
          */
