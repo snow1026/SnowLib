@@ -7,15 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.stream.Stream;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -41,13 +33,25 @@ public final class AssetLoader {
     }
 
     // ---- 폴더 ----
-    /** items, blocks, mobs, armor, gui, raw 폴더를 모두 읽음. 없는 폴더는 건너뜀 */
-    public void all(Path root, String namespace) throws IOException {
-        items(root.resolve("items"), namespace);
-        blocks(root.resolve("blocks"), namespace);
-        mobs(root.resolve("mobs"), namespace);
-        armor(root.resolve("armor"), namespace);
-        guis(root.resolve("gui"), namespace);
+    public static final List<String> FOLDERS = List.of(
+            "items", "blocks", "mobs", "armor", "gui", "font", "sounds", "lang", "particles", "vanilla", "shaders");
+
+    /** 종류별 폴더 하나를 읽음. 폴더가 없으면 건너뜀 */
+    public void folder(String kind, Path root, String namespace) throws IOException {
+        switch (kind) {
+            case "items" -> items(root, namespace);
+            case "blocks" -> blocks(root, namespace);
+            case "mobs" -> mobs(root, namespace);
+            case "armor" -> armor(root, namespace);
+            case "gui" -> guis(root, namespace);
+            case "font" -> fonts(root, namespace);
+            case "sounds" -> sounds(root, namespace);
+            case "lang" -> languages(root, namespace);
+            case "particles" -> particles(root, namespace);
+            case "vanilla" -> vanilla(root);
+            case "shaders" -> shaders(root);
+            default -> throw new IllegalArgumentException(kind);
+        }
     }
 
     public void items(Path root, String namespace) throws IOException {
@@ -74,8 +78,7 @@ public final class AssetLoader {
         Set<String> used = new HashSet<>();
         listing.models().forEach((stem, path) -> used.addAll(mob(files, path, namespace, stem)));
         for (String path : unused(files, listing, used)) {
-            attempt(path, () -> input.replaceVanilla("entity/" + AssetId.of("minecraft", stem(path)).path(),
-                    png(require(files, path)), files.read(path + ".mcmeta"), path));
+            vanilla(files, path, "entity/" + stem(path));
         }
     }
 
@@ -101,6 +104,72 @@ public final class AssetLoader {
         Source files = reader(root);
         for (String path : list(root)) {
             if (hasExtension(path, ".png")) gui(files, path, namespace, stem(path), null, null);
+        }
+    }
+
+    /** PNG는 글자처럼 쓰는 이미지, TTF와 OTF는 글꼴이 됨 */
+    public void fonts(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        for (String path : list(root)) {
+            if (hasExtension(path, ".png")) icon(files, path, namespace, stem(path), null, null);
+            else if (hasExtension(path, ".ttf") || hasExtension(path, ".otf")) font(files, path, namespace, stem(path));
+        }
+    }
+
+    public void sounds(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        for (String path : list(root)) {
+            if (hasExtension(path, ".ogg")) sound(files, path, namespace, stem(path), null);
+            else if (!hasExtension(path, ".yml")) input.report().warn(path, "소리는 OGG Vorbis 파일만 사용할 수 있습니다.");
+        }
+    }
+
+    /** 언어코드.yml 또는 언어코드.json. yml은 단계로 나눠 적을 수 있음 */
+    public void languages(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        for (String path : list(root)) {
+            attempt(path, () -> {
+                if (path.contains("/")) throw new IOException("언어 파일은 폴더 없이 넣어야 합니다.");
+                language(namespace, stem(path), texts(path, new String(require(files, path), StandardCharsets.UTF_8)));
+            });
+        }
+    }
+
+    /** 숫자 이름의 PNG만 든 폴더는 그 파티클의 프레임이 되고, 나머지 PNG는 바닐라 텍스처를 교체함 */
+    public void particles(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        Map<String, TreeMap<Integer, String>> frames = new TreeMap<>();
+        for (String path : list(root)) {
+            if (!hasExtension(path, ".png")) continue;
+            String stem = stem(path);
+            String name = stem.substring(stem.lastIndexOf('/') + 1);
+            if (stem.contains("/") && name.matches("\\d{1,4}")) {
+                frames.computeIfAbsent(stem.substring(0, stem.lastIndexOf('/')), key -> new TreeMap<>()).put(Integer.parseInt(name), path);
+            } else {
+                vanilla(files, path, "particle/" + stem);
+            }
+        }
+        frames.forEach((name, paths) -> particle(namespace, name, name, paths.values().stream().map(path -> part(files, path)).toList()));
+    }
+
+    /** textures/ 아래와 같은 경로로 바닐라 텍스처를 교체함 */
+    public void vanilla(Path root) throws IOException {
+        Source files = reader(root);
+        for (String path : list(root)) {
+            if (hasExtension(path, ".png")) vanilla(files, path, stem(path));
+        }
+    }
+
+    /** 버전 폴더(1.21.6, 1.21.6-1.21.8, 1.21.6+) 아래의 셰이더. constants.yml의 값을 ${이름}에 넣음 */
+    public void shaders(Path root) throws IOException {
+        Source files = reader(root);
+        Map<String, String> constants = new TreeMap<>();
+        attempt("constants.yml", () -> settings(files, "constants").forEach((key, value) -> constants.put(String.valueOf(key), String.valueOf(value))));
+        for (String path : list(root)) {
+            if (path.equals("constants.yml")) continue;
+            int slash = path.indexOf('/');
+            if (slash < 0) input.report().warn(path, "셰이더는 버전 이름의 폴더(예: 1.21.6-1.21.8) 안에 넣어야 합니다.");
+            else shader(path.substring(0, slash), path.substring(slash + 1), () -> require(files, path), constants, path);
         }
     }
 
@@ -158,7 +227,7 @@ public final class AssetLoader {
             AssetId item = PackInput.mobItem(id);
             if (hasExtension(path, ".png")) throw new IOException("몹 모델은 bbmodel 또는 JSON이어야 합니다.");
             JsonObject model = appearance(files, path, item, "item", used);
-            double scale = MobModel.fit(model);
+            double scale = MobModel.fit(Objects.requireNonNull(model));
             input.addMob(id, new ItemAsset(item, model, false, ItemAsset.DEFAULT_MATERIALS, path), scale);
         });
         return used;
@@ -183,6 +252,78 @@ public final class AssetLoader {
             Map<?, ?> settings = settings(files, stem(path));
             input.add(new GuiAsset(AssetId.of(namespace, name), png(require(files, path)),
                     x != null ? x : integer(settings.get("x")), y != null ? y : integer(settings.get("y")), path));
+        });
+    }
+
+    /** @param target textures/ 아래 경로 (확장자 제외) */
+    public void vanilla(Source files, String path, String target) {
+        attempt(path, () -> input.replaceVanilla(AssetId.of("minecraft", target).path(), png(require(files, path)), files.read(path + ".mcmeta"), path));
+    }
+
+    /** height와 ascent가 null이면 같은 이름의 yml을 따름 */
+    public void icon(Source files, String path, String namespace, String name, Integer height, Integer ascent) {
+        attempt(path, () -> {
+            Map<?, ?> settings = settings(files, stem(path));
+            int tall = height != null ? height : settings.containsKey("height") ? integer(settings.get("height")) : IconAsset.DEFAULT_HEIGHT;
+            int up = ascent != null ? ascent : settings.containsKey("ascent") ? integer(settings.get("ascent"))
+                    : Math.min(tall, IconAsset.DEFAULT_ASCENT);
+            input.add(new IconAsset(AssetId.of(namespace, name), png(require(files, path)), tall, up, path));
+        });
+    }
+
+    public void font(Source files, String path, String namespace, String name) {
+        attempt(path, () -> {
+            byte[] data = require(files, path);
+            String head = data.length < 4 ? "" : new String(data, 0, 4, StandardCharsets.ISO_8859_1);
+            if (!Set.of("\0\1\0\0", "OTTO", "true").contains(head)) throw new IOException("TTF 또는 OTF 글꼴이 아닙니다.");
+            Map<?, ?> settings = settings(files, stem(path));
+            double[] shift = {0, 0};
+            if (settings.get("shift") instanceof List<?> list && list.size() == 2) shift = new double[] {decimal(list.get(0), 0), decimal(list.get(1), 0)};
+            input.add(new FontAsset(AssetId.of(namespace, name), head.equals("OTTO") ? ".otf" : ".ttf", data,
+                    decimal(settings.get("size"), 11), decimal(settings.get("oversample"), 4), shift[0], shift[1], path));
+        });
+    }
+
+    /** settings가 null이면 같은 이름의 yml을 따름 */
+    public void sound(Source files, String path, String namespace, String name, SoundAsset.Settings settings) {
+        attempt(path, () -> {
+            AssetId file = AssetId.of(namespace, name);
+            byte[] ogg = require(files, path);
+            SoundAsset.Settings options = settings != null ? settings : soundSettings(settings(files, stem(path)), namespace);
+            int channels = channels(ogg);
+            if (channels > 1 && !options.stream()) {
+                input.report().warn(path, "스테레오 소리는 거리와 방향이 적용되지 않습니다. 위치가 필요한 소리는 모노로 저장하세요.");
+            }
+            input.add(new SoundAsset(soundId(file), file.path(), ogg, options, path));
+        });
+    }
+
+    public static AssetId soundId(AssetId file) { return new AssetId(file.namespace(), file.path().replace('/', '.')); }
+
+    public void language(String namespace, String locale, Map<String, String> texts) {
+        AssetId id = AssetId.of(namespace, locale);
+        if (!id.path().matches("[a-z]{2,3}_[a-z0-9]{2,}")) throw new IllegalArgumentException("언어 코드는 ko_kr 형식이어야 합니다: " + locale);
+        input.addLanguage(id, texts);
+    }
+
+    public void particle(String namespace, String name, String origin, List<Part> frames) {
+        attempt(origin, () -> {
+            List<byte[]> images = new ArrayList<>();
+            for (Part frame : frames) {
+                byte[] image = optional(frame);
+                if (image == null) throw new IOException("프레임 이미지를 찾을 수 없습니다.");
+                images.add(image);
+            }
+            if (images.isEmpty()) throw new IOException("프레임이 없습니다.");
+            input.add(new ParticleAsset(AssetId.of(namespace, name), images, origin));
+        });
+    }
+
+    public void shader(String versions, String path, Part source, Map<String, String> constants, String origin) {
+        attempt(origin, () -> {
+            byte[] data = source.read();
+            if (data == null) throw new IOException("파일을 찾을 수 없습니다.");
+            input.add(new ShaderAsset(ShaderAsset.Versions.parse(versions), ShaderSource.path(path), ShaderSource.fill(data, constants), origin));
         });
     }
 
@@ -253,9 +394,60 @@ public final class AssetLoader {
         Map<String, int[]> states = new LinkedHashMap<>();
         if (settings.get("states") instanceof Map<?, ?> map) {
             map.forEach((state, turn) -> states.put(String.valueOf(state), turn instanceof List<?> list && list.size() == 2
-                    ? new int[] {integer(list.get(0)), integer(list.get(1))} : new int[] {0, integer(turn)}));
+                    ? new int[] {integer(list.getFirst()), integer(list.get(1))} : new int[] {0, integer(turn)}));
         }
         return new BlockAsset.Settings(names(settings.get("blocks")), alternatives, states, Boolean.TRUE.equals(settings.get("random-rotation")));
+    }
+
+    private static SoundAsset.Settings soundSettings(Map<?, ?> settings, String namespace) {
+        List<AssetId> alternatives = new ArrayList<>();
+        if (settings.get("alternatives") instanceof List<?> list) {
+            list.forEach(name -> alternatives.add(soundId(AssetId.parse(String.valueOf(name), namespace))));
+        }
+        return new SoundAsset.Settings(settings.get("subtitle") == null ? null : String.valueOf(settings.get("subtitle")),
+                decimal(settings.get("volume"), 1), decimal(settings.get("pitch"), 1),
+                Boolean.TRUE.equals(settings.get("stream")), alternatives, names(settings.get("replaces")));
+    }
+
+    /** 첫 페이지에 있는 Vorbis 식별 헤더에서 채널 수를 읽음 */
+    private static int channels(byte[] ogg) throws IOException {
+        String head = new String(ogg, 0, Math.min(ogg.length, 128), StandardCharsets.ISO_8859_1);
+        int start = head.indexOf("\1vorbis");
+        if (!head.startsWith("OggS") || start < 0 || head.length() < start + 12) {
+            throw new IOException("OGG Vorbis 파일이 아닙니다. 확장자만 바꾸지 말고 Vorbis로 변환하세요.");
+        }
+        return head.charAt(start + 11);
+    }
+
+    private static Map<String, String> texts(String path, String text) throws IOException {
+        Map<String, String> result = new TreeMap<>();
+        if (hasExtension(path, ".json")) {
+            JsonParser.parseString(text).getAsJsonObject().entrySet().forEach(entry -> result.put(entry.getKey(), entry.getValue().getAsString()));
+        } else if (hasExtension(path, ".yml")) {
+            Object root;
+            try {
+                root = new Yaml(new SafeConstructor(new LoaderOptions())).load(text);
+            } catch (RuntimeException e) {
+                throw new IOException("문법 오류: " + e.getMessage(), e);
+            }
+            if (root instanceof Map<?, ?> map) flatten("", map, result);
+        } else {
+            throw new IOException("언어 파일은 yml 또는 json이어야 합니다.");
+        }
+        return result;
+    }
+
+    private static void flatten(String prefix, Map<?, ?> map, Map<String, String> out) {
+        map.forEach((key, value) -> {
+            if (value instanceof Map<?, ?> child) flatten(prefix + key + ".", child, out);
+            else if (value != null) out.put(prefix + key, String.valueOf(value));
+        });
+    }
+
+    private static double decimal(Object value, double def) {
+        if (value == null) return def;
+        if (value instanceof Number number) return number.doubleValue();
+        throw new IllegalArgumentException("숫자여야 합니다: " + value);
     }
 
     private static Map<?, ?> settings(Source files, String stem) throws IOException {

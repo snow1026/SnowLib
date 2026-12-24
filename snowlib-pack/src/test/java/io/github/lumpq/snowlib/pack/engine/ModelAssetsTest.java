@@ -121,7 +121,7 @@ class ModelAssetsTest {
         var files = compile("26.4").files();
         assertTrue(files.containsKey("assets/minecraft/textures/block/stone.png"));
         assertFalse(files.containsKey("assets/minecraft/blockstates/stone.json"));
-        assertEquals(1, input.replaced());
+        assertEquals(1, input.counts().get(io.github.lumpq.snowlib.pack.PackResult.Kind.VANILLA));
         JsonArray dirt = json("26.4", "assets/minecraft/blockstates/dirt.json").getAsJsonObject("variants").getAsJsonArray("");
         assertEquals(8, dirt.size());
         assertArrayEquals(files.get("assets/minecraft/blockstates/dirt.json"), files.get("assets/minecraft/blockstates/sand.json"));

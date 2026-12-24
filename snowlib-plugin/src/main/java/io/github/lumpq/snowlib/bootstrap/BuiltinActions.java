@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.command.GameArguments;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -64,13 +65,17 @@ final class BuiltinActions {
         // sound 이름 [볼륨] [피치]
         actions.register(plugin, "sound", (ctx, args) -> {
             String[] parts = args.split("\\s+");
+            float volume = parts.length > 1 ? Float.parseFloat(parts[1]) : 1f;
+            float pitch = parts.length > 2 ? Float.parseFloat(parts[2]) : 1f;
             Sound sound = GameArguments.findSound(parts[0]);
+            if (sound == null && parts[0].contains(":") && !parts[0].startsWith("minecraft:")) {
+                PackSound.fromId(parts[0]).play(ctx.player(), volume, pitch); // 리소스팩의 소리
+                return;
+            }
             if (sound == null) {
                 ctx.owner().getLogger().warning("알 수 없는 소리: " + parts[0]);
                 return;
             }
-            float volume = parts.length > 1 ? Float.parseFloat(parts[1]) : 1f;
-            float pitch = parts.length > 2 ? Float.parseFloat(parts[2]) : 1f;
             ctx.player().playSound(ctx.player().getLocation(), sound, volume, pitch);
         });
     }

@@ -10,8 +10,12 @@ package io.github.lumpq.snowlib.pack;
  * @see GuiTexture
  * @see ArmorTexture
  * @see MobTexture
+ * @see FontTexture
+ * @see ParticleTexture
+ * @see VanillaTexture
  */
-public sealed interface Texture permits ItemTexture, BlockTexture, GuiTexture, ArmorTexture, MobTexture {
+public sealed interface Texture permits ItemTexture, BlockTexture, GuiTexture, ArmorTexture, MobTexture,
+        FontTexture, ParticleTexture, VanillaTexture {
     /**
      * 팩 안에서 이 텍스처를 구분하는 ID를 반환합니다.
      *

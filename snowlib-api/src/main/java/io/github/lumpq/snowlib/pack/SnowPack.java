@@ -1,9 +1,11 @@
 package io.github.lumpq.snowlib.pack;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -130,6 +132,92 @@ public interface SnowPack {
      * @throws IllegalArgumentException 플레이어에게 적용하려는 경우
      */
     void applyMob(Entity entity, MobTexture texture);
+
+    /**
+     * 소리를 등록합니다. 보통 {@link PackSound}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source OGG 파일을 읽을 곳
+     * @param options 재생 설정; {@code null}이면 같은 이름의 yml을 따름
+     * @return 재생할 때 쓰는 ID
+     * @throws IllegalArgumentException OGG가 아니거나 설정 또는 이름이 잘못된 경우
+     */
+    String registerSound(Plugin plugin, String name, TextureSource source, PackSound.Options options);
+
+    /**
+     * 글자처럼 쓰는 이미지를 등록합니다. 보통 {@link FontTexture}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source PNG를 읽을 곳
+     * @param height 그릴 높이; {@code null}이면 같은 이름의 yml 또는 기본값
+     * @param ascent 기준선 위 높이; {@code null}이면 같은 이름의 yml 또는 기본값
+     * @return 등록된 ID
+     * @throws IllegalArgumentException PNG가 아니거나 크기 또는 이름이 잘못된 경우
+     */
+    String registerIcon(Plugin plugin, String name, TextureSource source, Integer height, Integer ascent);
+
+    /**
+     * 이미지를 표시하는 MiniMessage를 반환합니다. 보통 {@link FontTexture#text()}를 사용하세요.
+     *
+     * @param texture 표시할 이미지
+     * @return MiniMessage 조각; 아직 팩에 없으면 빈 문자열
+     */
+    String icon(FontTexture texture);
+
+    /**
+     * 글꼴을 등록합니다. 보통 {@link PackFont}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인; 이름이 namespace가 됨
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source TTF 또는 OTF를 읽을 곳
+     * @return 등록된 ID
+     * @throws IllegalArgumentException 글꼴 파일이 아니거나 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    String registerFont(Plugin plugin, String name, TextureSource source);
+
+    /**
+     * 바닐라 파티클의 이미지를 바꿉니다. 보통 {@link ParticleTexture}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param particle 모습을 바꿀 파티클
+     * @param frames 순서대로 사용할 PNG
+     * @return {@code minecraft:파티클이름}
+     * @throws IllegalArgumentException 이미지가 없거나 PNG가 아닌 경우
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 파티클을 바꾼 경우
+     */
+    String registerParticle(Plugin plugin, Particle particle, List<TextureSource> frames);
+
+    /**
+     * 바닐라 텍스처를 교체합니다. 보통 {@link VanillaTexture}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param path {@code textures/} 아래 경로; 확장자는 생략
+     * @param source PNG를 읽을 곳
+     * @return {@code minecraft:경로}
+     * @throws IllegalArgumentException PNG가 아니거나 경로에 사용할 수 없는 문자가 있는 경우
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 텍스처를 바꾼 경우
+     */
+    String registerVanilla(Plugin plugin, String path, TextureSource source);
+
+    /**
+     * 언어 문장을 등록합니다. 보통 {@link PackLanguage}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param locale {@code ko_kr} 형식의 언어 코드
+     * @param texts key와 문장
+     * @throws IllegalArgumentException 언어 코드의 형식이 잘못된 경우
+     */
+    void registerLanguage(Plugin plugin, String locale, Map<String, String> texts);
+
+    /**
+     * 셰이더 묶음을 등록합니다. 보통 {@link ShaderPack#builder(Plugin, String)}를 사용하세요.
+     *
+     * @param pack 등록할 셰이더; 같은 플러그인이 같은 이름으로 등록한 것은 대체됨
+     * @throws IllegalArgumentException 이름에 사용할 수 없는 문자가 있는 경우
+     */
+    void register(ShaderPack pack);
 
     /**
      * 플러그인이 관리하는 팩을 등록합니다. 보통 {@link PluginPack#builder(Plugin)}를 사용하세요.

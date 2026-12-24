@@ -50,20 +50,25 @@ public final class IdLock {
     }
 
     public synchronized int item(AssetId id) {
-        return assign(items, id, FIRST_ITEM);
+        return assign(items, id.toString(), FIRST_ITEM);
     }
 
-    public synchronized int glyph(AssetId id) {
-        int value = assign(glyphs, id, FIRST_GLYPH);
-        if (value > LAST_GLYPH) throw new IllegalStateException("GUI 이미지가 너무 많아 글리프 번호를 배정할 수 없습니다.");
+    public synchronized int glyph(AssetId id) { return character(id.toString()); }
+
+    /** 같은 이름의 GUI 이미지와 번호가 겹치지 않도록 구분해서 저장함 */
+    public synchronized int icon(AssetId id) { return character("icon " + id); }
+
+    private int character(String key) {
+        int value = assign(glyphs, key, FIRST_GLYPH);
+        if (value > LAST_GLYPH) throw new IllegalStateException("GUI 이미지와 글리프가 너무 많아 글리프 번호를 배정할 수 없습니다.");
         return value;
     }
 
-    private int assign(Map<String, Integer> map, AssetId id, int first) {
-        Integer known = map.get(id.toString());
+    private int assign(Map<String, Integer> map, String key, int first) {
+        Integer known = map.get(key);
         if (known != null) return known;
         int next = map.isEmpty() ? first : Math.max(first, Collections.max(map.values()) + 1);
-        map.put(id.toString(), next);
+        map.put(key, next);
         changed = true;
         return next;
     }

@@ -10,7 +10,8 @@ public record Glyph(int codePoint, int before, int after) {
         return shift(before) + Character.toString(codePoint) + shift(after);
     }
 
-    static String shift(int pixels) {
+    /** 커서를 옆으로 옮기는 문자. 음수면 왼쪽 */
+    public static String shift(int pixels) {
         StringBuilder out = new StringBuilder();
         int base = pixels < 0 ? NEGATIVE : POSITIVE;
         int left = Math.abs(pixels);

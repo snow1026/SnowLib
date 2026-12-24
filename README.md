@@ -36,7 +36,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
-| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 GUI 배경 적용 |
+| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델, GUI 배경, 글리프, 소리, 언어, 셰이더 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -68,7 +68,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `customModelData`의 여러 값 | 1.21.4 이상 | 첫 값만 정수로 적용 |
 | `customModelDataStrings` | 1.21.4 이상 | 무시 |
 | `GuiSession.title`로 열린 창의 제목 변경 | Paper·Folia, 또는 26.1 이상 | 변화 없음 |
-| click·hover·gradient 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
+| click·hover·gradient·font·lang 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
 
 ## 프로젝트 모듈
 
@@ -207,6 +207,8 @@ String plain = text.plain(player);
 | `<world>` | 플레이어의 현재 월드 이름 |
 | `<x>`, `<y>`, `<z>` | 플레이어의 블록 좌표 |
 | `<ping>` | 플레이어 ping |
+| `<glyph:이름>` | 리소스팩의 글자 이미지. 다른 플러그인의 것은 `<glyph:플러그인:이름>` |
+| `<shift:-8>` | 다음 글자를 옆으로 옮김(픽셀, 음수면 왼쪽). 팩에 글리프나 GUI 이미지가 있어야 동작 |
 | `<online>` | 현재 온라인 플레이어 수 |
 | `<max_players>` | 서버 최대 플레이어 수 |
 
@@ -362,7 +364,7 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 | `message` | `message <green>안녕하세요` | 플레이어 채팅 메시지 전송 |
 | `actionbar` | `actionbar <yellow>알림` | 플레이어 action bar 전송 |
 | `title` | `title 제목\|부제목` | 플레이어 제목 전송; 부제목은 생략 가능 |
-| `sound` | `sound ui.button.click [volume] [pitch]` | 플레이어 위치에서 Bukkit sound 재생 |
+| `sound` | `sound ui.button.click [volume] [pitch]` | 플레이어 위치에서 소리 재생. `snowlib:boss.roar`처럼 리소스팩의 소리도 가능 |
 | `command` | `command spawn` | 플레이어 권한으로 명령 실행; 앞의 `/`는 선택 |
 | `console` | `console say <player> joined` | console sender로 명령을 예약 실행 |
 
@@ -379,6 +381,12 @@ plugins/SnowLibrary/pack/
 ├─ armor/    입었을 때 보이는 갑옷 텍스처
 ├─ mobs/     몹 모델과 바닐라 몹 텍스처
 ├─ gui/      GUI 배경 PNG
+├─ font/     글자처럼 쓰는 PNG와 TTF·OTF 글꼴
+├─ sounds/   OGG Vorbis 소리
+├─ lang/     ko_kr.yml 같은 언어 파일
+├─ particles/ 파티클 이미지
+├─ vanilla/  그 밖의 바닐라 텍스처 교체
+├─ shaders/  버전별 셰이더
 ├─ raw/      가공 없이 포함할 assets 폴더와 pack.png
 ├─ merge/    합칠 다른 리소스팩 (zip 또는 폴더)
 ├─ cache/    ids.lock.yml (자동 생성, 삭제 금지)
@@ -462,6 +470,64 @@ MobTexture.clear(zombie);   // 원래 모습으로
 - 몹이 들고 있는 아이템과 갑옷은 그대로 보입니다.
 - SnowLibrary를 제거하기 전에 `clear`하지 않은 몹은 투명한 채로 남습니다.
 
+### 글리프와 글꼴
+
+`font`에 PNG를 넣으면 채팅, 아이템 이름, 제목 등 모든 텍스트에 글자처럼 넣을 수 있습니다. `font/coin.png`는 `<glyph:coin>`입니다. 크기는 같은 이름의 yml에 `height`(기본값 9)와 `ascent`(기준선 위 높이, 기본값 8)로 정합니다.
+
+```java
+SnowText.of("<glyph:coin> <gold>100원").send(player);
+```
+
+TTF와 OTF는 글꼴이 됩니다. `font/title.ttf`는 `<font:snowlib:title>제목</font>`으로 사용하며, yml에 `size`, `oversample`, `shift: [x, y]`를 적을 수 있습니다.
+
+### 소리
+
+`sounds/boss/roar.ogg`의 ID는 `snowlib:boss.roar`입니다. OGG Vorbis만 사용할 수 있고, 거리와 방향이 적용되려면 모노여야 합니다.
+
+```java
+PackSound.fromId("boss.roar").play(boss.getLocation(), 1f, 1f);
+```
+
+YAML action에서는 `sound snowlib:boss.roar`처럼 namespace까지 적습니다. 같은 이름의 yml에 쓸 수 있는 설정은 `subtitle`, `volume`, `pitch`, `stream`(긴 음악), `alternatives`(무작위로 섞을 소리), `replaces`(바꿀 바닐라 소리)입니다.
+
+### 언어
+
+`lang/ko_kr.yml`에 문장을 적으면 클라이언트 언어에 맞는 문장이 보입니다. 단계로 나눠 적은 key는 `.`으로 이어집니다.
+
+```yaml
+menu:
+  title: 메뉴    # <lang:menu.title>
+```
+
+### 파티클과 바닐라 텍스처
+
+- `particles/lava.png`처럼 PNG를 바로 넣으면 같은 이름의 파티클 텍스처를 교체합니다.
+- `particles/flame/0.png`, `1.png`처럼 폴더에 번호로 넣으면 `flame` 파티클이 그 이미지들을 사용합니다. 새 파티클 종류는 추가할 수 없습니다.
+- 하늘, 날씨, 화면 요소처럼 전용 폴더가 없는 것은 `vanilla`에 바닐라 `textures` 폴더와 같은 경로로 넣습니다(예: `vanilla/environment/clouds.png`). 바닐라 경로는 버전마다 다를 수 있습니다.
+
+### 셰이더
+
+셰이더는 버전마다 형식이 달라 자동으로 변환하지 않습니다. 버전 이름의 폴더에 넣으면 대상 버전에 맞는 것만 포함합니다.
+
+```text
+shaders/
+├─ constants.yml                      BLUE: 0.8 → 파일의 ${BLUE}에 들어감
+├─ 1.21.6-1.21.8/core/rendertype_text.fsh
+└─ 26.1+/post_effect/creeper.json
+```
+
+폴더 이름은 `1.21.6`, `1.21.6-1.21.8`, `1.21.6+` 형식입니다. **맞지 않는 셰이더를 넣으면 클라이언트가 팩 전체의 적용에 실패할 수 있으니** 직접 시험한 버전만 적으세요. 서버가 새 후처리 효과를 켜는 공식 방법은 없으므로 바닐라 효과를 교체하는 방식만 가능합니다.
+
+### 코드로 등록하기
+
+위 기능은 모두 API로도 등록할 수 있습니다. `FontTexture`, `PackFont`, `PackSound`, `PackLanguage`, `ParticleTexture`, `VanillaTexture`, `ShaderPack`을 사용하세요.
+
+```java
+VanillaTexture.replace(this, "environment/clouds", TextureSource.resource(this, "clouds.png"));
+ParticleTexture.replace(this, Particle.FLAME, TextureSource.resource(this, "f0.png"), TextureSource.resource(this, "f1.png"));
+PackLanguage.register(this, "ko_kr", Map.of("menu.title", "메뉴"));
+```
+
 ### GUI 이미지
 
 GUI 이미지는 최대 256×256이며 6줄 상자 창은 176×222입니다. 이미지는 제목의 특수 문자로 그리므로 팩을 적용하지 않은 플레이어에게는 제목 앞에 깨진 문자가 보입니다.
@@ -519,7 +585,7 @@ PluginPack.builder(this)
 
 `pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
 
-소리, 언어, 폰트, 파티클, 셰이더는 아직 자동 변환하지 않습니다. 완성된 파일은 `raw`나 `merge` 폴더로 넣을 수 있습니다.
+모델 애니메이션과 노트블록을 이용한 새 블록 추가는 아직 지원하지 않습니다.
 
 ## 레지스트리와 영속 저장
 

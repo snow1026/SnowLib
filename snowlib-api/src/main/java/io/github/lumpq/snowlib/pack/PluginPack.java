@@ -49,7 +49,8 @@ public record PluginPack(Plugin plugin, Path components, Path assets, Path outpu
         }
 
         /**
-         * {@code items}, {@code blocks}, {@code mobs}, {@code armor}, {@code gui}, {@code raw}가 들어 있는 원본 폴더를 지정합니다. 텍스처 namespace는 플러그인 이름입니다.
+         * {@code items}, {@code gui}, {@code sounds}, {@code raw}처럼 SnowLibrary의 {@code pack}과 같은 구조의 폴더를 지정합니다.
+         * 필요한 하위 폴더만 있으면 되고, namespace는 플러그인 이름입니다.
          *
          * @param path data folder 기준 폴더
          * @return fluent builder

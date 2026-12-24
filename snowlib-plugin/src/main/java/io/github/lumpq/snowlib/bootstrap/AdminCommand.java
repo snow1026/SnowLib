@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
@@ -121,8 +122,7 @@ final class AdminCommand {
 
     private static void report(CommandContext ctx, PackResult result) {
         if (result.files().isEmpty()) ctx.reply("&7팩에 넣을 파일이 없습니다. plugins/SnowLibrary/pack 폴더에 파일을 넣으세요.");
-        else ctx.reply("&b아이템 &f" + result.items() + " &7| &bGUI &f" + result.guis() + " &7| &b블록 &f" + result.blocks()
-                + " &7| &b갑옷 &f" + result.armors() + " &7| &b몹 &f" + result.mobs() + " &7| &b바닐라 교체 &f" + result.replaced() + " &7| &b경고 &f" + result.warnings().size() + " &7| &b겹침 &f" + result.conflicts().size());
+        else ctx.reply("&f" + SnowPackImpl.summary(result) + " &7| &b경고 &f" + result.warnings().size() + " &7| &b겹침 &f" + result.conflicts().size());
         result.files().forEach(file -> ctx.reply("&f" + file.version() + " &7" + file.path().getFileName()
                 + " (" + (file.size() + 1023) / 1024 + "KB, SHA-1 " + file.sha1() + ")"));
         result.warnings().stream().limit(5).forEach(warning -> ctx.reply("&e- " + warning));

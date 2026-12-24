@@ -41,8 +41,9 @@ public final class PackCompiler {
      *
      * @param files zip 안의 경로와 내용
      * @param glyphs GUI ID별 제목 문자
+     * @param icons 글리프 ID별 문자
      */
-    public record Output(SortedMap<String, byte[]> files, Map<AssetId, Glyph> glyphs) {}
+    public record Output(SortedMap<String, byte[]> files, Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons) {}
 
     /** @param plainItem 블록이 아닌 일반 아이템 재료인지 확인하는 함수 (1.21.3 미만에서만 사용) */
     public PackCompiler(PackInput input, IdLock ids, String description, Predicate<String> plainItem) {
@@ -60,9 +61,14 @@ public final class PackCompiler {
         items(target, files);
         BlockCompiler.compile(input, target, files);
         ArmorCompiler.compile(input, target, files);
-        guis(files, glyphs);
+        MediaCompiler.compile(input, target, files);
+        JsonArray providers = new JsonArray();
+        Map<AssetId, Integer> icons = new TreeMap<>();
+        guis(files, glyphs, providers);
+        icons(files, icons, providers);
+        defaultFont(files, providers);
         raw(files);
-        return new Output(files, glyphs);
+        return new Output(files, glyphs, icons);
     }
 
     private JsonObject metadata(PackTarget target) {
@@ -143,8 +149,7 @@ public final class PackCompiler {
     }
 
     // ---- GUI ----
-    private void guis(Map<String, byte[]> files, Map<AssetId, Glyph> glyphs) {
-        JsonArray providers = new JsonArray();
+    private void guis(Map<String, byte[]> files, Map<AssetId, Glyph> glyphs, JsonArray providers) {
         for (GuiAsset gui : input.guis().values()) {
             try {
                 BufferedImage image = ImageIO.read(new ByteArrayInputStream(gui.texture()));
@@ -162,21 +167,48 @@ public final class PackCompiler {
                 files.put("assets/" + id.namespace() + "/textures/" + texture,
                         height == image.getHeight() ? gui.texture() : pad(image, height));
 
-                JsonArray chars = new JsonArray();
-                chars.add(Character.toString(glyph.codePoint()));
-                JsonObject provider = new JsonObject();
-                provider.addProperty("type", "bitmap");
-                provider.addProperty("file", id.namespace() + ":" + texture);
-                provider.addProperty("height", height);
-                provider.addProperty("ascent", ascent);
-                provider.add("chars", chars);
-                providers.add(provider);
+                providers.add(bitmap(id.namespace() + ":" + texture, height, ascent, glyph.codePoint()));
                 glyphs.put(id, glyph);
             } catch (IOException | RuntimeException e) {
                 input.report().warn(gui.origin(), e.getMessage());
             }
         }
-        if (glyphs.isEmpty()) return;
+    }
+
+    /** 글자처럼 쓰는 이미지. 높이에 맞춰 줄이거나 늘려 그림 */
+    private void icons(Map<String, byte[]> files, Map<AssetId, Integer> icons, JsonArray providers) {
+        for (IconAsset icon : input.icons().values()) {
+            try {
+                BufferedImage image = ImageIO.read(new ByteArrayInputStream(icon.texture()));
+                if (image == null) throw new IOException("이미지를 읽을 수 없습니다.");
+                if (image.getWidth() > MAX_GLYPH || image.getHeight() > MAX_GLYPH) throw new IOException("글리프 이미지는 256×256을 넘을 수 없습니다.");
+                if (icon.height() < 1 || icon.ascent() > icon.height()) throw new IOException("height는 1 이상이고 ascent보다 크거나 같아야 합니다.");
+                AssetId id = icon.id();
+                int character = ids.icon(id);
+                String texture = "font/icon/" + id.path() + ".png";
+                files.put("assets/" + id.namespace() + "/textures/" + texture, icon.texture());
+                providers.add(bitmap(id.namespace() + ":" + texture, icon.height(), icon.ascent(), character));
+                icons.put(id, character);
+            } catch (IOException | RuntimeException e) {
+                input.report().warn(icon.origin(), e.getMessage());
+            }
+        }
+    }
+
+    private static JsonObject bitmap(String file, int height, int ascent, int character) {
+        JsonArray chars = new JsonArray();
+        chars.add(Character.toString(character));
+        JsonObject provider = new JsonObject();
+        provider.addProperty("type", "bitmap");
+        provider.addProperty("file", file);
+        provider.addProperty("height", height);
+        provider.addProperty("ascent", ascent);
+        provider.add("chars", chars);
+        return provider;
+    }
+
+    private static void defaultFont(Map<String, byte[]> files, JsonArray providers) {
+        if (providers.isEmpty()) return;
         JsonObject advances = new JsonObject();
         for (int step = 0; step < Glyph.STEPS; step++) {
             advances.addProperty(String.valueOf((char) (Glyph.NEGATIVE + step)), -(1 << step));

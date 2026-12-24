@@ -1,6 +1,10 @@
 package io.github.lumpq.snowlib.pack.engine;
 
+import io.github.lumpq.snowlib.pack.PackResult.Kind;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -13,6 +17,12 @@ public final class PackInput {
     private final Map<AssetId, BlockAsset> blocks = new TreeMap<>();
     private final Map<AssetId, ArmorAsset> armors = new TreeMap<>();
     private final Map<AssetId, Double> mobs = new TreeMap<>();
+    private final Map<AssetId, SoundAsset> sounds = new TreeMap<>();
+    private final Map<AssetId, IconAsset> icons = new TreeMap<>();
+    private final Map<AssetId, FontAsset> fonts = new TreeMap<>();
+    private final Map<AssetId, ParticleAsset> particles = new TreeMap<>();
+    private final Map<AssetId, Map<String, String>> languages = new TreeMap<>();
+    private final List<ShaderAsset> shaders = new ArrayList<>();
     private final Map<String, byte[]> textures = new TreeMap<>();
     private final Map<String, byte[]> raw = new TreeMap<>();
     private final PackReport report;
@@ -40,6 +50,34 @@ public final class PackInput {
     public boolean add(ArmorAsset armor) {
         ArmorAsset old = armors.putIfAbsent(armor.id(), armor);
         return old == null || duplicate(armor.origin(), armor.id(), old.origin());
+    }
+
+    public boolean add(SoundAsset sound) {
+        SoundAsset old = sounds.putIfAbsent(sound.id(), sound);
+        return old == null || duplicate(sound.origin(), sound.id(), old.origin());
+    }
+
+    public boolean add(IconAsset icon) {
+        IconAsset old = icons.putIfAbsent(icon.id(), icon);
+        return old == null || duplicate(icon.origin(), icon.id(), old.origin());
+    }
+
+    public boolean add(FontAsset font) {
+        FontAsset old = fonts.putIfAbsent(font.id(), font);
+        return old == null || duplicate(font.origin(), font.id(), old.origin());
+    }
+
+    public boolean add(ParticleAsset particle) {
+        ParticleAsset old = particles.putIfAbsent(particle.id(), particle);
+        return old == null || duplicate(particle.origin(), particle.id(), old.origin());
+    }
+
+    public void add(ShaderAsset shader) { shaders.add(shader); }
+
+    /** 같은 언어를 여러 곳에서 추가하면 문장끼리 합침 */
+    public void addLanguage(AssetId id, Map<String, String> texts) {
+        Map<String, String> target = languages.computeIfAbsent(id, key -> new TreeMap<>());
+        texts.forEach(target::putIfAbsent);
     }
 
     /** 몹 모델은 mob/ 아래의 아이템으로 만들고, 화면에서 되돌릴 배율을 따로 기억함 */
@@ -91,12 +129,40 @@ public final class PackInput {
 
     public Map<String, byte[]> raw() { return raw; }
 
-    /** 교체한 바닐라 텍스처 수 */
-    public int replaced() { return replaced; }
+    public Map<AssetId, SoundAsset> sounds() { return sounds; }
+
+    public Map<AssetId, IconAsset> icons() { return icons; }
+
+    public Map<AssetId, FontAsset> fonts() { return fonts; }
+
+    public Map<AssetId, ParticleAsset> particles() { return particles; }
+
+    public Map<AssetId, Map<String, String>> languages() { return languages; }
+
+    public List<ShaderAsset> shaders() { return shaders; }
+
+    /** 종류별 개수. 0개인 종류는 넣지 않음 */
+    public Map<Kind, Integer> counts() {
+        Map<Kind, Integer> counts = new EnumMap<>(Kind.class);
+        counts.put(Kind.ITEM, items.size() - mobs.size());
+        counts.put(Kind.BLOCK, blocks.size());
+        counts.put(Kind.ARMOR, armors.size());
+        counts.put(Kind.MOB, mobs.size());
+        counts.put(Kind.GUI, guis.size());
+        counts.put(Kind.ICON, icons.size());
+        counts.put(Kind.FONT, fonts.size());
+        counts.put(Kind.SOUND, sounds.size());
+        counts.put(Kind.LANGUAGE, languages.size());
+        counts.put(Kind.PARTICLE, particles.size());
+        counts.put(Kind.VANILLA, replaced);
+        counts.put(Kind.SHADER, shaders.size());
+        counts.values().removeIf(count -> count == 0);
+        return counts;
+    }
 
     public PackReport report() { return report; }
 
     public boolean isEmpty() {
-        return items.isEmpty() && guis.isEmpty() && blocks.isEmpty() && armors.isEmpty() && textures.isEmpty() && raw.isEmpty();
+        return counts().isEmpty() && textures.isEmpty() && raw.isEmpty();
     }
 }

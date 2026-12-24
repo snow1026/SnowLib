@@ -7,13 +7,12 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.Objects;
 import javax.imageio.ImageIO;
 import org.bukkit.plugin.Plugin;
 
 /**
- * 텍스처와 모델 파일을 읽는 방법입니다. 팩을 빌드할 때마다 다시 읽으므로 파일을 바꾸면 다음 빌드에 반영됩니다.
+ * 텍스처, 모델, 소리 등 팩에 넣을 파일을 읽는 방법입니다. 팩을 빌드할 때마다 다시 읽으므로 파일을 바꾸면 다음 빌드에 반영됩니다.
  *
  * <p>빌드는 비동기 스레드에서 실행되므로 직접 구현할 때는 Bukkit API에 접근하지 마세요.
  */
@@ -107,17 +106,12 @@ public interface TextureSource {
     /**
      * 직접 만든 읽기 함수를 사용합니다.
      *
-     * @param path 주 파일 경로; {@code .png}, {@code .json}, {@code .bbmodel} 중 하나로 끝나야 함
+     * @param path 주 파일 경로; 사용할 수 있는 확장자는 등록하는 종류에 따라 다름
      * @param reader 경로로 내용을 읽는 함수
      * @return 텍스처 source
-     * @throws IllegalArgumentException 지원하지 않는 확장자인 경우
      */
     static TextureSource of(String path, Reader reader) {
         String clean = path.replace('\\', '/');
-        String lower = clean.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".png") && !lower.endsWith(".json") && !lower.endsWith(".bbmodel")) {
-            throw new IllegalArgumentException("PNG, JSON, bbmodel 파일만 사용할 수 있습니다: " + path);
-        }
         Objects.requireNonNull(reader, "reader");
         return new TextureSource() {
             @Override public String path() { return clean; }
