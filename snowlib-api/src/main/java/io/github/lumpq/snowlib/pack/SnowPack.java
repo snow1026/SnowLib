@@ -40,12 +40,13 @@ public interface SnowPack {
     Optional<PackResult> last();
 
     /**
-     * 플레이어에게 {@code config.yml}의 {@code pack.delivery.url}에 있는 팩을 적용하도록 요청합니다.
+     * 플레이어에게 서버 팩을 적용하도록 요청합니다. 자동 배포가 켜져 있으면 접속할 때와 팩이 바뀔 때 자동으로 호출됩니다.
      *
-     * <p>URL에는 마지막으로 빌드한 파일을 올려 두어야 합니다. 내용이 다르면 클라이언트가 적용을 거부합니다.
+     * <p>배포 방식은 {@code config.yml}의 {@code pack.delivery}를 따릅니다. {@code external} 방식에서는 지정한 주소에
+     * 마지막으로 빌드한 파일을 올려 두어야 하며, 내용이 다르면 클라이언트가 적용을 거부합니다.
      *
      * @param player 팩을 받을 플레이어
-     * @return 요청을 보냈으면 {@code true}; URL이나 빌드 결과가 없으면 {@code false}
+     * @return 요청을 보냈으면 {@code true}; 빌드 결과가 없거나 배포 설정이 올바르지 않으면 {@code false}
      */
     boolean send(Player player);
 
@@ -83,4 +84,11 @@ public interface SnowPack {
      * @throws IllegalArgumentException PNG가 아니거나 이름에 사용할 수 없는 문자가 있는 경우
      */
     String registerGui(Plugin plugin, String name, TextureSource source, Integer x, Integer y);
+
+    /**
+     * 플러그인이 관리하는 팩을 등록합니다. 보통 {@link PluginPack#builder(Plugin)}를 사용하세요.
+     *
+     * @param pack 등록할 팩; 같은 플러그인의 이전 팩은 대체됨
+     */
+    void register(PluginPack pack);
 }

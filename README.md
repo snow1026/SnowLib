@@ -36,7 +36,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
-| 리소스팩 | PNG·모델 JSON을 서버 버전에 맞는 팩으로 자동 변환, 아이템 모델과 GUI 배경 적용 |
+| 리소스팩 | PNG·모델 JSON을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템 모델과 GUI 배경 적용 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -377,6 +377,7 @@ plugins/SnowLibrary/pack/
 ├─ items/    아이템 PNG 또는 모델 JSON
 ├─ gui/      GUI 배경 PNG
 ├─ raw/      가공 없이 포함할 assets 폴더와 pack.png
+├─ merge/    합칠 다른 리소스팩 (zip 또는 폴더)
 ├─ cache/    ids.lock.yml (자동 생성, 삭제 금지)
 └─ output/   SnowPack-<버전>.zip과 report.txt
 ```
@@ -412,17 +413,64 @@ GuiTexture shop = GuiTexture.builder(this, "shop")
 SnowGui.of(this, "<gold>상점").rows(6).texture(shop).open(player);
 ```
 
-텍스처는 `fromId`, `fromPath`(data folder), `fromResource`(JAR), `fromImage`, `fromBytes`로 가져옵니다. `onEnable()`에서 등록하면 서버 시작 후 첫 빌드에 포함됩니다. 나중에 등록했다면 `Snow.get().pack().build()`를 호출하고 팩을 다시 적용해야 합니다. YAML에서는 아이템과 GUI 정의에 `texture: weapon/ruby`처럼 적습니다.
+텍스처는 `fromId`, `fromPath`(data folder), `fromResource`(JAR), `fromImage`, `fromBytes`로 가져옵니다. `onEnable()`에서 등록하면 서버 시작 후 첫 빌드에 포함됩니다. 나중에 등록했다면 `Snow.get().pack().build()`를 호출하세요. YAML에서는 아이템과 GUI 정의에 `texture: weapon/ruby`처럼 적습니다.
 
 GUI 이미지는 최대 256×256이며 6줄 상자 창은 176×222입니다. 이미지는 제목의 특수 문자로 그리므로 팩을 적용하지 않은 플레이어에게는 제목 앞에 깨진 문자가 보입니다.
 
+### 다른 팩과 합치기
+
+공용으로 쓸 리소스팩은 `pack/merge`에 zip이나 폴더로 넣으면 빌드할 때 합쳐집니다. 팩에 버전별 overlay가 있으면 대상 버전에 맞는 것만 적용합니다.
+
+```yaml
+pack:
+  merge:
+    plugins: true          # 다른 플러그인이 등록한 텍스처와 팩
+    folder: true           # pack/merge 폴더
+    on-conflict: priority  # error로 바꾸면 겹칠 때 빌드를 중단
+    priority:              # 위에 있을수록 우선
+      - folder:combat.zip
+      - snowlib            # pack 폴더와 API로 만든 내용
+      - plugin:MyPlugin
+      - plugin:*
+      - folder:*
+```
+
+언어, 소리, 폰트, atlas와 custom model data 목록은 항목끼리 합칩니다. 텍스처, 모델, 셰이더처럼 합칠 수 없는 파일이 겹치면 우선순위가 높은 것 하나만 사용하고 `output/report.txt`에 기록합니다.
+
+플러그인은 자기 data folder의 팩을 등록할 수 있습니다.
+
+```java
+PluginPack.builder(this)
+        .components("pack")        // pack/items, pack/gui, pack/raw를 같은 규칙으로 변환
+        .assets("combat.zip")      // 이미 완성된 팩
+        .output("build/pack.zip")  // 이 플러그인의 내용만 담은 팩도 따로 저장
+        .register();
+```
+
+모두 선택 사항입니다. `mergeIntoServer(false)`를 지정하면 서버 팩에 넣지 않고 `output`에만 저장하며, 이때는 플러그인이 직접 팩을 보내야 합니다.
+
 ### 플레이어에게 적용
 
-자동 배포는 아직 없습니다. `output`의 zip을 직접 다운로드되는 주소에 올리고 `config.yml`의 `pack.delivery.url`에 적은 다음 `/snowlib reload`와 `/snowlib pack send [대상]`을 실행하세요. 다시 빌드해 내용이 바뀌면 zip도 다시 올려야 하며, 다르면 클라이언트가 적용을 거부합니다.
+기본적으로 플러그인이 HTTP 서버를 열어, 접속한 플레이어와 팩이 바뀔 때 접속 중인 플레이어에게 자동으로 보냅니다. 팩에 넣을 파일이 없으면 포트를 열지 않습니다.
+
+| `pack.delivery` 설정 | 기본값 | 의미 |
+| --- | --- | --- |
+| `enabled` | `true` | 자동 배포와 HTTP 서버 사용 여부 |
+| `mode` | `http` | `external`이면 HTTP 서버 대신 `url`의 파일을 사용 |
+| `bind`, `port` | `0.0.0.0`, `8163` | HTTP 서버 주소. **방화벽과 공유기에서 이 포트를 열어야 합니다** |
+| `public-url` | 비어 있음 | 플레이어가 접속할 주소(예: `http://pack.example.com:8163`) |
+| `url` | 비어 있음 | `external` 방식에서 zip을 올려 둔 주소 |
+| `required` | `false` | `true`면 팩을 거절한 플레이어의 접속을 끊음 |
+| `prompt` | 안내 문구 | 적용 여부를 묻는 화면의 문구 |
+| `resend-on-build` | `true` | 내용이 바뀌면 접속 중인 플레이어에게도 다시 보냄 |
+
+`public-url`을 비우면 플레이어가 서버에 접속할 때 쓴 주소를 사용합니다. Spigot이거나 Velocity·BungeeCord 같은 프록시를 쓰면 직접 적으세요. HTTP 서버는 완성된 팩 파일만 제공합니다.
+
+`external` 방식에서는 `output`의 zip을 직접 올려야 합니다. 다시 빌드해 내용이 바뀌면 zip도 다시 올려야 하며, 다르면 클라이언트가 적용을 거부합니다.
 
 `pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
 
-bbmodel, 블록·갑옷·몹 모델, 외부 팩 병합, 내장 HTTP 배포는 아직 지원하지 않습니다.
+bbmodel과 블록·갑옷·몹 모델은 아직 자동 변환하지 않습니다. 완성된 파일은 `raw`나 `merge` 폴더로 넣을 수 있습니다.
 
 ## 레지스트리와 영속 저장
 
@@ -521,8 +569,8 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
-| `/snowlib pack info` | 마지막 빌드 결과 표시 |
-| `/snowlib pack send [대상]` | `pack.delivery.url`의 팩 적용 요청 |
+| `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |
+| `/snowlib pack send [대상]` | 플레이어에게 팩 다시 보내기 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
 
 ## 개발 및 검증

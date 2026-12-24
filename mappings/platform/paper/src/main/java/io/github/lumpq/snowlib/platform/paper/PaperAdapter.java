@@ -6,8 +6,10 @@ import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -25,6 +27,12 @@ public class PaperAdapter implements PlatformAdapter {
 
     @Override
     public TextAdapter text() { return text; }
+
+    @Override
+    public String virtualHost(Player player) {
+        InetSocketAddress address = player.getVirtualHost();
+        return address == null ? null : address.getHostString();
+    }
 
     @Override
     public CommandMap commandMap() {

@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.pack.engine;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -38,6 +40,7 @@ public record AssetId(String namespace, String path) implements Comparable<Asset
         return result != 0 ? result : path.compareTo(other.path);
     }
 
+    @NotNull
     @Override
     public String toString() {
         return namespace + ":" + path;

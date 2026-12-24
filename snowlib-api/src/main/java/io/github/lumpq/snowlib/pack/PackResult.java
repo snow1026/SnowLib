@@ -12,8 +12,9 @@ import java.util.List;
  * @param items 포함된 아이템 수
  * @param guis 포함된 GUI 이미지 수
  * @param warnings 건너뛰거나 바꾼 파일에 대한 설명
+ * @param conflicts 여러 팩에 겹쳐 있어 우선순위로 하나를 고른 항목
  */
-public record PackResult(Instant time, List<PackFile> files, int items, int guis, List<String> warnings) {
+public record PackResult(Instant time, List<PackFile> files, int items, int guis, List<String> warnings, List<String> conflicts) {
     /**
      * 한 Minecraft 버전용 리소스팩 파일입니다.
      *

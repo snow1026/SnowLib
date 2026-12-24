@@ -166,6 +166,7 @@ public final class SnowImpl implements Snow, Listener {
     }
 
     public void shutdown() {
+        pack.stop();
         Set<Plugin> owners = new HashSet<>(schedulers.keySet());
         owners.addAll(commands.owners());
         owners.addAll(configs.owners());

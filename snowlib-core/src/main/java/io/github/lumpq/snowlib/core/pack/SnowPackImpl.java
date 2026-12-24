@@ -6,14 +6,18 @@ import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.pack.PackResult;
+import io.github.lumpq.snowlib.pack.PluginPack;
 import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.pack.TextureSource;
 import io.github.lumpq.snowlib.pack.engine.AssetId;
 import io.github.lumpq.snowlib.pack.engine.AssetLoader;
+import io.github.lumpq.snowlib.pack.engine.ExternalPack;
 import io.github.lumpq.snowlib.pack.engine.Glyph;
 import io.github.lumpq.snowlib.pack.engine.IdLock;
 import io.github.lumpq.snowlib.pack.engine.PackCompiler;
 import io.github.lumpq.snowlib.pack.engine.PackInput;
+import io.github.lumpq.snowlib.pack.engine.PackLayer;
+import io.github.lumpq.snowlib.pack.engine.PackMerger;
 import io.github.lumpq.snowlib.pack.engine.PackReport;
 import io.github.lumpq.snowlib.pack.engine.PackTarget;
 import io.github.lumpq.snowlib.pack.engine.PackZip;
@@ -21,25 +25,29 @@ import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -47,14 +55,26 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
+@SuppressWarnings("UnstableApiUsage")
 public final class SnowPackImpl implements SnowPack {
-    private static final UUID PACK_ID = UUID.nameUUIDFromBytes("snowlib:pack".getBytes(StandardCharsets.UTF_8));
     private static final int LOGGED_WARNINGS = 10;
 
     /** 빌드할 때 원본을 읽어 input에 넣는 등록 항목 */
     private record Entry(Plugin owner, BiConsumer<AssetLoader, AssetId> load) {}
 
+    /** 합칠 팩 하나. 버전마다 overlay가 달라 대상별로 펼침 */
+    private record External(String name, ExternalPack pack, PackLayer raw) {
+        PackLayer layer(PackTarget target, PackReport report) { return pack != null ? pack.layer(target, report) : raw; }
+    }
+
+    /** 한 팩을 만들 원본 전체 */
+    private record Bundle(PackInput input, List<External> externals, boolean server) {
+        boolean isEmpty() { return input.isEmpty() && externals.isEmpty(); }
+    }
+
     private final Plugin plugin;
+    private final PackDelivery delivery;
+    private final Map<Plugin, PluginPack> packs = new ConcurrentHashMap<>();
     private final Map<AssetId, Entry> items = new ConcurrentHashMap<>();
     private final Map<AssetId, Entry> guis = new ConcurrentHashMap<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
@@ -67,6 +87,7 @@ public final class SnowPackImpl implements SnowPack {
 
     public SnowPackImpl(Plugin plugin) {
         this.plugin = plugin;
+        this.delivery = new PackDelivery(plugin);
     }
 
     /** 설정을 읽고 폴더를 준비한 뒤, 다른 플러그인이 모두 켜진 첫 틱에 빌드함 */
@@ -78,24 +99,45 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.paths.items", "pack/items", "PNG 또는 모델 JSON을 넣는 폴더 (이 폴더 기준 경로가 ID가 됨)")
                 .defaults("pack.paths.gui", "pack/gui", "GUI 배경 PNG를 넣는 폴더")
                 .defaults("pack.paths.raw", "pack/raw", "assets 폴더를 가공 없이 그대로 포함할 폴더")
+                .defaults("pack.paths.merge", "pack/merge", "서버 팩에 합칠 다른 리소스팩(zip 또는 폴더)을 넣는 폴더")
                 .defaults("pack.build.on-start", true)
                 .defaults("pack.build.on-reload", true, "/snowlib reload 때 다시 빌드")
                 .defaults("pack.build.target", "server", "server 또는 버전 목록 (예: [\"1.21.4\", \"26.4\"])")
-                .defaults("pack.delivery.url", "", "빌드한 zip을 올려 둔 주소. /snowlib pack send가 사용")
+                .defaults("pack.merge.plugins", true, "다른 플러그인이 등록한 텍스처와 팩을 포함할지 여부")
+                .defaults("pack.merge.folder", true, "merge 폴더의 팩을 포함할지 여부")
+                .defaults("pack.merge.on-conflict", "priority",
+                        "같은 파일이 겹칠 때: priority(아래 순서대로 하나를 사용) 또는 error(빌드 중단)")
+                .defaults("pack.merge.priority", List.of("snowlib", "plugin:*", "folder:*"),
+                        "위에 있을수록 우선. snowlib, plugin:플러그인이름, folder:파일이름.zip, *는 나머지 전체")
+                .defaults("pack.delivery.enabled", true, "접속한 플레이어에게 자동으로 보낼지 여부")
+                .defaults("pack.delivery.mode", "http", "http: 이 서버가 직접 제공, external: 아래 url의 파일을 사용")
+                .defaults("pack.delivery.bind", "0.0.0.0")
+                .defaults("pack.delivery.port", 8163, "http 방식에서 사용할 포트. 방화벽과 공유기에서 열어야 함")
+                .defaults("pack.delivery.public-url", "",
+                        "플레이어가 접속할 주소 (예: http://pack.example.com:8163). 비우면 접속한 서버 주소를 사용",
+                        "Spigot이거나 프록시(Velocity, BungeeCord)를 쓰면 직접 적으세요")
+                .defaults("pack.delivery.url", "", "external 방식에서 빌드한 zip을 올려 둔 주소")
+                .defaults("pack.delivery.resend-on-build", true, "다시 빌드해 내용이 바뀌면 접속 중인 플레이어에게도 보냄 (http 방식)")
                 .defaults("pack.delivery.required", false, "true면 팩을 거절한 플레이어의 접속을 끊음")
                 .defaults("pack.delivery.prompt", "<yellow>서버 리소스팩을 적용해 주세요")
                 .onReload(() -> {
                     prepareFolders();
+                    delivery.configure(config, enabled());
                     if (enabled() && config.getBoolean("pack.build.on-reload", true)) buildAndLog();
                 })
                 .load();
         prepareFolders();
+        delivery.configure(config, enabled());
+        Bukkit.getPluginManager().registerEvents(delivery, plugin);
         if (enabled() && config.getBoolean("pack.build.on-start", true)) {
             SnowScheduler.of(plugin).global().run(this::buildAndLog);
         }
     }
 
+    public void stop() { delivery.stop(); }
+
     public void release(Plugin owner) {
+        packs.remove(owner);
         items.values().removeIf(entry -> entry.owner() == owner);
         guis.values().removeIf(entry -> entry.owner() == owner);
     }
@@ -128,6 +170,9 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     @Override
+    public void register(PluginPack pack) { packs.put(pack.plugin(), pack); }
+
+    @Override
     public CompletableFuture<PackResult> build() {
         CompletableFuture<PackResult> future = new CompletableFuture<>();
         if (!enabled()) {
@@ -145,16 +190,7 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     @Override
-    public boolean send(Player player) {
-        String url = url();
-        PackResult.PackFile file = serverFile();
-        if (url == null || file == null) return false;
-        String prompt = SnowImpl.get().text(config.getString("pack.delivery.prompt", "")).legacy(player);
-        byte[] hash = HexFormat.of().parseHex(file.sha1());
-        boolean required = config.getBoolean("pack.delivery.required", false);
-        SnowScheduler.of(plugin).runOwned(player, () -> player.addResourcePack(PACK_ID, url, hash, prompt, required));
-        return true;
-    }
+    public boolean send(Player player) { return delivery.send(player); }
 
     // ---- 아이템과 GUI가 사용 ----
     public void apply(ItemMeta meta, ItemTexture texture) {
@@ -171,16 +207,8 @@ public final class SnowPackImpl implements SnowPack {
         return glyph == null ? "" : "<white>" + glyph.text() + "</white>"; // 흰색이어야 원본 색 그대로 보임
     }
 
-    /** 명령어 안내용: 올바른 URL이 없으면 null */
-    public String url() {
-        String url = config == null ? "" : config.getString("pack.delivery.url", "").trim();
-        try {
-            String scheme = URI.create(url).getScheme();
-            return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) ? url : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
+    /** 명령어 안내용: 보낼 수 없는 이유. 보낼 수 있으면 null */
+    public String problem(Player player) { return delivery.problem(player); }
 
     // ---- 빌드 ----
     public void buildAndLog() {
@@ -191,6 +219,9 @@ public final class SnowPackImpl implements SnowPack {
             }
             if (result.files().isEmpty() && result.warnings().isEmpty()) return; // 기능을 쓰지 않는 서버
             plugin.getLogger().info("리소스팩 빌드 완료: 아이템 " + result.items() + "개, GUI " + result.guis() + "개");
+            if (!result.conflicts().isEmpty()) {
+                plugin.getLogger().warning("겹친 파일 " + result.conflicts().size() + "개를 우선순위대로 처리했습니다. 목록은 pack/output/report.txt에 있습니다.");
+            }
             result.warnings().stream().limit(LOGGED_WARNINGS).forEach(plugin.getLogger()::warning);
             if (result.warnings().size() > LOGGED_WARNINGS) {
                 plugin.getLogger().warning("그 외 경고 " + (result.warnings().size() - LOGGED_WARNINGS) + "개는 pack/output/report.txt에 있습니다.");
@@ -206,43 +237,174 @@ public final class SnowPackImpl implements SnowPack {
 
     private PackResult buildLocked() throws IOException {
         PackReport report = new PackReport();
+        List<PackTarget> targets = targets();
+        Set<String> conflicts = new LinkedHashSet<>();
+        Map<AssetId, Glyph> newGlyphs = new HashMap<>();
+        Set<AssetId> built = new HashSet<>();
+        Map<Path, byte[]> zips = new LinkedHashMap<>();
+
+        // 플러그인이 따로 저장하는 팩. 서버 팩에 합치지 않아도 텍스처를 쓸 수 있게 글리프를 기억함
+        for (PluginPack pack : sortedPacks()) {
+            if (pack.output() == null) continue;
+            Bundle bundle = pluginBundle(pack, report);
+            if (bundle.isEmpty()) continue;
+            for (PackTarget target : targets) {
+                Path path = targets.size() == 1 ? pack.output() : pack.output().resolveSibling(
+                        pack.output().getFileName().toString().replaceFirst("\\.zip$", "-" + target.version() + ".zip"));
+                zips.put(path, PackZip.zip(compile(bundle, target, report, new LinkedHashSet<>(), newGlyphs)));
+            }
+            addItems(bundle, built);
+        }
+
+        Path output = plugin.getDataFolder().toPath().resolve("pack/output");
+        List<PackResult.PackFile> files = new ArrayList<>();
+        Bundle bundle = serverBundle(report);
+        Map<AssetId, Glyph> serverGlyphs = new HashMap<>();
+        Set<AssetId> serverItems = new HashSet<>();
+        if (!bundle.isEmpty()) {
+            for (PackTarget target : targets) {
+                byte[] zip = PackZip.zip(compile(bundle, target, report, conflicts, serverGlyphs));
+                Path path = output.resolve("SnowPack-" + target.version() + ".zip");
+                zips.put(path, zip);
+                files.add(new PackResult.PackFile(target.version().toString(), path, PackZip.sha1(zip), zip.length));
+            }
+            addItems(bundle, serverItems);
+        }
+        newGlyphs.putAll(serverGlyphs);
+        built.addAll(serverItems);
+
+        PackResult result = new PackResult(Instant.now(), List.copyOf(files), serverItems.size(), serverGlyphs.size(),
+                report.warnings(), List.copyOf(conflicts));
+        writeReport(output.resolve("report.txt"), result);
+        if (!conflicts.isEmpty() && config.getString("pack.merge.on-conflict", "priority").equalsIgnoreCase("error")) {
+            throw new IllegalStateException("겹친 파일이 " + conflicts.size() + "개 있습니다. pack/output/report.txt를 확인하세요. 첫 항목: "
+                    + result.conflicts().getFirst());
+        }
+        if (!zips.isEmpty()) lock().save(); // 번호를 먼저 고정해야 새 팩과 어긋나지 않음
+        for (var zip : zips.entrySet()) PackZip.replace(zip.getKey(), zip.getValue());
+
+        builtItems = Set.copyOf(built);
+        glyphs = Map.copyOf(newGlyphs);
+        last = result;
+        warned.clear();
+        PackResult.PackFile file = serverFile();
+        delivery.publish(file, file == null ? null : zips.get(file.path()));
+        return result;
+    }
+
+    private SortedMap<String, byte[]> compile(Bundle bundle, PackTarget target, PackReport report, Set<String> conflicts,
+                                              Map<AssetId, Glyph> glyphs) {
+        PackCompiler.Output compiled = new PackCompiler(bundle.input(), lock(),
+                config.getString("pack.description", ""), SnowPackImpl::isPlainItem).compile(target);
+        glyphs.putAll(compiled.glyphs());
+        SortedMap<String, byte[]> own = compiled.files();
+        byte[] metadata = own.remove("pack.mcmeta");
+
+        List<String> names = new ArrayList<>(List.of("snowlib"));
+        bundle.externals().forEach(external -> names.add(external.name()));
+        List<PackLayer> layers = new ArrayList<>();
+        List<ExternalPack> ordered = new ArrayList<>();
+        // 플러그인 전용 팩에는 다른 팩이 없는 것이 정상이므로 없는 이름을 경고하지 않음
+        PackReport orderReport = bundle.server() ? report : new PackReport();
+        for (String name : PackMerger.order(names, config.getStringList("pack.merge.priority"), orderReport)) {
+            if (name.equals("snowlib")) layers.add(new PackLayer(name, own));
+            for (External external : bundle.externals()) {
+                if (!external.name().equals(name)) continue;
+                layers.add(external.layer(target, report));
+                if (external.pack() != null) ordered.add(external.pack());
+            }
+        }
+        PackMerger merger = new PackMerger(report);
+        SortedMap<String, byte[]> merged = merger.merge(layers);
+        conflicts.addAll(merger.conflicts());
+        merged.put("pack.mcmeta", PackMerger.addLanguages(metadata, ordered));
+        return merged;
+    }
+
+    private Bundle serverBundle(PackReport report) throws IOException {
+        boolean plugins = config.getBoolean("pack.merge.plugins", true);
         PackInput input = new PackInput(report);
         AssetLoader loader = new AssetLoader(input);
         loader.items(folder("items"), namespace());
         loader.guis(folder("gui"), namespace());
         loader.raw(folder("raw"));
-        items.forEach((id, entry) -> entry.load().accept(loader, id));
-        guis.forEach((id, entry) -> entry.load().accept(loader, id));
-
-        Path output = plugin.getDataFolder().toPath().resolve("pack/output");
-        List<PackResult.PackFile> files = new ArrayList<>();
-        Map<AssetId, Glyph> newGlyphs = Map.of();
-        if (!input.isEmpty()) {
-            PackCompiler compiler = new PackCompiler(input, lock(), config.getString("pack.description", ""), SnowPackImpl::isPlainItem);
-            Map<Path, byte[]> zips = new LinkedHashMap<>();
-            for (PackTarget target : targets()) {
-                PackCompiler.Output compiled = compiler.compile(target);
-                byte[] zip = PackZip.zip(compiled.files());
-                Path path = output.resolve("SnowPack-" + target.version() + ".zip");
-                zips.put(path, zip);
-                files.add(new PackResult.PackFile(target.version().toString(), path, PackZip.sha1(zip), zip.length));
-                newGlyphs = compiled.glyphs();
+        List<External> externals = new ArrayList<>();
+        if (plugins) {
+            for (PluginPack pack : sortedPacks()) {
+                if (pack.mergeIntoServer()) addPack(pack, loader, externals, report);
             }
-            lock().save(); // 번호를 먼저 고정해야 새 팩과 어긋나지 않음
-            for (var zip : zips.entrySet()) PackZip.replace(zip.getKey(), zip.getValue());
         }
-        List<String> warnings = report.warnings();
-        PackZip.replace(output.resolve("report.txt"), (warnings.isEmpty() ? "문제가 없습니다.\n"
-                : String.join("\n", warnings) + "\n").getBytes(StandardCharsets.UTF_8));
+        loadEntries(loader, owner -> owner == plugin
+                || plugins && (!packs.containsKey(owner) || packs.get(owner).mergeIntoServer()));
+        if (config.getBoolean("pack.merge.folder", true) && Files.isDirectory(folder("merge"))) {
+            List<Path> found;
+            try (Stream<Path> stream = Files.list(folder("merge"))) {
+                found = stream.sorted().toList();
+            }
+            for (Path path : found) {
+                String name = path.getFileName().toString();
+                if (Files.isDirectory(path) || name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                    addExternal("folder:" + name, path, externals, report);
+                } else {
+                    report.warn("folder:" + name, "merge 폴더에는 zip 파일이나 폴더만 넣을 수 있습니다.");
+                }
+            }
+        }
+        return new Bundle(input, externals, true);
+    }
 
-        Set<AssetId> built = new HashSet<>();
-        input.items().values().stream().filter(item -> !item.textureOnly()).forEach(item -> built.add(item.id()));
-        PackResult result = new PackResult(Instant.now(), List.copyOf(files), built.size(), newGlyphs.size(), warnings);
-        builtItems = Set.copyOf(built);
-        glyphs = Map.copyOf(newGlyphs);
-        last = result;
-        warned.clear();
-        return result;
+    private Bundle pluginBundle(PluginPack pack, PackReport report) throws IOException {
+        PackInput input = new PackInput(report);
+        AssetLoader loader = new AssetLoader(input);
+        List<External> externals = new ArrayList<>();
+        addPack(pack, loader, externals, report);
+        loadEntries(loader, owner -> owner == pack.plugin());
+        return new Bundle(input, externals, false);
+    }
+
+    private void addPack(PluginPack pack, AssetLoader loader, List<External> externals, PackReport report) throws IOException {
+        String name = "plugin:" + pack.plugin().getName();
+        if (pack.components() != null) {
+            String namespace = AssetId.of(pack.plugin().getName(), "x").namespace();
+            loader.items(pack.components().resolve("items"), namespace);
+            loader.guis(pack.components().resolve("gui"), namespace);
+            PackInput raw = new PackInput(report);
+            new AssetLoader(raw).raw(pack.components().resolve("raw"));
+            if (!raw.isEmpty()) externals.add(new External(name, null, new PackLayer(name, new TreeMap<>(raw.raw()))));
+        }
+        if (pack.assets() != null) addExternal(name, pack.assets(), externals, report);
+    }
+
+    private static void addExternal(String name, Path path, List<External> externals, PackReport report) {
+        try {
+            externals.add(new External(name, ExternalPack.read(name, path, report), null));
+        } catch (IOException | RuntimeException e) {
+            report.warn(name, "읽을 수 없어 제외합니다: " + e.getMessage());
+        }
+    }
+
+    private void loadEntries(AssetLoader loader, Predicate<Plugin> owners) {
+        for (Map<AssetId, Entry> map : List.of(items, guis)) {
+            new TreeMap<>(map).forEach((id, entry) -> {
+                if (owners.test(entry.owner())) entry.load().accept(loader, id);
+            });
+        }
+    }
+
+    private List<PluginPack> sortedPacks() {
+        return packs.values().stream().sorted(Comparator.comparing(pack -> pack.plugin().getName())).toList();
+    }
+
+    private static void addItems(Bundle bundle, Set<AssetId> out) {
+        bundle.input().items().values().stream().filter(item -> !item.textureOnly()).forEach(item -> out.add(item.id()));
+    }
+
+    private static void writeReport(Path path, PackResult result) throws IOException {
+        StringBuilder text = new StringBuilder("[경고] ").append(result.warnings().size()).append("개\n");
+        result.warnings().forEach(line -> text.append(line).append('\n'));
+        text.append("\n[겹친 파일] ").append(result.conflicts().size()).append("개\n");
+        result.conflicts().forEach(line -> text.append(line).append('\n'));
+        PackZip.replace(path, text.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     private List<PackTarget> targets() {
@@ -296,7 +458,7 @@ public final class SnowPackImpl implements SnowPack {
 
     private void prepareFolders() {
         if (!enabled()) return;
-        for (String key : List.of("items", "gui", "raw")) {
+        for (String key : List.of("items", "gui", "raw", "merge")) {
             try {
                 Files.createDirectories(folder(key));
             } catch (IOException | RuntimeException e) {

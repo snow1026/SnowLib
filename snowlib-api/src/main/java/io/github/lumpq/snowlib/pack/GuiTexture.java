@@ -20,6 +20,7 @@ import org.bukkit.plugin.Plugin;
  *
  * @param id {@code namespace:path} 형식의 ID
  */
+@SuppressWarnings("unused")
 public record GuiTexture(String id) implements Texture {
     /**
      * ID로 텍스처를 가리킵니다. 등록하지 않으며 존재 여부도 확인하지 않습니다.

@@ -154,7 +154,7 @@ class PackCompilerTest {
 
     // ---- 팩 전체 ----
     @Test
-    void metadataMatchesFormat() throws IOException {
+    void metadataMatchesFormat() {
         input.addRaw("assets/a/x.txt", bytes("x"));
         assertEquals(34, json(compile("1.21.1"), "pack.mcmeta").getAsJsonObject("pack").get("pack_format").getAsInt());
         assertEquals(64, PackTarget.of(MinecraftVersion.parse("1.21.8")).major());
