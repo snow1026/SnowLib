@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.gui;
 
 import io.github.lumpq.snowlib.item.SnowItem;
+
 import java.util.List;
 import java.util.function.Consumer;
 

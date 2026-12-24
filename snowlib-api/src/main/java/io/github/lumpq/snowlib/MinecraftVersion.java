@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.jspecify.annotations.NonNull;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 비교할 수 있는 Minecraft 서버 버전입니다. {@code 1.21.4}와 {@code 26.1.2} 형식을 모두 표현합니다.

@@ -3,36 +3,21 @@ package io.github.lumpq.snowlib.core.pack;
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
-import io.github.lumpq.snowlib.pack.ArmorTexture;
-import io.github.lumpq.snowlib.pack.BlockTexture;
-import io.github.lumpq.snowlib.pack.CustomBlock;
-import io.github.lumpq.snowlib.pack.FontTexture;
-import io.github.lumpq.snowlib.pack.GuiTexture;
-import io.github.lumpq.snowlib.pack.ItemTexture;
-import io.github.lumpq.snowlib.pack.MobTexture;
-import io.github.lumpq.snowlib.pack.PackResult;
-import io.github.lumpq.snowlib.pack.PackSound;
-import io.github.lumpq.snowlib.pack.PluginPack;
-import io.github.lumpq.snowlib.pack.ShaderPack;
-import io.github.lumpq.snowlib.pack.SnowPack;
-import io.github.lumpq.snowlib.pack.TextureSource;
-import io.github.lumpq.snowlib.pack.engine.AssetId;
-import io.github.lumpq.snowlib.pack.engine.AssetLoader;
-import io.github.lumpq.snowlib.pack.engine.BlockAsset;
-import io.github.lumpq.snowlib.pack.engine.CustomBlockAsset;
-import io.github.lumpq.snowlib.pack.engine.ExternalPack;
-import io.github.lumpq.snowlib.pack.engine.Glyph;
-import io.github.lumpq.snowlib.pack.engine.IdLock;
-import io.github.lumpq.snowlib.pack.engine.MobRig;
-import io.github.lumpq.snowlib.pack.engine.PackCompiler;
-import io.github.lumpq.snowlib.pack.engine.PackInput;
-import io.github.lumpq.snowlib.pack.engine.PackLayer;
-import io.github.lumpq.snowlib.pack.engine.PackMerger;
-import io.github.lumpq.snowlib.pack.engine.PackReport;
-import io.github.lumpq.snowlib.pack.engine.PackTarget;
-import io.github.lumpq.snowlib.pack.engine.PackZip;
-import io.github.lumpq.snowlib.pack.engine.SoundAsset;
+import io.github.lumpq.snowlib.pack.*;
+import io.github.lumpq.snowlib.pack.engine.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -40,37 +25,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.SortedMap;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.stream.Stream;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.block.Block;
-import org.bukkit.Particle;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.Plugin;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class SnowPackImpl implements SnowPack {
@@ -138,7 +99,7 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.paths.custom-blocks", "pack/custom-blocks", "노트블록을 이용해 추가할 새 블록의 PNG나 모델을 넣는 폴더")
                 .defaults("pack.paths.mobs", "pack/mobs", "몹 모델(bbmodel, JSON)과 바닐라 몹 텍스처를 넣는 폴더")
                 .defaults("pack.paths.armor", "pack/armor", "이름_layer_1.png, 이름_layer_2.png, 이름_wings.png를 넣는 폴더")
-                .defaults("pack.paths.font", "pack/font", "글자처럼 쓰는 PNG(<glyph:이름>)와 TTF, OTF 글꼴을 넣는 폴더")
+                .defaults("pack.paths.font", "pack/font", "글자처럼 쓰는 PNG(<glyph:이름>)와 TTF 글꼴을 넣는 폴더")
                 .defaults("pack.paths.sounds", "pack/sounds", "OGG Vorbis 소리를 넣는 폴더")
                 .defaults("pack.paths.lang", "pack/lang", "ko_kr.yml 같은 언어 파일을 넣는 폴더")
                 .defaults("pack.paths.particles", "pack/particles", "파티클 이미지를 넣는 폴더")
@@ -269,7 +230,7 @@ public final class SnowPackImpl implements SnowPack {
 
     @Override
     public String registerFont(Plugin owner, String name, TextureSource source) {
-        requireExtension(source, ".ttf", ".otf");
+        requireExtension(source, ".ttf");
         return register(fonts, owner, name, (loader, id) -> loader.font(source::read, source.path(), id.namespace(), id.path()));
     }
 
@@ -682,7 +643,8 @@ public final class SnowPackImpl implements SnowPack {
 
     private String namespace() { return config == null ? "snowlib" : config.getString("pack.namespace", "snowlib"); }
 
-    private Path folder(String key) {
+    /** 종류별 원본 폴더 (items, gui, raw, merge 등) */
+    public Path folder(String key) {
         return plugin.getDataFolder().toPath().resolve(config.getString("pack.paths." + key, "pack/" + key));
     }
 

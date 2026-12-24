@@ -2,14 +2,15 @@ package io.github.lumpq.snowlib.core.event;
 
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.event.EventSubscription;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
+
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 @SuppressWarnings("unused")
 public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> {

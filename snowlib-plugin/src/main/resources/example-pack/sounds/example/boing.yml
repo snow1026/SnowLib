@@ -1,0 +1,2 @@
+# 바닐라 슬라임이 뛰는 소리를 바꿉니다
+replaces: [entity.slime.jump, entity.slime.jump_small]

@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.core.version.item;
 
-import java.util.function.IntSupplier;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.function.IntSupplier;
 
 /** 서버 버전에 따라 있거나 없거나 방식이 다른 ItemMeta 기능 */
 public interface ItemBridge {

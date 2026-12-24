@@ -382,7 +382,7 @@ plugins/SnowLibrary/pack/
 ├─ armor/    입었을 때 보이는 갑옷 텍스처
 ├─ mobs/     몹 모델과 바닐라 몹 텍스처
 ├─ gui/      GUI 배경 PNG
-├─ font/     글자처럼 쓰는 PNG와 TTF·OTF 글꼴
+├─ font/     글자처럼 쓰는 PNG와 TTF 글꼴
 ├─ sounds/   OGG Vorbis 소리
 ├─ lang/     ko_kr.yml 같은 언어 파일
 ├─ particles/ 파티클 이미지
@@ -393,6 +393,20 @@ plugins/SnowLibrary/pack/
 ├─ cache/    ids.lock.yml (자동 생성, 삭제 금지)
 └─ output/   SnowPack-<버전>.zip과 report.txt
 ```
+
+### 예시 팩으로 시작하기
+
+모든 기능을 담은 예시 팩이 플러그인에 들어 있습니다. 파일 구조와 설정을 참고하거나 서버에서 기능을 시험할 때 사용하세요.
+
+| 명령 | 설명 |
+| --- | --- |
+| `/snowlib pack example` | 예시 파일을 `pack` 폴더에 복사하고 빌드 |
+| `/snowlib pack demo` | 아이템, 갑옷, 새 블록, 몹, 소리 등을 하나씩 눌러 보는 메뉴 |
+| `/snowlib pack example remove` | 예시 파일을 지우고 다시 빌드. 직접 고친 파일은 남김 |
+
+예시 팩은 스펀지, 젖은 스펀지, 죽은 관 산호 블록, 베틀, 슬라임, 해, 케밥 그림, 하트·음표 파티클, 슬라임이 뛰는 소리의 바닐라 모습도 바꿉니다. 운영 중인 서버보다는 테스트 서버에 설치하세요. 원본은 [`snowlib-plugin/src/main/resources/example-pack`](snowlib-plugin/src/main/resources/example-pack)에 있습니다.
+
+### 파일 이름과 설정
 
 파일 경로가 텍스처 ID가 됩니다. `items/weapon/ruby.png`의 ID는 `snowlib:weapon/ruby`이고, `snowlib:`은 생략할 수 있습니다. 파일 이름에는 영문, 숫자, `_`, `.`, `-`만 쓸 수 있으며 한글 이름은 경고를 남기고 건너뜁니다.
 
@@ -517,7 +531,7 @@ bbmodel에 애니메이션이 있으면 뼈대(그룹)별로 나눠 재생합니
 SnowText.of("<glyph:coin> <gold>100원").send(player);
 ```
 
-TTF와 OTF는 글꼴이 됩니다. `font/title.ttf`는 `<font:snowlib:title>제목</font>`으로 사용하며, yml에 `size`, `oversample`, `shift: [x, y]`를 적을 수 있습니다.
+TTF는 글꼴이 됩니다(Minecraft는 OTF를 읽지 못합니다). `font/title.ttf`는 `<font:snowlib:title>제목</font>`으로 사용하며, yml에 `size`, `oversample`, `shift: [x, y]`를 적을 수 있습니다.
 
 ### 소리
 
@@ -542,7 +556,7 @@ menu:
 
 - `particles/lava.png`처럼 PNG를 바로 넣으면 같은 이름의 파티클 텍스처를 교체합니다.
 - `particles/flame/0.png`, `1.png`처럼 폴더에 번호로 넣으면 `flame` 파티클이 그 이미지들을 사용합니다. 새 파티클 종류는 추가할 수 없습니다.
-- 하늘, 날씨, 화면 요소처럼 전용 폴더가 없는 것은 `vanilla`에 바닐라 `textures` 폴더와 같은 경로로 넣습니다(예: `vanilla/environment/clouds.png`). 바닐라 경로는 버전마다 다를 수 있습니다.
+- 하늘, 날씨, 화면 요소처럼 전용 폴더가 없는 것은 `vanilla`에 바닐라 `textures` 폴더와 같은 경로로 넣습니다(예: `vanilla/environment/clouds.png`). 바닐라 경로는 버전마다 다를 수 있습니다. 예를 들어 해는 26.3에서 `environment/celestial/sun.png`입니다.
 
 ### 셰이더
 

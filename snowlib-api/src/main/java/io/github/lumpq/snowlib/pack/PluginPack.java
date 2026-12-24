@@ -1,8 +1,9 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
-import java.nio.file.Path;
 import org.bukkit.plugin.Plugin;
+
+import java.nio.file.Path;
 
 /**
  * 플러그인이 자기 data folder에 두고 관리하는 리소스팩입니다. 플러그인마다 하나씩 등록할 수 있습니다.

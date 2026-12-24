@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.pack.engine;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+
 import java.util.Map;
 
 /** 착용 모습을 정하는 equipment 정의를 만듦 (1.21.3부터) */

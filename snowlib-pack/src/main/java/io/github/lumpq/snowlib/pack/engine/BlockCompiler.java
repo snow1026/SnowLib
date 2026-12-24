@@ -2,12 +2,8 @@ package io.github.lumpq.snowlib.pack.engine;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+
+import java.util.*;
 
 /** 블록 모델과 바닐라 blockstate를 만듦 */
 final class BlockCompiler {

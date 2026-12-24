@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import org.bukkit.plugin.Plugin;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.bukkit.plugin.Plugin;
 
 /**
  * 바닐라의 코어 셰이더와 후처리 효과를 교체합니다.

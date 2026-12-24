@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.event;
 
 import io.github.lumpq.snowlib.SnowProvider;
-import java.util.function.Consumer;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.Plugin;
+
+import java.util.function.Consumer;
 
 /**
  * listener 클래스를 직접 작성하지 않고 Bukkit 이벤트를 람다로 구독하는 정적 편의 API입니다.

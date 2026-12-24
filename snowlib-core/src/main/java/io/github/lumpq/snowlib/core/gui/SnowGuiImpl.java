@@ -1,7 +1,6 @@
 package io.github.lumpq.snowlib.core.gui;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
-import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.GuiSession;
 import io.github.lumpq.snowlib.gui.SnowGui;

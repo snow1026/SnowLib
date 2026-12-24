@@ -1,0 +1,5 @@
+example:
+  hello: 이 문장은 언어 설정에 따라 바뀝니다
+  sound:
+    chime: 예시 종소리
+    roar: 골렘이 포효함

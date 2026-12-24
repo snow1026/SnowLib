@@ -1,0 +1,3 @@
+subtitle: example.sound.roar
+# 재생할 때마다 둘 중 하나가 무작위로 나옵니다
+alternatives: [example/roar_low]

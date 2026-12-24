@@ -3,13 +3,14 @@ package io.github.lumpq.snowlib.platform.folia;
 import io.github.lumpq.snowlib.platform.paper.PaperScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowExecutor;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 @SuppressWarnings("unused")
 public final class FoliaScheduler extends PaperScheduler {

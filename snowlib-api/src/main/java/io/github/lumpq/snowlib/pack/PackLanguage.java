@@ -1,8 +1,9 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
-import java.util.Map;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Map;
 
 /**
  * 클라이언트 언어 설정에 따라 다르게 보이는 문장을 서버 리소스팩에 추가합니다.

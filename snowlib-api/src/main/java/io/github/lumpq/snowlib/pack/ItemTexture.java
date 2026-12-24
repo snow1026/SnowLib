@@ -1,12 +1,13 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import org.bukkit.Material;
+import org.bukkit.plugin.Plugin;
+
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import org.bukkit.Material;
-import org.bukkit.plugin.Plugin;
 
 /**
  * 아이템의 2D 텍스처 또는 3D 모델입니다. {@code SnowItem.texture(...)}로 아이템에 적용합니다.

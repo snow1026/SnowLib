@@ -3,8 +3,9 @@ package io.github.lumpq.snowlib.registry;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.action.SnowAction;
 import io.github.lumpq.snowlib.action.SnowActionEntry;
-import java.util.List;
 import org.bukkit.plugin.Plugin;
+
+import java.util.List;
 
 /**
  * YAML GUI 또는 코드에서 {@code 이름 인자...} 형식의 action을 등록하고 실행하는 전역 registry입니다.

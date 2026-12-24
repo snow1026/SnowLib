@@ -1,10 +1,11 @@
 package io.github.lumpq.snowlib.pack.engine;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /** 몹 모델의 뼈대. 움직임이 없는 모델은 뼈대가 하나뿐임. 부모는 항상 자식보다 앞에 있음 */
 public record MobRig(List<Bone> bones, Map<String, MobAnimation> animations) {

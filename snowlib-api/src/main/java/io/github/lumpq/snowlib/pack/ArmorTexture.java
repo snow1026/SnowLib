@@ -1,8 +1,9 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
-import java.util.function.Function;
 import org.bukkit.plugin.Plugin;
+
+import java.util.function.Function;
 
 /**
  * 플레이어나 몹이 입었을 때 보이는 갑옷 텍스처입니다. {@code SnowItem.armor(...)}로 적용합니다.

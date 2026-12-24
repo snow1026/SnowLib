@@ -1,0 +1,4 @@
+# 젖은 스펀지의 모양을 바꾸고, 위치마다 두 텍스처와 네 방향을 섞습니다
+blocks: [wet_sponge]
+alternatives: [example/moss_b]
+random-rotation: true

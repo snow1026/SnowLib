@@ -1,0 +1,7 @@
+# 베틀을 얼굴 있는 상자로 바꿉니다. 방향이 있는 블록은 모든 상태를 적어야 합니다
+blocks: [loom]
+states:
+  "facing=north": 0
+  "facing=east": 90
+  "facing=south": 180
+  "facing=west": 270

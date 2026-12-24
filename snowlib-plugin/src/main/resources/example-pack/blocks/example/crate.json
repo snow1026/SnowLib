@@ -1,0 +1,4 @@
+{
+  "parent": "block/orientable",
+  "textures": {"front": "crate_front", "side": "crate_side", "top": "crate_side"}
+}

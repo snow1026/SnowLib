@@ -1,9 +1,5 @@
 package io.github.lumpq.snowlib.pack;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
@@ -11,6 +7,11 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * 폴더의 파일과 플러그인이 등록한 텍스처로 서버 리소스팩을 만드는 서비스입니다.
@@ -227,7 +228,7 @@ public interface SnowPack {
      *
      * @param plugin 소유 플러그인; 이름이 namespace가 됨
      * @param name 플러그인 안에서 고유한 이름
-     * @param source TTF 또는 OTF를 읽을 곳
+     * @param source TTF를 읽을 곳
      * @return 등록된 ID
      * @throws IllegalArgumentException 글꼴 파일이 아니거나 이름에 사용할 수 없는 문자가 있는 경우
      */

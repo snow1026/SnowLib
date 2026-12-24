@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.event;
 
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
+
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Bukkit 이벤트를 람다 handler에 연결하기 위한 설정 builder입니다.

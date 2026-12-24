@@ -3,15 +3,16 @@ package io.github.lumpq.snowlib.pack.engine;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Stream;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /** 폴더 또는 API가 제공한 파일을 버전과 무관한 정의로 바꿈 */
 public final class AssetLoader {
@@ -117,7 +118,7 @@ public final class AssetLoader {
         }
     }
 
-    /** PNG는 글자처럼 쓰는 이미지, TTF와 OTF는 글꼴이 됨 */
+    /** PNG는 글자처럼 쓰는 이미지, TTF는 글꼴이 됨. OTF는 경고하기 위해 읽음 */
     public void fonts(Path root, String namespace) throws IOException {
         Source files = reader(root);
         for (String path : list(root)) {
@@ -326,11 +327,13 @@ public final class AssetLoader {
         attempt(path, () -> {
             byte[] data = require(files, path);
             String head = data.length < 4 ? "" : new String(data, 0, 4, StandardCharsets.ISO_8859_1);
-            if (!Set.of("\0\1\0\0", "OTTO", "true").contains(head)) throw new IOException("TTF 또는 OTF 글꼴이 아닙니다.");
+            if (!Set.of("\0\1\0\0", "true").contains(head)) {
+                throw new IOException("TTF 글꼴이 아닙니다. Minecraft는 OTF를 읽지 못하므로 TTF로 변환하세요.");
+            }
             Map<?, ?> settings = settings(files, stem(path));
             double[] shift = {0, 0};
             if (settings.get("shift") instanceof List<?> list && list.size() == 2) shift = new double[] {decimal(list.get(0), 0), decimal(list.get(1), 0)};
-            input.add(new FontAsset(AssetId.of(namespace, name), head.equals("OTTO") ? ".otf" : ".ttf", data,
+            input.add(new FontAsset(AssetId.of(namespace, name), data,
                     decimal(settings.get("size"), 11), decimal(settings.get("oversample"), 4), shift[0], shift[1], path));
         });
     }

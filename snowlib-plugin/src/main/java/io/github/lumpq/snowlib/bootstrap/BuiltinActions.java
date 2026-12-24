@@ -6,11 +6,12 @@ import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
-import java.util.Locale;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Locale;
 
 /** yml의 actions에서 쓸 수 있는 기본 액션 */
 @SuppressWarnings("unused")

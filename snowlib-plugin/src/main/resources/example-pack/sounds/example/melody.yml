@@ -1,0 +1,2 @@
+# 긴 음악은 stream을 켜야 재생이 끊기지 않습니다
+stream: true

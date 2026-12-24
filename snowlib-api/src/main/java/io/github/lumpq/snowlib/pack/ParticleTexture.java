@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
-import java.util.List;
 import org.bukkit.Particle;
 import org.bukkit.plugin.Plugin;
+
+import java.util.List;
 
 /**
  * 바닐라 파티클의 모습을 바꾸는 이미지 목록입니다. 새 파티클 종류를 추가할 수는 없습니다.

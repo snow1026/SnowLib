@@ -2,12 +2,8 @@ package io.github.lumpq.snowlib.pack.engine;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+
+import java.util.*;
 
 /** 소리, 언어, 글꼴 파일, 파티클, 셰이더를 만듦 */
 final class MediaCompiler {
@@ -70,7 +66,7 @@ final class MediaCompiler {
     private static void fonts(PackInput input, Map<String, byte[]> files) {
         for (FontAsset font : input.fonts().values()) {
             AssetId id = font.id();
-            String file = id.path() + font.extension();
+            String file = id.path() + ".ttf";
             files.put("assets/" + id.namespace() + "/font/" + file, font.data());
             JsonObject ttf = new JsonObject();
             ttf.addProperty("type", "ttf");

@@ -1,0 +1,4 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {"side": "lantern_side", "top": "lantern_top", "bottom": "lantern_top"}
+}

@@ -12,10 +12,12 @@ import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
-import java.util.ArrayList;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
+
+import java.util.ArrayList;
+import java.util.concurrent.Callable;
 
 @SuppressWarnings("unused")
 final class AdminCommand {
@@ -62,7 +64,7 @@ final class AdminCommand {
                             Snow.get().customRegistries().forEach(CustomRegistry::saveAll);
                             ctx.reply("&a저장했습니다.");
                         }))
-                .sub("pack", AdminCommand::pack)
+                .sub("pack", sub -> pack(plugin, sub))
                 .sub("gui", sub -> sub
                         .description("등록된 GUI 열기")
                         .argument(guiKey)
@@ -82,11 +84,25 @@ final class AdminCommand {
                         })));
     }
 
-    private static void pack(Commands command) {
+    private static void pack(Plugin plugin, Commands command) {
         var viewer = Arguments.player("대상").optional();
         var block = Arguments.string("블록").suggests(ctx -> Snow.get().pack().customBlocks().stream().map(CustomBlock::id).toList());
         var amount = Arguments.integer("개수", 1, 64).optional(sender -> 1);
         command.description("서버 리소스팩 관리")
+                .sub("example", sub -> sub
+                        .description("예시 팩 설치. remove로 제거")
+                        .async()
+                        .executes(ctx -> example(ctx, () -> ExamplePack.install(plugin), "설치"))
+                        .sub("remove", remove -> remove
+                                .description("고치지 않은 예시 파일 제거")
+                                .async()
+                                .executes(ctx -> example(ctx, () -> ExamplePack.remove(plugin), "제거"))))
+                .sub("demo", sub -> sub
+                        .description("예시 팩의 기능을 시험하는 메뉴 열기")
+                        .playerOnly()
+                        .executes(ctx -> {
+                            if (!ExampleDemo.open(plugin, ctx.player())) ctx.reply("&c예시 팩이 없습니다. 먼저 /snowlib pack example을 실행하세요.");
+                        }))
                 .sub("block", sub -> sub
                         .description("새 블록 아이템 받기")
                         .playerOnly()
@@ -136,6 +152,22 @@ final class AdminCommand {
                                 ctx.reply("&c" + SnowImpl.get().pack().problem(target));
                             }
                         }));
+    }
+
+    /** 파일을 바꾼 뒤 바로 다시 빌드함 */
+    private static void example(CommandContext ctx, Callable<ExamplePack.Result> action, String verb) {
+        try {
+            ExamplePack.Result result = action.call();
+            ctx.reply("&a예시 파일 " + result.changed() + "개를 " + verb + "했습니다.");
+            if (!result.kept().isEmpty()) ctx.reply("&e내용이 달라 그대로 둔 파일: " + String.join(", ", result.kept()));
+        } catch (Exception e) {
+            ctx.reply("&c예시 팩을 " + verb + "하지 못했습니다: " + e.getMessage());
+            return;
+        }
+        Snow.get().pack().build().whenComplete((result, error) -> {
+            if (error != null) ctx.reply("&c빌드 실패: " + error.getMessage());
+            else report(ctx, result);
+        });
     }
 
     private static void report(CommandContext ctx, PackResult result) {

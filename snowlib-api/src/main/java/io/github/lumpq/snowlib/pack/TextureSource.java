@@ -1,5 +1,8 @@
 package io.github.lumpq.snowlib.pack;
 
+import org.bukkit.plugin.Plugin;
+
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -8,8 +11,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
-import javax.imageio.ImageIO;
-import org.bukkit.plugin.Plugin;
 
 /**
  * 텍스처, 모델, 소리 등 팩에 넣을 파일을 읽는 방법입니다. 팩을 빌드할 때마다 다시 읽으므로 파일을 바꾸면 다음 빌드에 반영됩니다.

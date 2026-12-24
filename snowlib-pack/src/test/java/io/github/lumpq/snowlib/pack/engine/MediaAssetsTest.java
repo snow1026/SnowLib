@@ -1,16 +1,15 @@
 package io.github.lumpq.snowlib.pack.engine;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.pack.PackResult.Kind;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,10 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import javax.imageio.ImageIO;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("SameParameterValue")
 class MediaAssetsTest {
@@ -84,7 +81,7 @@ class MediaAssetsTest {
         write("font/bad.yml", "height: 5\nascent: 9");
         write("font/title.ttf", new byte[] {0, 1, 0, 0, 9});
         write("font/title.yml", "size: 14");
-        write("font/fake.otf", "nope");
+        write("font/real.otf", "OTTO...."); // 클라이언트가 거부하는 형식
         load("gui");
         load("font");
         PackCompiler.Output out = compile("26.4");

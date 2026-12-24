@@ -1,13 +1,14 @@
 package io.github.lumpq.snowlib.nms.v26_3.item;
 
 import io.github.lumpq.snowlib.core.version.item.BaselineItemBridge;
-import java.util.ArrayList;
-import java.util.List;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 import org.bukkit.inventory.meta.components.EquippableComponent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class ItemComponents extends BaselineItemBridge {

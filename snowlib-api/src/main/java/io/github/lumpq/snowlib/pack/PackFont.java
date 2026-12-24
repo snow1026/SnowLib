@@ -4,7 +4,7 @@ import io.github.lumpq.snowlib.SnowProvider;
 import org.bukkit.plugin.Plugin;
 
 /**
- * 서버 리소스팩에 들어 있는 TTF 또는 OTF 글꼴입니다. 글꼴에 없는 글자는 기본 글꼴로 표시됩니다.
+ * 서버 리소스팩에 들어 있는 TTF 글꼴입니다. Minecraft는 OTF를 읽지 못하므로 TTF로 변환해야 합니다. 글꼴에 없는 글자는 기본 글꼴로 표시됩니다.
  *
  * <p>MiniMessage의 {@code <font:namespace:이름>} 태그를 사용하므로 Paper와 Folia에서만 보입니다.
  *

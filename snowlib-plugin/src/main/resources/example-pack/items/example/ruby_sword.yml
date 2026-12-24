@@ -1,0 +1,3 @@
+handheld: true
+# 1.21.3 미만 서버에서는 여기 적은 재료에서만 모양이 바뀝니다
+materials: [paper, diamond_sword]

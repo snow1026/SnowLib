@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.nms.v1_21_r1.item;
 
 import io.github.lumpq.snowlib.core.version.item.BaselineItemBridge;
-import java.util.function.IntSupplier;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.function.IntSupplier;
 
 public final class ItemComponents extends BaselineItemBridge {
     @Override

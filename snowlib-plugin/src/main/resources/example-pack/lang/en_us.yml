@@ -1,0 +1,5 @@
+example:
+  hello: This sentence follows your language setting
+  sound:
+    chime: Example chime
+    roar: Golem roars

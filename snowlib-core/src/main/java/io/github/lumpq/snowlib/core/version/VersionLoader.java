@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.version;
 
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Platform;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;

@@ -7,22 +7,18 @@ import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.pack.SnowPack;
-import io.github.lumpq.snowlib.registry.ActionRegistry;
-import io.github.lumpq.snowlib.registry.CommandRegistry;
-import io.github.lumpq.snowlib.registry.ConfigRegistry;
-import io.github.lumpq.snowlib.registry.CustomRegistry;
-import io.github.lumpq.snowlib.registry.GuiRegistry;
-import io.github.lumpq.snowlib.registry.PlaceholderRegistry;
+import io.github.lumpq.snowlib.registry.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
-import java.util.Collection;
-import java.util.function.Function;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Collection;
+import java.util.function.Function;
 
 /**
  * SnowLibrary의 공개 서비스 진입점입니다.

@@ -1,9 +1,10 @@
 package io.github.lumpq.snowlib.pack;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import org.bukkit.plugin.Plugin;
+
 import java.awt.image.BufferedImage;
 import java.util.Objects;
-import org.bukkit.plugin.Plugin;
 
 /**
  * GUI 창 위에 그리는 배경 이미지입니다. {@code SnowGui.texture(...)}로 적용합니다.

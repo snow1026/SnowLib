@@ -1,13 +1,14 @@
 package io.github.lumpq.snowlib.core.text;
 
 import io.github.lumpq.snowlib.text.LegacyColors;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.command.CommandSender;
+
 import java.lang.reflect.Method;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
-import org.bukkit.command.CommandSender;
 
 /** PlaceholderAPI가 있을 때만 %...% 치환 (리플렉션이라 의존성 없음) */
 public final class PapiBridge {

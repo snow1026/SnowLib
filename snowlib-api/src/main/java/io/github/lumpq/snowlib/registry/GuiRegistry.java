@@ -3,9 +3,10 @@ package io.github.lumpq.snowlib.registry;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.gui.GuiSource;
 import io.github.lumpq.snowlib.gui.SnowGui;
-import java.util.Optional;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Optional;
 
 /**
  * GUI와 YAML 페이지 데이터 공급자를 플러그인 이름 범위로 관리하는 registry입니다.

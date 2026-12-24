@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.core.util;
 
 import io.github.lumpq.snowlib.util.Cooldowns;
+
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;

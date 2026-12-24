@@ -1,13 +1,9 @@
 package io.github.lumpq.snowlib.pack.engine;
 
-import io.github.lumpq.snowlib.pack.PackResult.Kind;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import io.github.lumpq.snowlib.pack.PackResult.Kind;
+
+import java.util.*;
 
 /** 폴더와 API에서 모은 원본. 먼저 들어온 쪽이 우선함 */
 public final class PackInput {

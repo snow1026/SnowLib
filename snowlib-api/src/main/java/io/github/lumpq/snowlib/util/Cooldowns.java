@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.util;
 
 import io.github.lumpq.snowlib.SnowProvider;
+
 import java.time.Duration;
 import java.util.UUID;
 

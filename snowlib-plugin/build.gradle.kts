@@ -51,5 +51,12 @@ tasks {
         val props = mapOf("version" to project.version)
         inputs.properties(props)
         filesMatching("plugin.yml") { expand(props) }
+        // JAR 안의 폴더는 목록을 읽을 수 없으므로 예시 팩의 파일 이름을 적어 둠
+        doLast {
+            val root = destinationDir.resolve("example-pack")
+            val index = root.resolve("index.txt")
+            index.writeText(root.walkTopDown().filter { it.isFile && it != index }
+                .map { it.relativeTo(root).invariantSeparatorsPath }.sorted().joinToString("\n"))
+        }
     }
 }

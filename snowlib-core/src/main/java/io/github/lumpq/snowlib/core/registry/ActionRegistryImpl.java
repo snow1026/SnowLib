@@ -4,9 +4,10 @@ import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.action.SnowAction;
 import io.github.lumpq.snowlib.action.SnowActionEntry;
 import io.github.lumpq.snowlib.registry.ActionRegistry;
+import org.bukkit.plugin.Plugin;
+
 import java.util.Locale;
 import java.util.logging.Level;
-import org.bukkit.plugin.Plugin;
 
 public final class ActionRegistryImpl extends BaseRegistry<SnowActionEntry> implements ActionRegistry {
     public ActionRegistryImpl() {

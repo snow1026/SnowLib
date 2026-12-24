@@ -1,0 +1,4 @@
+name: "<red>루비 광석"
+# 부수면 에메랄드 2개가 나옵니다. self는 자기 자신, none은 없음
+drop: emerald
+amount: 2

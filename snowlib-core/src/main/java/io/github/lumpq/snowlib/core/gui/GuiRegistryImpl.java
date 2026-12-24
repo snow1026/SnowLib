@@ -5,15 +5,12 @@ import io.github.lumpq.snowlib.core.registry.BaseRegistry;
 import io.github.lumpq.snowlib.gui.GuiSource;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.registry.GuiRegistry;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class GuiRegistryImpl extends BaseRegistry<SnowGui> implements GuiRegistry {
     private final Map<String, GuiSource> sources = new ConcurrentHashMap<>();

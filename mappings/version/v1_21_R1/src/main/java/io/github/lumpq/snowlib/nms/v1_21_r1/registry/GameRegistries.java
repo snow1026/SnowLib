@@ -1,13 +1,14 @@
 package io.github.lumpq.snowlib.nms.v1_21_r1.registry;
 
 import io.github.lumpq.snowlib.core.version.registry.RegistryBridge;
+import org.bukkit.Registry;
+import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import org.bukkit.Registry;
-import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
 
 public final class GameRegistries implements RegistryBridge {
     @Override
