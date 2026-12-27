@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.pack;
 
+import io.github.lumpq.snowlib.display.Hud;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
@@ -267,6 +268,18 @@ public interface SnowPack {
      * @throws IllegalArgumentException 언어 코드의 형식이 잘못된 경우
      */
     void registerLanguage(Plugin plugin, String locale, Map<String, String> texts);
+
+    /**
+     * 화면에 그릴 HUD를 등록합니다. 보통 {@link HudLayout}을 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param source HUD의 yml이나 이미지가 든 폴더
+     * @param settings yml과 같은 이름의 설정; {@code null}이면 {@code source}의 yml을 읽음
+     * @return 등록된 HUD; 다음 빌드부터 표시됨
+     * @throws IllegalArgumentException 이름에 사용할 수 없는 문자가 있거나 yml이 아닌 경우
+     */
+    Hud registerHud(Plugin plugin, String name, TextureSource source, Map<String, ?> settings);
 
     /**
      * 셰이더 묶음을 등록합니다. 보통 {@link ShaderPack#builder(Plugin, String)}를 사용하세요.

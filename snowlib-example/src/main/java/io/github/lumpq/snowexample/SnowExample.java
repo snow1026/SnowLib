@@ -7,6 +7,8 @@ import io.github.lumpq.snowlib.content.ItemTrigger;
 import io.github.lumpq.snowlib.data.DataMap;
 import io.github.lumpq.snowlib.event.SnowEvents;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.HudLayout;
+import io.github.lumpq.snowlib.pack.TextureSource;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -17,6 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
+import java.util.Map;
 
 /** SnowLibrary의 기능을 yml과 Java 양쪽으로 써 보는 모의 플러그인 */
 public final class SnowExample extends JavaPlugin {
@@ -33,6 +36,7 @@ public final class SnowExample extends JavaPlugin {
         extend(); // yml이 아래의 효과와 변수를 쓰므로 먼저 등록함
         for (String kind : KINDS) Snow.get().content().define(SnowConfig.of(this, "content/" + kind + ".yml").load(), kind);
         code();
+        energy();
         warps = DataMap.of(this, "warps", Warp.class);
         events();
         ExampleCommands.register(this);
@@ -100,9 +104,22 @@ public final class SnowExample extends JavaPlugin {
                     if (result != Ability.Result.SUCCESS) SnowText.of("<red>쓸 수 없습니다: " + result).actionBar(event.getPlayer());
                 })
                 .build();
-        Snow.get().content().define(this, "recipes", "shock_hammer", java.util.Map.of("type", "shapeless", "ingredients", List.of("iron_block", "stick", "lightning_rod"),
+        Snow.get().content().define(this, "recipes", "shock_hammer", Map.of("type", "shapeless", "ingredients", List.of("iron_block", "stick", "lightning_rod"),
                 "result", "snowexample:shock_hammer"));
         SnowRegistry.actions().register(this, "example-hello", (context, args) -> SnowText.of("<aqua>Java로 추가한 액션입니다: <white>" + SnowText.escape(args)).send(context.player()));
+    }
+
+    /** 리소스팩 이미지로 그리는 HUD를 코드로 만드는 예. 핫바 왼쪽에 마나와 분노, 그 위에 걸린 상태를 표시함 */
+    private void energy() {
+        HudLayout.builder(this, "energy")
+                .images(TextureSource.resource(this, "hud/energy"))
+                .automatic(false)
+                .element("mana", Map.of("type", "bar", "x", -186, "y", -20, "empty", "frame", "full", "mana", "value", "gauge mana"))
+                .element("rage", Map.of("type", "bar", "x", -186, "y", -10, "empty", "frame", "full", "rage", "value", "gauge rage"))
+                .element("mana-text", Map.of("type", "text", "x", -156, "y", -20, "align", "center", "text", "<gauge:mana>"))
+                .element("statuses", Map.of("type", "effects", "x", -186, "y", -48, "source", "statuses", "size", 14, "spacing", 20, "columns", 4,
+                        "images", Map.of("burning", "burning", "bleeding", "bleeding", "stunned", "stunned", "berserk", "berserk", "blessed", "blessed")))
+                .register();
     }
 
     /** 이벤트로 끼어드는 예 */

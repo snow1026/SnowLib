@@ -42,6 +42,32 @@ final class ExamplePack {
         return new Result(changed, kept);
     }
 
+    /**
+     * 예시 HUD를 다른 이름으로 복사함.
+     *
+     * @return 새 yml. 같은 이름의 파일이 이미 있으면 null
+     */
+    static Path createHud(Plugin plugin, String name) throws IOException {
+        String source = "hud/example/status";
+        Path folder = SnowImpl.get().pack().folder("hud");
+        Path file = folder.resolve(name + ".yml");
+        if (Files.exists(file) || Files.exists(folder.resolve(name))) return null;
+        for (String path : index(plugin)) {
+            if (!path.startsWith(source + "/")) continue;
+            Path image = folder.resolve(name + path.substring(source.length()));
+            Files.createDirectories(image.getParent());
+            Files.write(image, read(plugin, path));
+        }
+        String text = new String(read(plugin, source + ".yml"), StandardCharsets.UTF_8)
+                .replaceFirst("(?m)^# 화면 HUD의 예시입니다.*\\R", "# 이미지는 이 파일과 이름이 같은 폴더에 있습니다. PNG를 바꾸거나 요소를 더하고 지워 보세요.\n")
+                .replaceFirst("(?m)^# /snowlib hud create.*\\R", "")
+                .replaceFirst("(?m)^auto: false.*$", "auto: true                           # false면 /snowlib hud show 나 hud 액션으로 켤 때만 표시")
+                .replaceFirst("(?m)^hide: \\[effects].*$", "hide: [health, food, armor, air, effects] # 가릴 바닐라 요소. experience, hotbar 등도 쓸 수 있음");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text);
+        return file;
+    }
+
     static Result remove(Plugin plugin) throws IOException {
         int changed = 0;
         List<String> kept = new ArrayList<>();

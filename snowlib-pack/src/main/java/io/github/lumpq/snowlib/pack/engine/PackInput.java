@@ -21,11 +21,13 @@ public final class PackInput {
     private final Map<AssetId, FontAsset> fonts = new TreeMap<>();
     private final Map<AssetId, ParticleAsset> particles = new TreeMap<>();
     private final Map<AssetId, Map<String, String>> languages = new TreeMap<>();
+    private final Map<AssetId, HudAsset> huds = new TreeMap<>();
     private final List<ShaderAsset> shaders = new ArrayList<>();
     private final Map<String, byte[]> textures = new TreeMap<>();
     private final Map<String, byte[]> raw = new TreeMap<>();
     private final PackReport report;
     private boolean hideFlicker;
+    private String bossbarColor = "yellow";
     private int replaced;
     private int hiddenItems; // 몹의 부분 모델처럼 사용자가 직접 만들지 않은 아이템
 
@@ -71,6 +73,11 @@ public final class PackInput {
     public boolean add(ParticleAsset particle) {
         ParticleAsset old = particles.putIfAbsent(particle.id(), particle);
         return old == null || duplicate(particle.origin(), particle.id(), old.origin());
+    }
+
+    public boolean add(HudAsset hud) {
+        HudAsset old = huds.putIfAbsent(hud.id(), hud);
+        return old == null || duplicate(hud.origin(), hud.id(), old.origin());
     }
 
     public void add(ShaderAsset shader) { shaders.add(shader); }
@@ -162,6 +169,8 @@ public final class PackInput {
 
     public Map<AssetId, Map<String, String>> languages() { return languages; }
 
+    public Map<AssetId, HudAsset> huds() { return huds; }
+
     public List<ShaderAsset> shaders() { return shaders; }
 
     /** 종류별 개수. 0개인 종류는 넣지 않음 */
@@ -175,6 +184,7 @@ public final class PackInput {
         counts.put(Kind.GUI, guis.size());
         counts.put(Kind.ICON, icons.size());
         counts.put(Kind.FONT, fonts.size());
+        counts.put(Kind.HUD, huds.size());
         counts.put(Kind.SOUND, sounds.size());
         counts.put(Kind.LANGUAGE, languages.size());
         counts.put(Kind.PARTICLE, particles.size());
@@ -200,6 +210,11 @@ public final class PackInput {
     public void hideFlicker(boolean value) { hideFlicker = value; }
 
     boolean hideFlicker() { return hideFlicker; }
+
+    /** 화면 위쪽 HUD를 그리는 데 쓰고 막대를 숨길 보스바의 색 */
+    public void bossbarColor(String value) { bossbarColor = value; }
+
+    String bossbarColor() { return bossbarColor; }
 
     public boolean isEmpty() {
         return counts().isEmpty() && textures.isEmpty() && raw.isEmpty();

@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.core.pack;
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.pack.*;
 import io.github.lumpq.snowlib.pack.engine.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -12,6 +13,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
+import org.bukkit.boss.BarColor;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
@@ -63,6 +65,7 @@ public final class SnowPackImpl implements SnowPack {
     private final Map<AssetId, Registered> sounds = new ConcurrentHashMap<>();
     private final Map<AssetId, Registered> icons = new ConcurrentHashMap<>();
     private final Map<AssetId, Registered> fonts = new ConcurrentHashMap<>();
+    private final Map<AssetId, Registered> huds = new ConcurrentHashMap<>();
     private final Map<AssetId, Registered> particles = new ConcurrentHashMap<>();
     private final Map<AssetId, Registered> vanilla = new ConcurrentHashMap<>();
     private final Map<AssetId, Registered> languages = new ConcurrentHashMap<>();
@@ -80,6 +83,8 @@ public final class SnowPackImpl implements SnowPack {
     private volatile Map<AssetId, MobRig> mobRigs = Map.of();
     private volatile Map<AssetId, CustomBlockAsset> builtBlocks = Map.of();
     private volatile Map<AssetId, Integer> builtIcons = Map.of();
+    private volatile Map<Integer, Integer> iconWidths = Map.of();
+    private volatile Map<AssetId, HudView> builtHuds = Map.of();
     private final Object buildLock = new Object(); // 빌드 중에도 메인 스레드가 lock()을 쓸 수 있게 따로 둠
     private volatile Runnable built = () -> {};
     private volatile boolean building; // 첫 빌드를 예약했거나 끝냈음
@@ -108,6 +113,7 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.paths.mobs", "pack/mobs", "몹 모델(bbmodel, JSON)과 바닐라 몹 텍스처를 넣는 폴더")
                 .defaults("pack.paths.armor", "pack/armor", "이름_layer_1.png, 이름_layer_2.png, 이름_wings.png를 넣는 폴더")
                 .defaults("pack.paths.font", "pack/font", "글자처럼 쓰는 PNG(<glyph:이름>)와 TTF 글꼴을 넣는 폴더")
+                .defaults("pack.paths.hud", "pack/hud", "화면에 그릴 HUD의 yml과 PNG를 넣는 폴더")
                 .defaults("pack.paths.sounds", "pack/sounds", "OGG Vorbis 소리를 넣는 폴더")
                 .defaults("pack.paths.lang", "pack/lang", "ko_kr.yml 같은 언어 파일을 넣는 폴더")
                 .defaults("pack.paths.particles", "pack/particles", "파티클 이미지를 넣는 폴더")
@@ -121,6 +127,9 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.custom-blocks.hide-flicker", true,
                         "새 블록의 위아래에 블록을 놓을 때 깜빡이지 않게 함 (먼저 만든 25개까지)",
                         "켜면 같은 음으로 맞춘 보통 노트블록이 레드스톤 신호를 받는 동안 새 블록 모양으로 보임")
+                .defaults("pack.hud.bossbar-color", "yellow",
+                        "anchor: top인 HUD를 그리는 데 쓸 보스바의 색. 이 색의 막대는 보이지 않게 되므로 다른 보스바에 쓰지 않는 색을 고르세요")
+                .defaults("pack.hud.preview", true, "빌드할 때 HUD의 모습을 pack/output/hud에 PNG로 저장")
                 .defaults("pack.merge.plugins", true, "다른 플러그인이 등록한 텍스처와 팩을 포함할지 여부")
                 .defaults("pack.merge.folder", true, "merge 폴더의 팩을 포함할지 여부")
                 .defaults("pack.merge.on-conflict", "priority",
@@ -170,6 +179,11 @@ public final class SnowPackImpl implements SnowPack {
     public void release(Plugin owner) {
         packs.remove(owner);
         for (Map<AssetId, Registered> map : registered()) map.values().removeIf(entry -> entry.owner() == owner);
+        if (owner == plugin || builtHuds.isEmpty()) return;
+        // 팩에는 다음 빌드까지 남지만 화면에서는 바로 지움
+        String namespace = AssetId.of(owner.getName(), "x").namespace();
+        Map<AssetId, HudView> left = new HashMap<>(builtHuds);
+        if (left.keySet().removeIf(id -> id.namespace().equals(namespace))) builtHuds = Map.copyOf(left);
     }
 
     // ---- API ----
@@ -250,6 +264,14 @@ public final class SnowPackImpl implements SnowPack {
     public String registerFont(Plugin owner, String name, TextureSource source) {
         requireExtension(source, ".ttf");
         return register(fonts, owner, name, (loader, id) -> loader.font(source::read, source.path(), id.namespace(), id.path()));
+    }
+
+    @Override
+    public Hud registerHud(Plugin owner, String name, TextureSource source, Map<String, ?> settings) {
+        if (settings == null) requireExtension(source, ".yml");
+        Map<String, ?> copy = settings == null ? null : new LinkedHashMap<>(settings);
+        return new Hud(register(huds, owner, name, (loader, id) ->
+                loader.hud(source::read, source.path(), id.namespace(), id.path(), copy, List.of())));
     }
 
     @Override
@@ -401,6 +423,22 @@ public final class SnowPackImpl implements SnowPack {
     /** 명령어 안내용: 보낼 수 없는 이유. 보낼 수 있으면 null */
     public String problem(Player player) { return delivery.problem(player); }
 
+    /** 마지막 빌드의 HUD. 다시 빌드하기 전에는 같은 객체를 돌려줌 */
+    public Map<AssetId, HudView> huds() { return builtHuds; }
+
+    /** 플레이어의 화면에 최신 팩이 적용되어 있는지 */
+    public boolean applied(Player player) { return delivery.applied(player); }
+
+    /** 글리프 문자가 커서를 움직이는 폭. 글리프가 아니면 null */
+    public Integer iconWidth(int character) { return iconWidths.get(character); }
+
+    /** 위쪽 HUD를 그리는 보스바의 색 */
+    public BarColor bossbarColor() {
+        String name = config.getString("pack.hud.bossbar-color", "yellow").toUpperCase(Locale.ROOT);
+        for (BarColor color : BarColor.values()) if (color.name().equals(name)) return color;
+        return BarColor.YELLOW;
+    }
+
     // ---- 빌드 ----
     public void buildAndLog() {
         build().whenComplete((result, error) -> {
@@ -447,6 +485,8 @@ public final class SnowPackImpl implements SnowPack {
         Map<AssetId, MobRig> newRigs = new HashMap<>();
         Map<AssetId, CustomBlockAsset> newBlocks = new HashMap<>();
         Map<AssetId, Integer> newIcons = new HashMap<>();
+        Map<Integer, Integer> newWidths = new HashMap<>();
+        Map<AssetId, HudView> newHuds = new HashMap<>();
         Map<Path, byte[]> zips = new LinkedHashMap<>();
 
         // 플러그인이 따로 저장하는 팩. 서버 팩에 합치지 않아도 텍스처를 쓸 수 있게 글리프를 기억함
@@ -457,7 +497,7 @@ public final class SnowPackImpl implements SnowPack {
             for (PackTarget target : targets) {
                 Path path = targets.size() == 1 ? pack.output() : pack.output().resolveSibling(
                         pack.output().getFileName().toString().replaceFirst("\\.zip$", "-" + target.version() + ".zip"));
-                zips.put(path, PackZip.zip(compile(bundle, target, report, new LinkedHashSet<>(), newGlyphs, newIcons)));
+                zips.put(path, PackZip.zip(compile(bundle, target, report, new LinkedHashSet<>(), newGlyphs, newIcons, newWidths, newHuds)));
             }
             built.addAll(bundle.input().items().keySet());
             newArmors.addAll(bundle.input().equipment());
@@ -470,7 +510,9 @@ public final class SnowPackImpl implements SnowPack {
         Bundle bundle = serverBundle(report);
         if (!bundle.isEmpty()) {
             for (PackTarget target : targets) {
-                byte[] zip = PackZip.zip(compile(bundle, target, report, conflicts, newGlyphs, newIcons));
+                SortedMap<String, byte[]> contents = compile(bundle, target, report, conflicts, newGlyphs, newIcons, newWidths, newHuds);
+                byte[] zip = PackZip.zip(contents);
+                if (files.isEmpty()) preview(newHuds, contents, output);
                 Path path = output.resolve("SnowPack-" + target.version() + ".zip");
                 zips.put(path, zip);
                 files.add(new PackResult.PackFile(target.version().toString(), path, PackZip.sha1(zip), zip.length));
@@ -498,6 +540,8 @@ public final class SnowPackImpl implements SnowPack {
         newBlocks.keySet().removeIf(id -> lock().knownBlock(id) == null); // 상태가 모자라 만들지 못한 블록
         builtBlocks = Map.copyOf(newBlocks);
         builtIcons = Map.copyOf(newIcons);
+        iconWidths = Map.copyOf(newWidths);
+        builtHuds = Map.copyOf(newHuds);
         glyphs = Map.copyOf(newGlyphs);
         last = result;
         warned.clear();
@@ -507,13 +551,29 @@ public final class SnowPackImpl implements SnowPack {
         return result;
     }
 
+    /** 게임을 켜지 않고도 위치를 볼 수 있게 함. 실패해도 팩에는 영향이 없음 */
+    private void preview(Map<AssetId, HudView> huds, SortedMap<String, byte[]> contents, Path output) {
+        if (huds.isEmpty() || !config.getBoolean("pack.hud.preview", true)) return;
+        huds.forEach((id, view) -> {
+            try {
+                String name = (id.namespace().equals(namespace()) ? "" : id.namespace() + "/") + id.path() + ".png";
+                PackZip.replace(output.resolve("hud").resolve(name), HudPreview.render(view, contents));
+            } catch (IOException | RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "HUD 미리보기를 만들지 못했습니다: " + id, e);
+            }
+        });
+    }
+
     private SortedMap<String, byte[]> compile(Bundle bundle, PackTarget target, PackReport report, Set<String> conflicts,
-                                              Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons) {
+                                              Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons, Map<Integer, Integer> widths, Map<AssetId, HudView> huds) {
+        bundle.input().bossbarColor(bossbarColor().name().toLowerCase(Locale.ROOT));
         bundle.input().hideFlicker(config.getBoolean("pack.custom-blocks.hide-flicker", true));
         PackCompiler.Output compiled = new PackCompiler(bundle.input(), lock(),
                 config.getString("pack.description", ""), SnowPackImpl::isPlainItem).compile(target);
         glyphs.putAll(compiled.glyphs());
         icons.putAll(compiled.icons());
+        widths.putAll(compiled.widths());
+        huds.putAll(compiled.huds());
         SortedMap<String, byte[]> own = compiled.files();
         byte[] metadata = own.remove("pack.mcmeta");
 
@@ -649,7 +709,7 @@ public final class SnowPackImpl implements SnowPack {
 
     // ---- 내부 ----
     private List<Map<AssetId, Registered>> registered() { 
-        return List.of(items, blocks, customBlocks, mobs, armors, guis, sounds, icons, fonts, particles, vanilla, languages, shaders);
+        return List.of(items, blocks, customBlocks, mobs, armors, guis, sounds, icons, fonts, huds, particles, vanilla, languages, shaders);
     }
 
     private String register(Map<AssetId, Registered> map, Plugin owner, String name, BiConsumer<AssetLoader, AssetId> load) {

@@ -74,6 +74,11 @@ final class ExampleMenu {
                     click.close();
                     ExampleChecks.run(plugin, click.player());
                 })
+                .set(SnowGui.slot(5, 6), icon(Material.LAPIS_LAZULI, "마나와 분노 HUD", "왼쪽: 켜기, 오른쪽: 끄기", "핫바 왼쪽에 막대와 상태 아이콘이 보입니다"), click -> {
+                    if (click.isLeft()) Hud.fromId("snowexample:energy").show(click.player());
+                    else Hud.fromId("snowexample:energy").hide(click.player());
+                    click.close();
+                })
                 .set(SnowGui.slot(5, 3), icon(Material.SPYGLASS, "내 정보", "/snowlib inspect"), click -> {
                     click.close();
                     click.player().performCommand("snowlib inspect");

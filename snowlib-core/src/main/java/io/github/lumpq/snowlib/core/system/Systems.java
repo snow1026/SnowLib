@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.data.PlayerData;
 import io.github.lumpq.snowlib.data.SnowDatabase;
+import io.github.lumpq.snowlib.pack.engine.HudPainter;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import io.github.lumpq.snowlib.system.*;
@@ -592,6 +593,9 @@ public final class Systems implements SnowSystems, Listener {
     static String text(Location at) {
         return Objects.requireNonNull(at.getWorld()).getName() + " " + at.getX() + " " + at.getY() + " " + at.getZ() + " " + at.getYaw() + " " + at.getPitch();
     }
+
+    /** HUD에 표시할, 걸려 있는 상태 */
+    public List<HudPainter.Active> shownStatuses(LivingEntity entity) { return enabled ? statuses.shown(entity) : List.of(); }
 
     /** 점검용: 수식과 효과를 실제로 읽어 봄 */
     public void selfTest() {

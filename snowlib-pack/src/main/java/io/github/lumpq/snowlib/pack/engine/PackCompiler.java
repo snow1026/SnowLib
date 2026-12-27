@@ -39,8 +39,10 @@ public final class PackCompiler {
      * @param files zip 안의 경로와 내용
      * @param glyphs GUI ID별 제목 문자
      * @param icons 글리프 ID별 문자
+     * @param widths 글리프 문자별로 커서가 움직이는 폭
+     * @param huds HUD ID별로 화면에 그리는 방법
      */
-    public record Output(SortedMap<String, byte[]> files, Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons) {}
+    public record Output(SortedMap<String, byte[]> files, Map<AssetId, Glyph> glyphs, Map<AssetId, Integer> icons, Map<Integer, Integer> widths, Map<AssetId, HudView> huds) {}
 
     /** @param plainItem 블록이 아닌 일반 아이템 재료인지 확인하는 함수 (1.21.3 미만에서만 사용) */
     public PackCompiler(PackInput input, IdLock ids, String description, Predicate<String> plainItem) {
@@ -62,10 +64,12 @@ public final class PackCompiler {
         JsonArray providers = new JsonArray();
         Map<AssetId, Integer> icons = new TreeMap<>();
         guis(files, glyphs, providers);
-        icons(files, icons, providers);
+        Map<Integer, Integer> widths = new TreeMap<>();
+        icons(files, icons, widths, providers);
+        Map<AssetId, HudView> huds = HudCompiler.compile(input, target, files, providers);
         defaultFont(files, providers);
         raw(files);
-        return new Output(files, glyphs, icons);
+        return new Output(files, glyphs, icons, widths, huds);
     }
 
     private JsonObject metadata(PackTarget target) {
@@ -193,7 +197,7 @@ public final class PackCompiler {
     }
 
     /** 글자처럼 쓰는 이미지. 높이에 맞춰 줄이거나 늘려 그림 */
-    private void icons(Map<String, byte[]> files, Map<AssetId, Integer> icons, JsonArray providers) {
+    private void icons(Map<String, byte[]> files, Map<AssetId, Integer> icons, Map<Integer, Integer> widths, JsonArray providers) {
         for (IconAsset icon : input.icons().values()) {
             try {
                 BufferedImage image = ImageIO.read(new ByteArrayInputStream(icon.texture()));
@@ -206,6 +210,7 @@ public final class PackCompiler {
                 files.put("assets/" + id.namespace() + "/textures/" + texture, icon.texture());
                 providers.add(bitmap(id.namespace() + ":" + texture, icon.height(), icon.ascent(), character));
                 icons.put(id, character);
+                widths.put(character, (int) (0.5 + visibleWidth(image) * ((float) icon.height() / image.getHeight())) + 1);
             } catch (IOException | RuntimeException e) {
                 input.report().warn(icon.origin(), e.getMessage());
             }
@@ -240,7 +245,7 @@ public final class PackCompiler {
     }
 
     /** 클라이언트는 오른쪽 끝의 투명한 열을 글자 폭에서 제외함 */
-    private static int visibleWidth(BufferedImage image) {
+    static int visibleWidth(BufferedImage image) {
         for (int x = image.getWidth() - 1; x >= 0; x--) {
             for (int y = 0; y < image.getHeight(); y++) {
                 if (image.getRGB(x, y) >>> 24 != 0) return x + 1;

@@ -55,7 +55,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 월드와 몹 | 기술·보스바·드롭이 있는 커스텀 몹, 드롭 테이블, 광석 생성, 구역, NPC와 선택지 대화 |
 | 게임 구성 요소 | 수식으로 정하는 능력치·게이지·상태·피해 계산·기술, 레벨과 해금, 무작위 옵션과 장비 칸, 목표, 재화, 그룹, 인스턴스, 순위표 |
 | 편집 | 브라우저에서 아이템·제작법·GUI를 미리 보며 고치는 웹 편집기 |
-| 화면과 연출 | 플레이어별 홀로그램, 보스바·액션바·사이드바 HUD, 시점이 움직이는 컷신 |
+| 화면과 연출 | 플레이어별 홀로그램, 보스바·액션바·사이드바 HUD, 이미지로 그리는 체력 바와 효과 목록, 시점이 움직이는 컷신 |
 | 입력 | 채팅·모루·표지판·Dialog로 글 받기, 여러 값을 받는 폼 |
 | 데이터 저장 | SQLite·MySQL 비동기 저장소, 플레이어 데이터 자동 로드와 저장 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
@@ -234,6 +234,9 @@ String plain = text.plain(player);
 | `<world>` | 플레이어의 현재 월드 이름 |
 | `<x>`, `<y>`, `<z>` | 플레이어의 블록 좌표 |
 | `<ping>` | 플레이어 ping |
+| `<health>`, `<max_health>`, `<absorption>`, `<food>`, `<armor>`, `<level>`, `<exp>`, `<air>` | 플레이어의 상태. `<exp>`와 `<air>`는 0부터 100까지 |
+| `<gamemode>`, `<facing>` | 게임 모드, 바라보는 방향(`n`, `ne`, `e` 등) |
+| `<clock>`, `<day_time>` | 월드의 시각(`06:30`), `day` 또는 `night` |
 | `<glyph:이름>` | 리소스팩의 글자 이미지. 다른 플러그인의 것은 `<glyph:플러그인:이름>` |
 | `<shift:-8>` | 다음 글자를 옆으로 옮김(픽셀, 음수면 왼쪽). 팩에 글리프나 GUI 이미지가 있어야 동작 |
 | `<online>` | 현재 온라인 플레이어 수 |
@@ -422,6 +425,7 @@ plugins/SnowLibrary/pack/
 ├─ mobs/     몹 모델과 바닐라 몹 텍스처
 ├─ gui/      GUI 배경 PNG
 ├─ font/     글자처럼 쓰는 PNG와 TTF 글꼴
+├─ hud/      체력 바, 효과 목록 등 화면에 그릴 HUD
 ├─ sounds/   OGG Vorbis 소리
 ├─ lang/     ko_kr.yml 같은 언어 파일
 ├─ particles/ 파티클 이미지
@@ -460,6 +464,7 @@ plugins/SnowLibrary/pack/
 | `items` | `handheld: true` | 검이나 도구처럼 쥔 모습으로 표시 |
 | `items` | `materials: [diamond_sword]` | 1.21.3 미만에서 이 모양을 쓸 재료 (기본값 `paper`) |
 | `gui` | `x: 0`, `y: 0` | 창 왼쪽 위 모서리 기준 이미지 위치(픽셀) |
+| `hud` | [이미지로 만드는 HUD](#이미지로-만드는-hud) 참고 | yml 하나가 HUD 하나가 됨 |
 | `blocks` | `blocks: [dirt, sand]` | 모양을 바꿀 블록 (기본값 파일 이름) |
 | `blocks` | `alternatives: [ruby_2]` | 위치마다 무작위로 섞을 다른 블록 파일 |
 | `blocks` | `random-rotation: true` | 위치마다 가로 방향을 무작위로 회전 |
@@ -1277,6 +1282,85 @@ boss:
 - `SnowText.actionBar`와 `actionbar` 액션으로 보낸 메시지는 약 2.5초 동안 액션바 HUD가 덮지 않습니다. 다른 플러그인이 직접 보낸 메시지는 덮일 수 있습니다.
 - 사이드바가 보이는 동안 플레이어는 전용 스코어보드를 사용하므로 메인 스코어보드의 팀 색과 목표가 보이지 않습니다. Spigot에서는 줄 오른쪽에 숫자가 보입니다.
 
+### 이미지로 만드는 HUD
+
+체력 바, 배고픔, 게이지, 버프와 디버프 목록을 직접 그린 이미지로 화면의 원하는 자리에 표시합니다. 셰이더를 쓰지 않아 모든 지원 버전에서 같은 파일을 씁니다.
+
+```text
+/snowlib hud create myhud      체력 바와 효과 목록이 있는 HUD를 만들어 바로 적용
+```
+
+`pack/hud/myhud.yml`과 `pack/hud/myhud/*.png`가 생깁니다. 고친 뒤 `/snowlib pack build`를 실행하면 적용되고, 게임을 켜지 않고도 위치를 볼 수 있게 `pack/output/hud/myhud.png`에 미리보기가 저장됩니다. 미리보기에서 바닐라 글꼴과 아이콘은 회색 칸으로 보이고, `when`이 있는 요소는 빠집니다.
+
+```yaml
+# pack/hud/myhud.yml
+anchor: bottom                    # bottom: 아래 가운데 기준, top: 위 가운데 기준
+auto: true                        # false면 hud 액션이나 명령어로 켤 때만
+gamemodes: [survival, adventure]  # worlds, permission, when, priority도 사용 가능
+hide: [health, food, effects]     # 가릴 바닐라 요소
+
+elements:                         # 적은 순서대로 겹쳐 그림
+  health:
+    type: bar
+    at: health                    # 바닐라 체력 자리
+    empty: bar                    # myhud/bar.png
+    full: health
+    trail: lost                   # 깎인 만큼이 천천히 따라 줄어드는 막대
+  mana:
+    type: bar
+    x: -186                       # 가운데에서 왼쪽으로 186
+    y: -20                        # 화면 아래에서 위로 20
+    full: mana
+    value: gauge mana
+  name:
+    type: text
+    x: 0
+    y: -60
+    align: center
+    font: title                   # pack/font/title.ttf. 한글에는 필요함
+    text: "<profile:class>"
+  effects:
+    type: effects
+    x: 100
+    y: -32
+    columns: 5
+    rows: 2
+    buff-background: buff
+    debuff-background: debuff
+```
+
+| `type` | 하는 일 | 설정 |
+| --- | --- | --- |
+| `bar` | 값만큼 채우는 막대 | `full`, `empty`, `trail`, `direction`(`right`, `left`, `up`, `down`), `steps`, `smooth`, `inset: [x, y]` |
+| `icons` | 하트처럼 늘어놓는 이미지 | `full`, `half`, `empty`, `count`, `rows`, `spacing`, `row-spacing`, `per`(하나가 나타내는 값), `direction` |
+| `image` | 이미지 한 장, 움직이는 이미지, 값에 따라 바뀌는 이미지 | `image`, `images` 또는 세로로 이어 붙인 `frames: 4`, `interval`, `value`, `choice`와 `cases` |
+| `text` | 치환자를 쓰는 글 | `text`, `font`, `align`, `shadow` |
+| `effects` | 물약 효과와 상태의 아이콘, 남은 시간, 단계 | `size`, `columns`, `rows`, `spacing`, `show`(`all`, `buff`, `debuff`), `source`(`potions`, `statuses`), `exclude`, `images`, `background`, `time`, `level`, `blink`, `sort` |
+
+- **공통 설정:** `at` 또는 `x`, `y`, `when`(액션의 `if`와 같은 조건), `color`, `scale`. 이미지와 막대, `icons`는 `align`으로 x가 가운데나 오른쪽 끝을 뜻하게 할 수 있습니다.
+- **`at`:** `health`, `food`, `armor`, `air`, `experience`, `hotbar`, `offhand`, `message`. 함께 적은 `x`, `y`만큼 옮깁니다.
+- **`value`:** `health`, `absorption`, `food`, `saturation`, `armor`, `air`, `experience`, `attack`, `mount`, `gauge 이름`, `track 이름`, `cooldown 기술`, `status 상태`, `"<치환자>/100"`, `50%`, `stat.power` 같은 수식. `max`로 최댓값을 따로 적을 수 있습니다.
+- **`hide`:** `health`, `food`, `armor`, `air`, `experience`, `hotbar`, `crosshair`, `mount-health`, `jump-bar`, `locator-bar`, `effects`. `effects`는 HUD가 보이는 플레이어에게만 적용되고, **나머지는 팩에서 지우므로 HUD를 끈 플레이어에게도 보이지 않습니다.** 경험치 레벨의 숫자는 숨길 수 없습니다.
+- **효과 아이콘:** `pack/hud/effects/speed.png`처럼 효과 이름의 PNG를 두면 그 이미지를 쓰고, 없으면 바닐라 이미지를 씁니다. `myhud/effects`에 두면 그 HUD에만 적용됩니다. `statuses` 콘텐츠의 상태는 같은 이름의 이미지가 있을 때만 보이며, `tags`에 `buff`나 `debuff`를 적어 구분합니다.
+- **바닐라 이미지:** `image: minecraft:item/apple`처럼 쓸 수 있습니다. 크기가 다르면 `size: [가로, 세로]`를 적으세요.
+
+```java
+HudLayout.builder(this, "energy")
+        .images(TextureSource.resource(this, "hud/energy"))     // JAR 안의 폴더
+        .element("mana", Map.of("type", "bar", "x", -186, "y", -20, "empty", "frame", "full", "mana", "value", "gauge mana"))
+        .register();
+Hud.fromId("myplugin:energy").hide(player);
+```
+
+알아 둘 점:
+
+- 위치는 화면 가운데를 기준으로만 정할 수 있습니다. 창 크기에 따라 달라지는 왼쪽 끝이나 오른쪽 끝에는 고정할 수 없습니다.
+- 이미지는 가로 256픽셀까지이고, 화면 아래에서 321픽셀보다 위에는 그릴 수 없습니다. 기본 글꼴은 영문, 숫자, 기호만 되고 화면 아래에서 73픽셀까지입니다. TTF를 쓰면 두 제한이 없지만 Spigot에서는 쓸 수 없습니다.
+- `bottom`은 액션바로 그립니다. SnowLibrary로 보낸 액션바 메시지는 HUD와 함께 보이지만, 다른 플러그인이 직접 보낸 메시지는 HUD와 번갈아 보일 수 있습니다.
+- `top`은 노란 보스바로 그리며 노란 막대는 투명해집니다. 다른 색은 `pack.hud.bossbar-color`에서 고르세요. 다른 보스바가 먼저 떠 있으면 그만큼 내려갑니다.
+- 팩을 적용하지 않은 플레이어에게는 표시하지 않습니다. `pack.delivery.enabled: false`로 팩을 직접 배포하면 적용 여부를 알 수 없어 모두에게 표시합니다.
+- 1.21.4 미만에서는 이미지 뒤에 옅은 그림자가 생깁니다.
+
 ## 컷신
 
 원하는 곳에서 `/snowlib cutscene point <이름> [초]`를 실행할 때마다 지금 보는 위치가 장면 끝에 추가됩니다. 초는 앞 위치에서 여기까지 걸리는 시간입니다. `/snowlib cutscene play <장면> [대상]`으로 재생합니다.
@@ -1484,6 +1568,8 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |
 | `/snowlib cutscene point <이름> [초]` | 지금 보는 위치를 컷신에 추가 |
 | `/snowlib cutscene play <장면> [대상]`, `stop [대상]` | 컷신 재생과 멈추기 |
+| `/snowlib hud create <이름>` | 체력 바와 효과 목록이 있는 이미지 HUD를 `pack/hud`에 만들고 적용 |
+| `/snowlib hud show\|hide <HUD> [대상]`, `list` | HUD 켜기와 끄기, 목록 보기 |
 | `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
 | `/snowlib pack block <블록> [개수]` | 새 블록을 설치하는 아이템 받기 |
 | `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |

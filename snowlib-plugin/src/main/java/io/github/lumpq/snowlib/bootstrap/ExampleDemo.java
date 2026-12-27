@@ -64,6 +64,7 @@ final class ExampleDemo {
                 .set(SnowGui.slot(4, 8), icon(Material.BLAZE_POWDER, "파티클", "하트(4프레임)와 음표"), ExampleDemo::particles)
                 .set(SnowGui.slot(5, 2), icon(Material.NAME_TAG, "홀로그램", "앞에 플레이어마다 다른 글을 띄웁니다", "다시 누르면 사라집니다"), click -> hologram(plugin, click))
                 .set(SnowGui.slot(5, 3), icon(Material.PAINTING, "HUD", "왼쪽: 사이드바, 보스바, 액션바 켜기", "오른쪽: 끄기"), ExampleDemo::hud)
+                .set(SnowGui.slot(5, 4), icon(Material.APPLE, "이미지 HUD", "왼쪽: 체력 바, 배고픔, 갑옷, 효과 목록 켜기", "오른쪽: 끄기. 서바이벌에서 보입니다", "맞거나 물약을 마셔 보세요"), ExampleDemo::layout)
                 .set(SnowGui.slot(5, 5), icon(Material.WRITABLE_BOOK, "입력 창", "왼쪽: 자동 선택, 오른쪽: 표지판", "Shift: 채팅"), click -> input(plugin, click))
                 .set(SnowGui.slot(5, 6), icon(Material.KNOWLEDGE_BOOK, "폼", "1.21.7 이상은 한 화면, 그 외에는 채팅으로 묻습니다"), click -> form(plugin, click))
                 .set(SnowGui.slot(5, 8), icon(Material.SPYGLASS, "컷신", "주변을 한 바퀴 도는 시점", "웅크리면 건너뜁니다"), click -> cutscene(plugin, click))
@@ -103,6 +104,15 @@ final class ExampleDemo {
 
     private static void hud(GuiClick click) {
         for (String name : List.of("info", "health", "food")) {
+            Hud hud = Hud.fromId("example/" + name);
+            if (click.type().isRightClick()) hud.hide(click.player());
+            else hud.show(click.player());
+        }
+        click.close();
+    }
+
+    private static void layout(GuiClick click) {
+        for (String name : List.of("status", "top")) {
             Hud hud = Hud.fromId("example/" + name);
             if (click.type().isRightClick()) hud.hide(click.player());
             else hud.show(click.player());

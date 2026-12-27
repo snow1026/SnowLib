@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.plugin.Plugin;
 
@@ -22,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -40,6 +43,7 @@ public final class PackDelivery implements Listener {
     private final Plugin plugin;
     private final Map<String, byte[]> served = new LinkedHashMap<>();
     private final AtomicBoolean failureLogged = new AtomicBoolean();
+    private final Set<UUID> applied = ConcurrentHashMap.newKeySet(); // 최신 팩까지 적용한 플레이어
     private volatile Settings settings = new Settings(false, false, "", 0, "", "", false, "", false);
     private volatile String sha1;
     private HttpServer server;
@@ -75,6 +79,7 @@ public final class PackDelivery implements Listener {
             String next = file == null ? null : file.sha1();
             changed = next != null && !next.equals(sha1);
             sha1 = next;
+            if (changed) applied.clear();
             failureLogged.set(false);
             if (next == null) {
                 served.clear();
@@ -100,9 +105,13 @@ public final class PackDelivery implements Listener {
         String url = url(player, hash);
         String prompt = SnowImpl.get().text(now.prompt()).legacy(player);
         byte[] bytes = HexFormat.of().parseHex(hash);
+        applied.remove(player.getUniqueId()); // 새 팩이 적용될 때까지는 글자가 어긋날 수 있음
         SnowScheduler.of(plugin).runOwned(player, () -> player.addResourcePack(PACK_ID, url, bytes, prompt, now.required()));
         return true;
     }
+
+    /** 직접 배포하지 않으면 알 수 없으므로 적용한 것으로 봄 */
+    boolean applied(Player player) { return !settings.enabled() || applied.contains(player.getUniqueId()); }
 
     /** 보낼 수 없는 이유. 보낼 수 있으면 null */
     synchronized String problem(Player player) {
@@ -158,6 +167,7 @@ public final class PackDelivery implements Listener {
     public void onStatus(PlayerResourcePackStatusEvent event) {
         if (!PACK_ID.equals(event.getID())) return;
         Player player = event.getPlayer();
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) applied.add(player.getUniqueId());
         switch (event.getStatus()) {
             case DECLINED -> { // 클라이언트가 스스로 끊지 않는 경우도 있어 서버에서 확인
                 if (settings.required()) {
@@ -174,6 +184,9 @@ public final class PackDelivery implements Listener {
             default -> { }
         }
     }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) { applied.remove(event.getPlayer().getUniqueId()); }
 
     // ---- 주소 ----
     private String url(Player player, String hash) {

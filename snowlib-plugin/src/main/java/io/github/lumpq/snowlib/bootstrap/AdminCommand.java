@@ -14,6 +14,7 @@ import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
+import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackResult;
@@ -179,6 +180,7 @@ final class AdminCommand {
                 .sub("hologram", sub -> hologram(plugin, sub))
                 .sub("cutscene", sub -> cutscene(plugin, sub))
                 .sub("pack", sub -> pack(plugin, sub))
+                .sub("hud", sub -> hud(plugin, sub))
                 .sub("gui", sub -> sub
                         .description("등록된 GUI 열기")
                         .argument(guiKey)
@@ -496,6 +498,66 @@ final class AdminCommand {
             ItemStack part = item.clone();
             part.setAmount(Math.min(left, item.getMaxStackSize()));
             player.getInventory().addItem(part).values().forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
+        }
+    }
+
+    private static void hud(Plugin plugin, Commands command) {
+        var name = Arguments.string("이름");
+        var id = Arguments.string("HUD").suggests(ctx -> Hud.all().stream().map(Hud::id).toList());
+        var viewer = Arguments.player("대상").optional();
+        command.description("화면 HUD 관리")
+                .sub("create", sub -> sub
+                        .description("체력 바와 효과 목록이 있는 HUD를 만들어 바로 적용. pack/hud에서 고칠 수 있음")
+                        .async()
+                        .argument(name)
+                        .executes(ctx -> {
+                            String value = ctx.get(name).toLowerCase(Locale.ROOT);
+                            if (!value.matches("[a-z0-9_-]+(/[a-z0-9_-]+)*")) {
+                                ctx.reply("&c이름에는 영문, 숫자, _, -, /만 쓸 수 있습니다.");
+                                return;
+                            }
+                            try {
+                                if (ExamplePack.createHud(plugin, value) == null) {
+                                    ctx.reply("&c같은 이름의 파일이 이미 있습니다: pack/hud/" + value);
+                                    return;
+                                }
+                            } catch (IOException e) {
+                                ctx.reply("&c만들지 못했습니다: " + e.getMessage());
+                                return;
+                            }
+                            ctx.reply("&apack/hud/" + value + ".yml 과 이미지를 만들었습니다. &7고친 뒤 /snowlib pack build를 실행하세요.");
+                            Snow.get().pack().build().whenComplete((result, error) -> {
+                                if (error != null) ctx.reply("&c빌드 실패: " + error.getMessage());
+                                else report(ctx, result);
+                            });
+                        }))
+                .sub("list", sub -> sub
+                        .description("등록된 HUD 보기")
+                        .executes(ctx -> {
+                            List<Hud> all = Hud.all();
+                            ctx.reply(all.isEmpty() ? "&7등록된 HUD가 없습니다. /snowlib hud create 이름 으로 만들 수 있습니다." : "&bHUD &f" + String.join("&7, &f", all.stream().map(Hud::id).toList()));
+                        }));
+        for (boolean show : new boolean[] {true, false}) {
+            command.sub(show ? "show" : "hide", sub -> sub
+                    .description(show ? "플레이어에게 표시" : "플레이어에게 표시하지 않기")
+                    .argument(id)
+                    .argument(viewer)
+                    .executes(ctx -> {
+                        Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                        Hud found = Hud.fromId(ctx.get(id));
+                        if (target == null) {
+                            ctx.reply("&c대상을 지정하세요.");
+                        } else if (!Hud.all().contains(found)) {
+                            ctx.reply("&c없는 HUD: " + ctx.get(id));
+                        } else {
+                            if (show) found.show(target);
+                            else found.hide(target);
+                            ctx.reply("&a" + target.getName() + ": " + found.id() + (show ? " 표시" : " 숨김"));
+                            if (show && SnowImpl.get().pack().huds().containsKey(SnowImpl.get().pack().parseId(found.id())) && !SnowImpl.get().pack().applied(target)) {
+                                ctx.reply("&e아직 리소스팩을 적용하지 않아 보이지 않습니다. &7/snowlib pack send");
+                            }
+                        }
+                    }));
         }
     }
 

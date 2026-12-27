@@ -26,7 +26,7 @@ final class MiniMessageLegacy {
             Map.entry("obf", 'k'));
     private static final Set<String> STRIPPED = Set.of(
             "click", "hover", "insertion", "font", "key", "lang", "tr", "translatable", "selector",
-            "sel", "nbt", "transition", "rainbow", "gradient");
+            "sel", "nbt", "transition", "rainbow", "gradient", "shadow");
 
     private MiniMessageLegacy() {}
 

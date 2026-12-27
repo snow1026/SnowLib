@@ -36,7 +36,7 @@ public final class AssetLoader {
 
     // ---- 폴더 ----
     public static final List<String> FOLDERS = List.of(
-            "items", "blocks", "custom-blocks", "mobs", "armor", "gui", "font", "sounds", "lang", "particles", "vanilla", "shaders");
+            "items", "blocks", "custom-blocks", "mobs", "armor", "gui", "font", "hud", "sounds", "lang", "particles", "vanilla", "shaders");
 
     /** 종류별 폴더 하나를 읽음. 폴더가 없으면 건너뜀 */
     public void folder(String kind, Path root, String namespace) throws IOException {
@@ -48,6 +48,7 @@ public final class AssetLoader {
             case "armor" -> armor(root, namespace);
             case "gui" -> guis(root, namespace);
             case "font" -> fonts(root, namespace);
+            case "hud" -> huds(root, namespace);
             case "sounds" -> sounds(root, namespace);
             case "lang" -> languages(root, namespace);
             case "particles" -> particles(root, namespace);
@@ -125,6 +126,15 @@ public final class AssetLoader {
         for (String path : list(root)) {
             if (hasExtension(path, ".png")) icon(files, path, namespace, stem(path), null, null);
             else if (hasExtension(path, ".ttf") || hasExtension(path, ".otf")) font(files, path, namespace, stem(path));
+        }
+    }
+
+    /** yml 하나가 HUD 하나가 됨. PNG는 yml에서 이름으로 가리킴 */
+    public void huds(Path root, String namespace) throws IOException {
+        Source files = reader(root);
+        List<String> all = list(root);
+        for (String path : all) {
+            if (hasExtension(path, ".yml")) hud(files, path, namespace, stem(path), null, all);
         }
     }
 
@@ -336,6 +346,41 @@ public final class AssetLoader {
             if (settings.get("shift") instanceof List<?> list && list.size() == 2) shift = new double[] {decimal(list.get(0), 0), decimal(list.get(1), 0)};
             input.add(new FontAsset(AssetId.of(namespace, name), data,
                     decimal(settings.get("size"), 11), decimal(settings.get("oversample"), 4), shift[0], shift[1], path));
+        });
+    }
+
+    /**
+     * 이미지는 HUD와 이름이 같은 폴더, 같은 폴더, 맨 위 폴더 순서로 찾음.
+     *
+     * @param settings null이면 path의 yml을 읽음
+     * @param all 들어 있는 파일 목록. 알 수 없으면 빈 목록이며, 이때 effects 폴더의 이미지는 yml에 적어야 함
+     */
+    public void hud(Source files, String path, String namespace, String name, Map<?, ?> settings, List<String> all) {
+        attempt(path, () -> {
+            String stem = hasExtension(path, ".yml") ? stem(path) : path;
+            if (settings == null) require(files, path);
+            String folder = stem.substring(0, stem.lastIndexOf('/') + 1);
+            Set<String> places = new LinkedHashSet<>(List.of(stem + "/", folder, ""));
+            Set<String> effects = new TreeSet<>();
+            for (String file : all) {
+                for (String place : places) {
+                    String prefix = place + "effects/";
+                    if (file.startsWith(prefix) && hasExtension(file, ".png") && file.indexOf('/', prefix.length()) < 0) effects.add(stem(file.substring(prefix.length())));
+                }
+            }
+            input.add(new HudAsset(AssetId.of(namespace, name), settings != null ? settings : settings(files, stem), new HudAsset.Images() {
+                @Override
+                public byte[] read(String image) throws IOException {
+                    for (String place : places) {
+                        byte[] data = files.read(place + image + (hasExtension(image, ".png") ? "" : ".png"));
+                        if (data != null) return data;
+                    }
+                    return null;
+                }
+
+                @Override
+                public Set<String> effects() { return effects; }
+            }, path));
         });
     }
 

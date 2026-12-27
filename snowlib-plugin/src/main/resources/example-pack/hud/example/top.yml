@@ -1,0 +1,24 @@
+# 화면 위쪽에 그리는 예시. 이미지는 top/ 폴더에 있습니다.
+anchor: top
+auto: false
+elements:
+  panel:
+    type: image
+    image: panel
+    x: 0
+    y: 2
+    align: center
+  time:
+    type: image
+    x: -56
+    y: 6
+    choice: "<day_time>"             # 치환자의 결과에 맞는 이미지를 고름
+    cases:
+      day: clock_day
+      night: clock_night
+  position:
+    type: text
+    x: 4
+    y: 6
+    align: center
+    text: "<gray><x> <y> <z>"

@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.system;
 
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
+import io.github.lumpq.snowlib.pack.engine.HudPainter;
 import io.github.lumpq.snowlib.system.*;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -182,6 +183,20 @@ final class Statuses implements Listener {
                     .replace("<time>", active.until == Long.MAX_VALUE ? "∞" : String.valueOf((active.until - System.currentTimeMillis() + 999) / 1000)));
         });
         return text.toString();
+    }
+
+    List<HudPainter.Active> shown(LivingEntity entity) {
+        Systems.Body body = systems.peek(entity);
+        if (body == null || body.statuses.isEmpty()) return List.of();
+        List<HudPainter.Active> result = new ArrayList<>();
+        for (Active active : body.statuses.values()) {
+            Definition status = store.get(active.id);
+            if (status == null) continue;
+            String path = active.id.substring(active.id.indexOf(':') + 1);
+            result.add(new HudPainter.Active(List.of(active.id, path, path.substring(path.lastIndexOf('/') + 1)), status.tags().contains("buff") ? 0 : status.tags().contains("debuff") ? 1 : 2,
+                    active.stacks, active.until == Long.MAX_VALUE ? Double.POSITIVE_INFINITY : Math.max(0, active.until - System.currentTimeMillis()) / 1000.0));
+        }
+        return result;
     }
 
     // ---- 저장 ----

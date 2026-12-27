@@ -23,6 +23,8 @@ import java.util.List;
  * <p>보스바는 조건에 맞는 것을 모두 표시하고, 액션바와 사이드바는 우선순위가 가장 높은 하나만 표시합니다.
  * 리소스팩의 글리프와 글꼴도 쓸 수 있습니다. Folia는 스코어보드를 지원하지 않아 사이드바가 표시되지 않습니다.
  *
+ * <p>체력 바처럼 이미지를 원하는 자리에 그리는 HUD는 {@link io.github.lumpq.snowlib.pack.HudLayout}이나 {@code pack/hud} 폴더로 만들며, 켜고 끄는 방법은 같습니다.
+ *
  * @param id {@code namespace:path} 형식의 ID
  */
 @SuppressWarnings("unused")

@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** 어디서나 쓸 수 있는 기본 치환자: &lt;player&gt;, &lt;uuid&gt;, &lt;world&gt;, &lt;x&gt;, &lt;y&gt;, &lt;z&gt;, &lt;ping&gt;, &lt;online&gt;, &lt;max_players&gt; 등 */
@@ -34,6 +35,14 @@ final class BuiltinPlaceholders {
         SnowRegistry.registerPlaceholder(plugin, "armor", (sender, args) -> sender instanceof Player p ? whole(attribute(p, "armor", 0)) : "");
         SnowRegistry.registerPlaceholder(plugin, "level", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getLevel()) : "");
         SnowRegistry.registerPlaceholder(plugin, "exp", (sender, args) -> sender instanceof Player p ? String.valueOf((int) (p.getExp() * 100)) : "");
+        SnowRegistry.registerPlaceholder(plugin, "absorption", (sender, args) -> sender instanceof Player p ? whole(p.getAbsorptionAmount()) : "");
+        SnowRegistry.registerPlaceholder(plugin, "air", (sender, args) -> sender instanceof Player p ? String.valueOf(Math.clamp(p.getRemainingAir() * 100L / Math.max(1, p.getMaximumAir()), 0, 100)) : "");
+        SnowRegistry.registerPlaceholder(plugin, "gamemode", (sender, args) -> sender instanceof Player p ? p.getGameMode().name().toLowerCase(Locale.ROOT) : "");
+        // day 또는 night, 그리고 게임 안의 시각
+        SnowRegistry.registerPlaceholder(plugin, "day_time", (sender, args) -> sender instanceof Player p ? p.getWorld().getTime() < 13000 ? "day" : "night" : "");
+        SnowRegistry.registerPlaceholder(plugin, "clock", (sender, args) -> sender instanceof Player p ? clock(p.getWorld().getTime()) : "");
+        // n, ne, e, se, s, sw, w, nw
+        SnowRegistry.registerPlaceholder(plugin, "facing", (sender, args) -> sender instanceof Player p ? FACING.get(Math.floorMod(Math.round(p.getLocation().getYaw() / 45), 8)) : "");
         // <bar:health:10:■:□>: 값의 비율만큼 앞의 글자로 채움. 글자 대신 @이름을 적으면 글리프
         SnowRegistry.placeholders().registerRaw(plugin, "bar", (sender, args) -> sender instanceof Player p && args.size() == 4 ? bar(p, args) : "");
         // <var:이름>, <var:이름:기본값>: set과 add 액션으로 바꾼 값
@@ -51,6 +60,13 @@ final class BuiltinPlaceholders {
         // <shift:-8>: 다음 글자를 옆으로 옮김
         SnowRegistry.placeholders().registerRaw(plugin, "shift", (sender, args) ->
                 args.isEmpty() ? "" : SnowImpl.get().pack().shift(Math.clamp(Integer.parseInt(args.getFirst()), -1024, 1024)));
+    }
+
+    private static final List<String> FACING = List.of("s", "sw", "w", "nw", "n", "ne", "e", "se");
+
+    private static String clock(long time) {
+        long minutes = (time + 6000) % 24000 * 60 / 1000;
+        return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
     }
 
     private static String bar(Player player, List<String> args) {

@@ -126,6 +126,7 @@ public final class ContentImpl implements SnowContent {
         pack.onBuilt(() -> {
             recipeBook.ready();
             ores.retry();
+            hudScreens.rebuilt();
         });
     }
 
@@ -534,9 +535,14 @@ public final class ContentImpl implements SnowContent {
     public void showHud(Hud hud, Player player, boolean visible) { hudScreens.show(hud.id(), player, visible); }
 
     @Override
-    public List<Hud> huds() { return sorted(huds, Hud::new); }
+    public List<Hud> huds() {
+        Set<String> ids = new TreeSet<>(huds.keySet());
+        ids.addAll(hudScreens.overlayIds());
+        return ids.stream().map(Hud::new).toList();
+    }
 
-    public void pauseActionBar(Player player) { hudScreens.pauseActionBar(player); }
+    /** 액션바 메시지를 HUD와 함께 그렸으면 true. false면 직접 보내야 함 */
+    public boolean showMessage(Player player, String mini) { return hudScreens.message(player, mini); }
 
     @Override
     public Cutscene registerCutscene(Plugin plugin, String name, Cutscene.Definition definition) {

@@ -2,6 +2,7 @@ package io.github.lumpq.snowexample;
 
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.data.BlockData;
+import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -146,6 +147,7 @@ final class ExampleChecks {
             return plugin.warps().get("__check").orElseThrow().y() == 2 && plugin.warps().remove("__check").isPresent();
         });
         check("치환자", () -> SnowText.of("<stat:power> <gauge_max:mana> <formula:1 + 1>").plain(player).endsWith(" 2"));
+        check("이미지 HUD", () -> Hud.all().contains(Hud.fromId("snowexample:energy")));
         check("항목 이름", () -> SnowText.of(gold.displayName()).plain().equals("골드") && Ability.fromId("shockwave").exists() && !Ability.fromId("없는기술").exists());
     }
 }

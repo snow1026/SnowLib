@@ -34,6 +34,8 @@ public record PackResult(Instant time, List<PackFile> files, Map<Kind, Integer> 
         ICON("글리프"),
         /** 글꼴 파일 */
         FONT("글꼴"),
+        /** 화면에 그리는 HUD */
+        HUD("HUD"),
         /** 소리 */
         SOUND("소리"),
         /** 언어 파일 */

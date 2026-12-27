@@ -12,6 +12,7 @@ import io.github.lumpq.snowlib.core.version.inventory.NoopInventoryBridge;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.PackResult;
+import io.github.lumpq.snowlib.pack.engine.HudView;
 import io.github.lumpq.snowlib.pack.engine.NoteState;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -176,6 +177,13 @@ final class Diagnostics {
         check("보스바와 사이드바", () -> {
             if (snow.textAdapter().sidebar("check") == null) return "보스바만 지원 (이 서버는 스코어보드를 지원하지 않음)";
             return "HUD " + snow.content().huds().size() + "개";
+        });
+        check("이미지 HUD", () -> {
+            HudView.Line line = new HudView.Line(true);
+            line.center("check", 30);
+            require(snow.textAdapter().plain(line.finish()).contains("check"), "글을 만들 수 없습니다");
+            if (snow.pack().huds().isEmpty()) throw new Skip("pack/hud에 만든 HUD가 없음");
+            return snow.pack().huds().size() + "개, 보스바 색 " + snow.pack().bossbarColor().name().toLowerCase(java.util.Locale.ROOT);
         });
         check("입력 창", () -> snow.adapter().forms() == null ? "모루, 표지판, 채팅 (Dialog는 Paper 1.21.7부터)" : "Dialog, 모루, 표지판, 채팅");
         check("PlaceholderAPI", () -> {

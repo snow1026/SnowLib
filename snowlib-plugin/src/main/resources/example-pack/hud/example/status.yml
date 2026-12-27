@@ -1,0 +1,80 @@
+# 화면 HUD의 예시입니다. 이미지는 이 파일과 이름이 같은 폴더(status/)에 있습니다.
+# /snowlib hud create 이름  → 이 예시를 복사해 새 HUD를 만듭니다.
+# 고친 뒤 /snowlib pack build 를 실행하면 적용되고, pack/output/hud 에 미리보기 그림이 저장됩니다.
+anchor: bottom                       # bottom: 화면 아래 가운데 기준, top: 화면 위 가운데 기준
+auto: false                          # true면 모두에게 표시. false면 /snowlib hud show 나 hud 액션으로 켤 때만
+gamemodes: [survival, adventure]
+hide: [effects]                      # 가릴 바닐라 요소: health, food, armor, air, experience, hotbar, effects 등
+
+elements:
+  health:
+    type: bar
+    at: health                       # 바닐라 체력이 있는 자리. x, y를 함께 적으면 거기서 옮김
+    empty: bar
+    full: health
+    trail: lost                      # 깎인 만큼이 천천히 뒤따라 줄어듦
+  health-low:                        # 체력이 30% 이하일 때 위에 겹쳐 그림
+    when: "<health> <= 6"
+    type: bar
+    at: health
+    empty: bar
+    full: health_low
+  shield:
+    when: "<absorption> > 0"
+    type: bar
+    at: health
+    x: 2
+    y: 2
+    full: shield
+    value: absorption
+  health-text:
+    type: text
+    at: health
+    x: 40
+    y: 1
+    align: center
+    text: "<health>/<max_health>"
+
+  food:
+    type: bar
+    at: food
+    empty: bar
+    full: food
+    direction: left                  # 오른쪽 끝에서 왼쪽으로 채움
+
+  armor:
+    type: icons                      # 같은 이미지를 여러 개 늘어놓음
+    at: armor
+    y: -1
+    full: armor
+    half: armor_half
+    empty: armor_empty
+    spacing: 8
+
+  air:
+    when: "<air> < 100"
+    type: image
+    at: air
+    x: 72
+    image: bubble
+    frames: 4                        # 세로로 이어 붙인 4장면을 차례로 표시
+    interval: 0.2s
+  air-text:
+    when: "<air> < 100"
+    type: text
+    at: air
+    x: 68
+    y: 1
+    align: right
+    text: "<aqua><air>%"
+
+  effects:                           # 걸려 있는 효과와 남은 시간
+    type: effects
+    x: 100
+    y: -32
+    columns: 5
+    rows: 2
+    size: 16
+    spacing: 21
+    buff-background: buff
+    debuff-background: debuff

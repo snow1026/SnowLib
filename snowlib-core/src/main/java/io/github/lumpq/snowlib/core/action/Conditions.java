@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
@@ -27,6 +28,7 @@ public final class Conditions {
     /** 치환자에도 &lt;와 &gt;가 있으므로 앞뒤에 공백이 있는 것만 비교로 봄 */
     private static final Pattern COMPARE = Pattern.compile("^(.*?)\\s(>=|<=|==|!=|>|<)\\s(.*)$");
     private static final Map<String, CooldownsImpl> COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private Conditions() {}
 
@@ -53,7 +55,8 @@ public final class Conditions {
             String[] part = resolve(text, context).split("\\s+");
             return keyword(part, context);
         } catch (RuntimeException e) {
-            context.owner().getLogger().warning("조건을 읽을 수 없습니다: " + text + " (" + e.getMessage() + ")");
+            // HUD처럼 계속 확인하는 곳에서 콘솔이 넘치지 않게 같은 조건은 한 번만 알림
+            if (WARNED.size() < 1000 && WARNED.add(text)) context.owner().getLogger().warning("조건을 읽을 수 없습니다: " + text + " (" + e.getMessage() + ")");
             return false;
         }
     }
