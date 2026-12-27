@@ -18,6 +18,12 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 - [아이템](#아이템)
 - [GUI](#gui)
 - [리소스팩](#리소스팩)
+- [커스텀 콘텐츠](#커스텀-콘텐츠)
+- [홀로그램](#홀로그램)
+- [HUD](#hud)
+- [컷신](#컷신)
+- [입력 창과 폼](#입력-창과-폼)
+- [데이터 저장소](#데이터-저장소)
 - [레지스트리와 영속 저장](#레지스트리와-영속-저장)
 - [이벤트와 스케줄러](#이벤트와-스케줄러)
 - [쿨다운](#쿨다운)
@@ -36,7 +42,11 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 아이템 | 이름·lore·인챈트·속성·PDC·포션·가죽 색·머리 텍스처 등의 빌더 |
 | GUI | 슬롯 레이아웃, 패턴, 페이지, 동적 아이템, 클릭 처리, 이동, 주기적 갱신, YAML 정의 |
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
-| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 애니메이션, 새 블록 추가, GUI 배경, 글리프, 소리, 언어, 셰이더 |
+| 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 애니메이션, 새 블록 추가, GUI 배경, 글리프, 소리, 언어, 셰이더. 새 블록의 단단함·도구·빛, 몹의 부위별 피해 |
+| 커스텀 콘텐츠 | 동작이 있는 아이템, 커스텀 아이템 제작법, 앉을 수 있는 가구를 YAML이나 코드로 정의 |
+| 화면과 연출 | 플레이어별 홀로그램, 보스바·액션바·사이드바 HUD, 시점이 움직이는 컷신 |
+| 입력 | 채팅·모루·표지판·Dialog로 글 받기, 여러 값을 받는 폼 |
+| 데이터 저장 | SQLite·MySQL 비동기 저장소, 플레이어 데이터 자동 로드와 저장 |
 | 실행 | 전역·비동기·리전·엔티티 단위 실행 추상화와 이벤트 람다 구독 |
 | 버전 호환 | 서버 버전 비교, 소리·속성 이름 조회, 버전별 아이템 기능 자동 처리 |
 
@@ -68,6 +78,8 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `customModelData`의 여러 값 | 1.21.4 이상 | 첫 값만 정수로 적용 |
 | `customModelDataStrings` | 1.21.4 이상 | 무시 |
 | `GuiSession.title`로 열린 창의 제목 변경 | Paper·Folia, 또는 26.1 이상 | 변화 없음 |
+| `SnowInput`, `SnowForm`의 Dialog 화면 | Paper·Folia 1.21.7 이상 | 모루 또는 채팅으로 입력 |
+| 사이드바 HUD | Paper·Spigot | Folia는 스코어보드를 지원하지 않아 표시하지 않음 |
 | click·hover·gradient·font·lang 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
 
 ## 프로젝트 모듈
@@ -79,6 +91,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `snowlib-core` | 명령어, 설정, GUI, 아이템, 레지스트리 등 플랫폼 공통 구현 |
 | `snowlib-plugin` | 서버에 설치하는 `SnowLibrary` 플러그인; 공개 API와 플랫폼 구현을 단일 shaded JAR로 묶음 |
 | `mappings:platform:paper` | Paper 명령·텍스트·스케줄러 어댑터 |
+| `mappings:platform:paper-dialog` | Paper 1.21.7 이상의 Dialog 화면 |
 | `mappings:platform:spigot` | Spigot 명령·텍스트·스케줄러 어댑터 |
 | `mappings:platform:folia` | Folia 리전·엔티티 스케줄러 어댑터 |
 | `mappings:version:*` | Minecraft 버전별 아이템·registry·인벤토리 구현 |
@@ -99,7 +112,7 @@ Windows PowerShell에서는 다음 명령을 사용합니다.
 .\gradlew.bat build
 ```
 
-빌드 결과 `build/libs/SnowLibrary-1.0.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+빌드 결과 `build/libs/SnowLibrary-1.0.1.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
 
 ## 다른 플러그인에서 API 사용
 
@@ -120,7 +133,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:snowlib-api:1.0.0")
+    compileOnly("io.github.snow1026:snowlib-api:1.0.1")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -365,6 +378,13 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 | `actionbar` | `actionbar <yellow>알림` | 플레이어 action bar 전송 |
 | `title` | `title 제목\|부제목` | 플레이어 제목 전송; 부제목은 생략 가능 |
 | `sound` | `sound ui.button.click [volume] [pitch]` | 플레이어 위치에서 소리 재생. `snowlib:boss.roar`처럼 리소스팩의 소리도 가능 |
+| `give` | `give snowlib:ruby 3` | 커스텀 아이템, 새 블록, 가구나 바닐라 아이템을 줌 |
+| `heal` | `heal 6` | 체력 회복 (음수면 감소) |
+| `effect` | `effect speed 10 2` | 효과를 초 단위 시간과 단계로 적용 |
+| `launch` | `launch 1.5` | 바라보는 방향으로 날려 보냄 |
+| `hud` | `hud show status` / `hud hide status` | HUD를 표시하거나 숨김 |
+| `cutscene` | `cutscene intro` | 컷신 재생 |
+| `mob-animation` | `mob-animation boss roar` | 64블록 안에서 `boss` 스코어보드 태그가 있는 몹 모델의 움직임 재생 |
 | `command` | `command spawn` | 플레이어 권한으로 명령 실행; 앞의 `/`는 선택 |
 | `console` | `console say <player> joined` | console sender로 명령을 예약 실행 |
 
@@ -400,8 +420,8 @@ plugins/SnowLibrary/pack/
 
 | 명령 | 설명 |
 | --- | --- |
-| `/snowlib pack example` | 예시 파일을 `pack` 폴더에 복사하고 빌드 |
-| `/snowlib pack demo` | 아이템, 갑옷, 새 블록, 몹, 소리 등을 하나씩 눌러 보는 메뉴 |
+| `/snowlib pack example` | 예시 파일을 `pack`과 `content` 폴더에 복사하고 빌드 |
+| `/snowlib pack demo` | 아이템, 제작법, 가구, 갑옷, 새 블록, 몹, 소리, 홀로그램, HUD, 입력 창, 컷신 등을 하나씩 눌러 보는 메뉴 |
 | `/snowlib pack example remove` | 예시 파일을 지우고 다시 빌드. 직접 고친 파일은 남김 |
 
 예시 팩은 스펀지, 젖은 스펀지, 죽은 관 산호 블록, 베틀, 슬라임, 해, 케밥 그림, 하트·음표 파티클, 슬라임이 뛰는 소리의 바닐라 모습도 바꿉니다. 운영 중인 서버보다는 테스트 서버에 설치하세요. 원본은 [`snowlib-plugin/src/main/resources/example-pack`](snowlib-plugin/src/main/resources/example-pack)에 있습니다.
@@ -465,9 +485,17 @@ BlockTexture.builder(this, "ruby_block")
 
 ```yaml
 name: "<red>루비 광석"
-drop: diamond          # self(기본값): 자기 자신, none: 없음
+drop: snowlib:ruby     # diamond 같은 바닐라 아이템이나 커스텀 아이템. self(기본값): 자기 자신, none: 없음
 amount: 2
 random-rotation: true
+hardness: 3            # 바닐라 기준. 돌 1.5, 다이아몬드 광석 3, 흑요석 50
+tool: pickaxe          # 빨리 캐는 도구: pickaxe, axe, shovel, hoe 또는 재료 이름. 목록도 가능
+require-tool: true     # 위 도구로 캐야만 드롭됨
+tool-tier: iron        # 이 등급 이상이어야 드롭됨 (require-tool 포함)
+light: 15              # 밝기 0-15
+actions:               # right-click, place, break
+  right-click:
+    - message <red>반짝이는 광석입니다
 ```
 
 ```java
@@ -477,11 +505,14 @@ ruby.place(block);
 boolean isRuby = ruby.equals(CustomBlock.at(block));
 ```
 
+`CustomBlockPlaceEvent`, `CustomBlockBreakEvent`(드롭 변경 가능), `CustomBlockInteractEvent`로 설치, 파괴, 오른쪽 클릭을 처리하거나 취소할 수 있습니다.
+
 노트블록의 상태 중 바닐라에서 몹 머리를 올렸을 때만 쓰이는 350개를 빌려 표시합니다. 보통의 노트블록은 그대로 조율하고 연주할 수 있습니다.
 
 - 위아래에 블록을 놓으면 클라이언트가 노트블록의 악기를 바꿔 그려 잠깐 깜빡입니다. `pack.custom-blocks.hide-flicker`(기본값 `true`)가 먼저 만든 25개의 깜빡임을 없앱니다. 대신 높은 음(24부터 차례로)으로 맞춘 보통 노트블록이 레드스톤 신호를 받는 동안 새 블록 모양으로 보일 수 있습니다. 노트블록 음악이 많은 서버에서는 `false`로 바꾸세요.
 - 서버 전체에서 350개까지 만들 수 있고, 지운 블록의 번호도 `ids.lock.yml`에 남습니다.
-- 단단함, 부수는 소리와 어울리는 도구는 노트블록과 같습니다. 피스톤으로 밀 수 없습니다.
+- `hardness`와 `tool`을 적지 않으면 노트블록과 같습니다. 부수는 소리와 폭발 저항은 항상 노트블록과 같고, 피스톤으로 밀 수 없습니다.
+- `light`는 블록에 붙은 빈칸에 보이지 않는 빛 블록(`minecraft:light`)을 놓아 밝힙니다. 사방이 막힌 블록은 빛나지 않습니다.
 - 블록의 종류는 청크에 저장됩니다. WorldEdit처럼 블록 상태만 복사하면 모양은 같지만 새 블록으로 취급되지 않습니다.
 - 노트블록 위에 몹 머리를 올리는 장식은 새 블록의 모양으로 보일 수 있습니다.
 
@@ -514,10 +545,22 @@ bbmodel에 애니메이션이 있으면 뼈대(그룹)별로 나눠 재생합니
 | `idle` | 서 있을 때 |
 | `walk` | 움직일 때 |
 | `attack` | 공격할 때 |
+| `shoot` | 화살 등을 쏠 때. 없으면 `attack` |
 | `hurt` | 맞았을 때 |
+| `spawn` | `apply`로 모델을 처음 적용할 때 |
+| `death` | 죽을 때. 몹이 사라진 뒤에도 끝까지 재생 |
 | 그 외 | `MobTexture.play(entity, "roar")`로 직접 재생, `MobTexture.stop(entity)`로 중지 |
 
 회전, 이동, 크기와 linear·catmullrom·step 보간을 지원합니다. bezier는 직선으로 재생하고, `math.sin(...)` 같은 수식은 경고 후 0으로 처리합니다.
+
+**부위별 피해**: bbmodel에서 이름이 `hitbox_`로 시작하는 그룹을 만들고 맞는 부분을 큐브로 감싸면 보이지 않는 히트박스가 되어 뼈대를 따라 움직입니다. 피해 배율은 같은 이름의 yml에 적습니다. 예를 들어 `mobs/golem.yml`은 다음과 같습니다.
+
+```yaml
+parts:
+  head: 2      # hitbox_head 그룹을 맞히면 피해 2배
+```
+
+근접 공격과 화살에 적용됩니다. `MobPartDamageEvent`에서 맞은 부위를 확인하고 피해를 바꿀 수 있습니다. 몹의 판정 상자 밖으로 나온 히트박스도 맞지만, 이곳에 맞은 화살의 물약 효과와 밀치기는 적용되지 않습니다. 큐브 자체의 회전은 무시하고 똑바로 선 상자로 처리합니다.
 
 - 큐브가 있는 그룹마다 엔티티가 하나씩 생깁니다. 몹이 많은 서버에서는 그룹 수를 줄이세요.
 
@@ -641,7 +684,283 @@ PluginPack.builder(this)
 
 `pack.build.target`에 `["1.21.4", "26.4"]`처럼 버전을 적으면 버전별 zip을 만듭니다. `send`는 서버와 같은 버전의 파일을 기준으로 보냅니다.
 
-아이템과 블록의 모델 애니메이션, 몹의 사망 애니메이션은 지원하지 않습니다.
+아이템과 블록의 모델 애니메이션은 지원하지 않습니다.
+
+## 커스텀 콘텐츠
+
+`plugins/SnowLibrary/content`에 yml을 넣어 아이템, 제작법, 가구를 만듭니다. 파일 이름은 자유이고, 한 파일에 여러 항목을 적을 수 있으며, 항목 이름이 `snowlib:이름` 형식의 ID가 됩니다. 고친 뒤에는 `/snowlib reload`를 실행하세요. 잘못된 항목은 이유를 콘솔에 표시하고 건너뜁니다.
+
+```text
+plugins/SnowLibrary/content/
+├─ items/      동작이 있는 아이템
+├─ recipes/    제작법
+├─ furniture/  가구
+├─ holograms/  홀로그램
+├─ huds/       보스바, 액션바, 사이드바
+└─ cutscenes/  컷신
+```
+
+`/snowlib give <ID> [개수] [대상]`으로 받을 수 있고, `/snowlib pack example`로 예시를 설치할 수 있습니다.
+
+### 커스텀 아이템
+
+```yaml
+ruby_sword:
+  material: diamond_sword     # 생략하면 paper
+  name: "<red>루비 검"
+  texture: weapon/ruby        # 리소스팩의 items 텍스처
+  attributes:
+    - {attribute: attack_damage, amount: 9, slot: mainhand}
+  permission: myserver.ruby   # 동작에 필요한 권한 (선택)
+  actions:
+    kill:                     # 액션 목록만 적거나
+      - effect strength 5
+    right-click:              # 세부 설정을 함께 적음
+      cooldown: 3s
+      consume: false          # true면 하나 소모
+      cancel: true            # false면 먹기, 던지기 같은 바닐라 동작도 함
+      run:
+        - launch 1.4
+        - sound entity.player.attack.sweep
+```
+
+모양과 능력치는 [GUI 아이템 설정](#yaml-gui)과 같은 이름을 씁니다. 동작은 `right-click`, `shift-right-click`, `left-click`, `shift-left-click`, `hit`, `kill`, `break`, `consume`이고, `shift-` 동작을 적지 않으면 웅크려도 기본 동작이 실행됩니다. 상자나 문처럼 열 수 있는 블록을 클릭하면 블록이 우선합니다.
+
+```java
+CustomItem wand = CustomItem.builder(this, "wand")
+        .item(SnowItem.of(Material.STICK).name("<aqua>지팡이"))
+        .on(ItemTrigger.RIGHT_CLICK, use -> use.getPlayer().launchProjectile(Snowball.class))
+        .cooldown(ItemTrigger.RIGHT_CLICK, Duration.ofSeconds(3))
+        .build();                          // ID: exampleplugin:wand
+
+if (wand.matches(stack)) { ... }
+```
+
+yml로 만든 아이템도 `CustomItemUseEvent`로 처리하거나 취소할 수 있습니다.
+
+- 아이템에는 ID만 저장합니다. 동작을 고치면 이미 지급한 아이템에도 적용되고, 이름과 능력치는 새로 만든 아이템부터 바뀝니다.
+- 바닐라 제작법, 제련, 연료에 쓰이지 않습니다. 쓰게 하려면 `vanilla-crafting: true`를 적으세요. 석재 절단기, 양조기, 모루는 막지 않습니다.
+- 블록 재료를 써도 설치되지 않습니다. 설치할 것은 [새 블록](#새-블록)이나 [가구](#가구)로 만드세요.
+- 대기시간 안내 문구는 `config.yml`의 `content.cooldown-message`로 바꿉니다.
+
+### 제작법
+
+```yaml
+ruby_sword:
+  type: shaped
+  shape:
+    - "R"
+    - "R"
+    - "S"
+  ingredients:
+    R: snowlib:ruby      # 커스텀 아이템, 새 블록, 가구
+    S: stick             # 바닐라 아이템. "#planks" 같은 태그도 가능
+  result: snowlib:ruby_sword
+  amount: 1
+
+ruby_from_ore:
+  type: [furnace, blasting]
+  input: snowlib:ruby_ore
+  result: snowlib:ruby
+  experience: 1
+  time: 10s              # 생략하면 바닐라와 같음
+```
+
+| `type` | 재료 |
+| --- | --- |
+| `shaped` | `shape`과 문자별 `ingredients` |
+| `shapeless` | `ingredients` 목록 |
+| `furnace`, `blasting`, `smoking`, `campfire` | `input`, 선택적 `experience`와 `time` |
+| `smithing` | `template`, `base`, `addition`. 바탕의 인챈트와 닳은 정도를 이어받음 |
+| `stonecutting` | `input` |
+
+작업대와 대장장이의 형판·바탕은 ID로 비교하므로 이름이나 능력치를 고치기 전에 지급한 아이템도 재료로 쓸 수 있습니다. 화로류, 석재 절단기, 대장장이의 추가 재료는 정의를 고치면 새로 만든 아이템만 받습니다. 접속한 플레이어의 제작법 책에 자동으로 추가되며 `content.discover-recipes`로 끌 수 있습니다. 코드에서는 `CustomRecipe.of(plugin, name, type)`을 사용하세요.
+
+### 가구
+
+```yaml
+chair:
+  name: "<gold>의자"
+  model: furniture/chair       # 리소스팩의 items 텍스처나 모델. 앞면은 북쪽
+  scale: 1
+  offset: [0, 0, 0]
+  hitbox: {width: 0.9, height: 1.2}
+  solid: true                  # 방벽으로 막음. 여러 칸은 [[0, 0, 0], [1, 0, 0]]
+  seat: 0.55                   # 앉는 높이. 여러 자리는 [[-0.5, 0.5, 0], [0.5, 0.5, 0]]
+  directions: 8                # 4, 8, 16
+  surface: floor               # floor, wall, ceiling 또는 목록
+  light: 0
+  drop: self
+  actions:                     # right-click, place, break
+    right-click:
+      - sound block.wood.place
+```
+
+가구 아이템을 들고 오른쪽 클릭하면 앞면이 플레이어를 보게 설치되고, 때리면 부서집니다. 코드에서는 `Furniture.fromId("chair").place(block, yaw)`, `Furniture.of(entity)`, `Furniture.remove(entity)`와 `FurniturePlaceEvent`, `FurnitureBreakEvent`, `FurnitureInteractEvent`를 사용합니다.
+
+- 설치와 파괴 전에 그 자리의 블록 이벤트를 보내므로 땅 보호 플러그인의 규칙을 따릅니다. 어드벤처 모드에서는 설치하거나 부술 수 없습니다.
+- 하나마다 엔티티가 두 개씩 생깁니다. 벽이나 바닥처럼 많이 놓는 것은 새 블록으로 만드세요.
+- 이미 설치한 가구의 모양과 크기는 정의를 고쳐도 바뀌지 않습니다. 다시 설치하세요.
+- SnowLibrary를 제거하면 가구 엔티티와 방벽이 월드에 남습니다.
+
+### 플러그인에서 yml로 정의하기
+
+자기 설정 파일의 최상위 항목을 한 번에 등록할 수 있습니다. ID의 namespace는 플러그인 이름이고, 설정을 다시 읽으면 함께 갱신됩니다.
+
+```java
+SnowContent content = Snow.get().content();
+content.defineItems(SnowConfig.of(this, "items.yml").load());
+content.defineRecipes(SnowConfig.of(this, "recipes.yml").load());
+```
+
+`defineFurniture`, `defineHolograms`, `defineHuds`, `defineCutscenes`도 같은 방식입니다.
+
+## 홀로그램
+
+게임에서 `/snowlib hologram create <이름> <글>`로 만들면 `content/holograms/created.yml`에 저장됩니다. 줄은 `|`로 나누고, 같은 이름으로 다시 실행하면 글이 바뀝니다. `move`는 서 있는 곳으로 옮기고 `delete`는 지웁니다.
+
+```yaml
+welcome:
+  location: {world: world, x: 0.5, y: 102, z: 0.5}
+  lines:
+    - "<gold>환영합니다, <player>님"
+    - "<gray>접속 <online>명"
+  per-player: true       # 플레이어마다 치환자를 따로 계산
+  refresh: 1s            # 글을 다시 계산할 간격. 생략하면 per-player는 1초, 나머지는 갱신 안 함
+  billboard: center      # center, vertical, horizontal, fixed(location의 yaw와 pitch 사용)
+  scale: 1
+  background: default    # default, none, #RRGGBB, #AARRGGBB
+  shadow: false
+  see-through: false
+  range: 48
+  permission: myserver.vip   # 이 권한이 있어야 보임 (선택)
+```
+
+```java
+Hologram board = Hologram.builder(this, "board", location).lines("<gold>순위").build();
+board.lines("<gold>순위", "1. Alex");
+board.remove();
+```
+
+`per-player`나 `permission`을 쓰면 근처의 플레이어마다 엔티티가 하나씩 생깁니다. 모두에게 같은 글이면 끄세요.
+
+## HUD
+
+```yaml
+status:
+  type: sidebar          # sidebar, bossbar, actionbar
+  title: "<gold>내 정보"
+  lines:                 # sidebar만. 최대 15줄
+    - "<gray>체력 <red><health>"
+    - "<bar:health:10:■:□>"
+  refresh: 1s
+  auto: true             # false면 hud 액션이나 코드로 켤 때만 표시
+  worlds: [world]        # 생략하면 모든 월드
+  permission: myserver.hud
+  priority: 0            # 액션바와 사이드바는 가장 높은 하나만 표시
+
+boss:
+  type: bossbar
+  title: "<glyph:heart> <health>/<max_health>"
+  progress: "<health>/<max_health>"   # 0.5, 50%, 값/최댓값
+  color: red
+  style: segmented_10
+```
+
+`<health>`, `<max_health>`, `<food>`, `<armor>`, `<level>`, `<exp>` 치환자를 쓸 수 있습니다. `<bar:health:10:■:□>`은 비율만큼 앞의 글자로 채우며 `health`, `food`, `armor`, `exp`, `air`를 지원합니다. `@heart`처럼 적으면 글자 대신 글리프를 씁니다.
+
+- 코드에서는 `Hud.builder(...)`, `hud.show(player)`, `hud.hide(player)`를 사용합니다.
+- `SnowText.actionBar`와 `actionbar` 액션으로 보낸 메시지는 약 2.5초 동안 액션바 HUD가 덮지 않습니다. 다른 플러그인이 직접 보낸 메시지는 덮일 수 있습니다.
+- 사이드바가 보이는 동안 플레이어는 전용 스코어보드를 사용하므로 메인 스코어보드의 팀 색과 목표가 보이지 않습니다. Spigot에서는 줄 오른쪽에 숫자가 보입니다.
+
+## 컷신
+
+원하는 곳에서 `/snowlib cutscene point <이름> [초]`를 실행할 때마다 지금 보는 위치가 장면 끝에 추가됩니다. 초는 앞 위치에서 여기까지 걸리는 시간입니다. `/snowlib cutscene play <장면> [대상]`으로 재생합니다.
+
+```yaml
+intro:
+  world: world
+  points:
+    - {at: 0, pos: [0.5, 120, 0.5], yaw: 0, pitch: 30}
+    - {at: 4, pos: [20, 110, 20], yaw: 90, pitch: 10}
+  events:
+    - at: 2
+      run:
+        - title <gold>깨어난 골렘
+        - mob-animation boss roar
+        - sound snowlib:boss.roar
+  smooth: true       # false면 직선
+  skippable: true    # 웅크리면 건너뜀
+  return: true       # false면 마지막 위치에 남음
+```
+
+```java
+Cutscene.fromId("intro").play(player).thenAccept(finished -> { ... }); // 원래 자리로 돌아온 뒤 실행
+```
+
+보는 동안 관전 모드가 되고, 끝나면 원래 자리와 게임 모드로 돌아갑니다. 도중에 나가거나 서버가 꺼져도 다시 접속할 때 되돌립니다. 한 장면은 한 월드 안에서만 움직입니다.
+
+## 입력 창과 폼
+
+```java
+SnowInput.of(this, "<yellow>새 이름을 입력하세요")
+        .initial("루비")
+        .maxLength(16)
+        .validate(text -> text.isBlank() ? "<red>한 글자 이상 입력하세요" : null)
+        .ask(player)
+        .thenAccept(answer -> answer.ifPresent(name -> rename(player, name)));
+```
+
+`type`으로 `CHAT`, `ANVIL`, `SIGN`, `DIALOG`를 고를 수 있고, 기본값 `AUTO`는 Dialog를 쓸 수 있으면 Dialog, 아니면 모루입니다. 검사에 실패하면 이유를 보여 주고 다시 묻습니다. 닫거나 시간이 지나거나 나가면 빈 값이 전달됩니다.
+
+여러 값은 폼으로 받습니다. Dialog가 없는 서버에서는 채팅으로 하나씩 묻습니다.
+
+```java
+SnowForm.of(this, "<gold>길드 만들기")
+        .text("name", "이름", "", 16)
+        .number("size", "최대 인원", 5, 50, 5, 20)
+        .toggle("open", "누구나 가입", true)
+        .open(player)
+        .thenAccept(result -> result.ifPresent(form -> create(form.text("name"), (int) form.number("size"), form.enabled("open"))));
+```
+
+결과는 플레이어를 소유한 스레드에서 전달되므로 바로 플레이어를 바꿀 수 있습니다. 표지판 입력은 근처 빈칸에 표지판을 잠깐 놓았다가 지웁니다.
+
+## 데이터 저장소
+
+플레이어 데이터는 접속할 때 불러오고, 나갈 때와 5분마다 바뀐 것만 저장합니다.
+
+```java
+record Stats(int level, int coins) {}
+
+private PlayerData<Stats> stats;
+
+@Override
+public void onEnable() {
+    stats = PlayerData.builder(this, "stats", Stats.class, () -> new Stats(1, 0)).build();
+}
+
+int coins = stats.get(player).coins();
+stats.update(player, old -> new Stats(old.level(), old.coins() + 10));
+stats.edit(offlineUuid, old -> new Stats(old.level(), 0));   // 접속하지 않은 플레이어
+```
+
+값은 플러그인 폴더의 `data.db`에 JSON으로 저장됩니다. record, 필드가 있는 클래스, 목록, 맵, enum, UUID를 쓸 수 있고 `ItemStack`이나 `Location`은 문자열로 바꿔야 합니다. 데이터를 불러오지 못하면 원래 값을 덮어쓰지 않도록 접속을 막습니다.
+
+MySQL을 쓰거나 표를 직접 다루려면 `SnowDatabase`를 사용하세요.
+
+```java
+SnowDatabase db = SnowDatabase.of(config, "database");   // type, file, host, port, database, user, password
+PlayerData.builder(this, "stats", Stats.class, () -> new Stats(1, 0)).database(db).build();
+
+db.update("UPDATE shops SET price = ? WHERE name = ?", 100, "ruby");
+db.query("SELECT name FROM shops", row -> row.getString(1)).thenAccept(names -> { ... });
+db.transaction(connection -> { ... });   // 예외가 나면 모두 취소
+```
+
+- 작업은 전용 스레드에서 실행됩니다. 결과로 월드나 플레이어를 바꾸려면 `SnowScheduler`로 넘기세요.
+- 드라이버는 서버에 든 것을 사용하며, 플러그인이 비활성화되면 남은 작업을 마치고 닫힙니다.
+- 여러 서버가 같은 MySQL을 쓰면, 프록시로 서버를 옮길 때 이전 서버가 저장하기 전에 불러올 수 있습니다. 돈처럼 여러 곳에서 바뀌는 값은 `db.update`로 직접 바꾸세요.
 
 ## 레지스트리와 영속 저장
 
@@ -740,6 +1059,10 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib debug` | 모든 기능이 이 서버에서 동작하는지 점검 |
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
+| `/snowlib give <ID> [개수] [대상]` | 커스텀 아이템, 새 블록, 가구 주기 |
+| `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |
+| `/snowlib cutscene point <이름> [초]` | 지금 보는 위치를 컷신에 추가 |
+| `/snowlib cutscene play <장면> [대상]`, `stop [대상]` | 컷신 재생과 멈추기 |
 | `/snowlib pack build` | 리소스팩을 다시 만들고 결과와 경고 표시 |
 | `/snowlib pack block <블록> [개수]` | 새 블록을 설치하는 아이템 받기 |
 | `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |

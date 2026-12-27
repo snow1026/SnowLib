@@ -1,0 +1,487 @@
+package io.github.lumpq.snowlib.core.content;
+
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.content.CustomItem;
+import io.github.lumpq.snowlib.content.CustomRecipe;
+import io.github.lumpq.snowlib.content.Furniture;
+import io.github.lumpq.snowlib.content.SnowContent;
+import io.github.lumpq.snowlib.core.cutscene.Cutscenes;
+import io.github.lumpq.snowlib.core.display.Holograms;
+import io.github.lumpq.snowlib.core.display.Huds;
+import io.github.lumpq.snowlib.core.pack.CustomBlocks;
+import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.cutscene.Cutscene;
+import io.github.lumpq.snowlib.display.Hologram;
+import io.github.lumpq.snowlib.display.Hud;
+import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.pack.CustomBlock;
+import io.github.lumpq.snowlib.pack.engine.AssetId;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.logging.Level;
+import java.util.stream.Stream;
+
+public final class ContentImpl implements SnowContent {
+    record Owned<T>(Plugin owner, T value) {}
+
+    /** content 폴더의 종류. 다른 항목을 참조하는 것은 뒤에 둠 */
+    public enum Kind { ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES }
+
+    private final Plugin plugin;
+    private final SnowPackImpl pack;
+    private final CustomItems itemUses;
+    private final Recipes recipeBook;
+    private final FurnitureWorld furnitureWorld;
+    private final Map<String, Owned<CustomItem.Definition>> items = new ConcurrentHashMap<>();
+    private final Map<String, Owned<Furniture.Definition>> furniture = new ConcurrentHashMap<>();
+    private final Map<String, Owned<CustomRecipe>> recipes = new ConcurrentHashMap<>();
+    private final Map<String, Owned<Hologram.Definition>> holograms = new ConcurrentHashMap<>();
+    private final Map<String, Owned<Hud.Definition>> huds = new ConcurrentHashMap<>();
+    private final Map<String, Owned<Cutscene.Definition>> cutscenes = new ConcurrentHashMap<>();
+    private final Holograms hologramWorld;
+    private final Huds hudScreens;
+    private final Cutscenes scenes;
+    private final Map<String, List<Runnable>> loaded = new ConcurrentHashMap<>(); // 설정 파일별로 등록한 항목을 지우는 방법
+    private SnowConfig config;
+
+    public ContentImpl(Plugin plugin, SnowPackImpl pack) {
+        this.plugin = plugin;
+        this.pack = pack;
+        this.itemUses = new CustomItems(this);
+        this.recipeBook = new Recipes(this);
+        this.furnitureWorld = new FurnitureWorld(this);
+        this.hologramWorld = new Holograms(plugin);
+        this.hudScreens = new Huds(plugin);
+        this.scenes = new Cutscenes(plugin);
+    }
+
+    /** 설정을 읽기 전에 기본값을 넣음 */
+    public static SnowConfig defaults(SnowConfig config) {
+        return config
+                .defaults("content.cooldown-message", "<red><seconds>초 뒤에 사용할 수 있습니다", "커스텀 아이템의 대기시간이 남았을 때 액션바에 표시. 비우면 표시하지 않음")
+                .defaults("content.no-permission-message", "<red>사용할 권한이 없습니다")
+                .defaults("content.discover-recipes", true, "접속한 플레이어의 제작법 책에 커스텀 제작법을 바로 표시할지 여부");
+    }
+
+    public void start(SnowConfig target) {
+        config = target;
+        for (var listener : List.of(itemUses, recipeBook, furnitureWorld, hologramWorld, hudScreens, scenes)) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        reload();
+        target.onReload(this::reload);
+        pack.onBuilt(recipeBook::ready);
+    }
+
+    public void stop() {
+        furnitureWorld.stop();
+        hologramWorld.stop();
+        hudScreens.stop();
+        scenes.stop();
+        recipeBook.clear();
+    }
+
+    public void release(Plugin owner) {
+        String prefix = owner.getName() + "/";
+        loaded.keySet().removeIf(key -> key.startsWith(prefix));
+        items.values().removeIf(entry -> entry.owner() == owner);
+        furniture.values().removeIf(entry -> entry.owner() == owner);
+        drop(holograms, owner, hologramWorld::remove);
+        drop(huds, owner, hudScreens::remove);
+        scenes.release(owner);
+        cutscenes.values().removeIf(entry -> entry.owner() == owner);
+        if (recipes.values().removeIf(entry -> entry.owner() == owner) && owner != plugin) recipeBook.refresh();
+    }
+
+    private static <T> void drop(Map<String, Owned<T>> map, Plugin owner, Consumer<String> after) {
+        map.forEach((id, entry) -> {
+            if (entry.owner() == owner && map.remove(id, entry)) after.accept(id);
+        });
+    }
+
+    Plugin plugin() { return plugin; }
+
+    boolean packBuilding() { return pack.isBuilding(); }
+
+    String setting(String path, String def) { return config == null ? def : config.getString(path, def); }
+
+    boolean setting(String path, boolean def) { return config == null ? def : config.getBoolean(path, def); }
+
+    // ---- 파일 ----
+    /** content 폴더 전체를 다시 읽음. 문제가 있는 항목만 건너뜀 */
+    public void reload() {
+        recipeBook.forgetWarnings();
+        Path root = plugin.getDataFolder().toPath().resolve("content");
+        for (Kind kind : Kind.values()) {
+            String name = kind.name().toLowerCase(Locale.ROOT);
+            Path folder = root.resolve(name);
+            unload(plugin.getName() + "/" + name);
+            try {
+                Files.createDirectories(folder);
+                List<Path> files;
+                try (Stream<Path> stream = Files.walk(folder)) {
+                    files = stream.filter(file -> file.toString().toLowerCase(Locale.ROOT).endsWith(".yml")).sorted().toList();
+                }
+                for (Path file : files) {
+                    YamlConfiguration yaml = new YamlConfiguration();
+                    yaml.options().pathSeparator('\0'); // 이름에 .을 쓸 수 있게 함
+                    String origin = "content/" + name + "/" + folder.relativize(file).toString().replace('\\', '/');
+                    try {
+                        yaml.load(file.toFile());
+                    } catch (InvalidConfigurationException e) {
+                        plugin.getLogger().warning(origin + " 문법 오류: " + e.getMessage());
+                        continue;
+                    }
+                    load(plugin, kind, plugin.getName() + "/" + name, origin, sections(yaml));
+                }
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.WARNING, "content/" + name + " 폴더를 읽을 수 없습니다.", e);
+            }
+        }
+        recipeBook.refresh();
+    }
+
+    /** 항목 안에서는 다시 .으로 하위 값을 찾을 수 있게 옮김 */
+    private static Map<String, ConfigurationSection> sections(ConfigurationSection yaml) {
+        Map<String, ConfigurationSection> result = new LinkedHashMap<>();
+        YamlConfiguration holder = new YamlConfiguration();
+        int index = 0;
+        for (String key : yaml.getKeys(false)) {
+            ConfigurationSection section = yaml.getConfigurationSection(key);
+            result.put(key, section == null ? null : holder.createSection("s" + index++, plain(section)));
+        }
+        return result;
+    }
+
+    private static Map<String, Object> plain(ConfigurationSection section) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (String key : section.getKeys(false)) {
+            Object value = section.get(key);
+            result.put(key, value instanceof ConfigurationSection child ? plain(child) : value);
+        }
+        return result;
+    }
+
+    private void unload(String source) {
+        List<Runnable> old = loaded.remove(source);
+        if (old != null) old.forEach(Runnable::run);
+    }
+
+    private void load(Plugin owner, Kind kind, String source, String origin, Map<String, ConfigurationSection> entries) {
+        List<Runnable> undo = loaded.computeIfAbsent(source, key -> new ArrayList<>());
+        entries.forEach((name, section) -> {
+            try {
+                if (section == null) throw new IllegalArgumentException("설정이 비어 있습니다.");
+                switch (kind) {
+                    case ITEMS -> undo.add(put(items, owner, name, ContentLoader.item(name, section)));
+                    case FURNITURE -> undo.add(put(furniture, owner, name, ContentLoader.furniture(name, section)));
+                    case HOLOGRAMS -> {
+                        Hologram.Definition definition = ContentLoader.hologram(section);
+                        Runnable forget = put(holograms, owner, name, definition);
+                        String id = id(owner, name).toString();
+                        hologramWorld.put(id, definition);
+                        undo.add(() -> {
+                            forget.run();
+                            if (!holograms.containsKey(id)) hologramWorld.remove(id);
+                        });
+                    }
+                    case HUDS -> {
+                        Hud.Definition definition = ContentLoader.hud(section);
+                        Runnable forget = put(huds, owner, name, definition);
+                        String id = id(owner, name).toString();
+                        hudScreens.put(id, definition);
+                        undo.add(() -> {
+                            forget.run();
+                            if (!huds.containsKey(id)) hudScreens.remove(id);
+                        });
+                    }
+                    case CUTSCENES -> undo.add(put(cutscenes, owner, name, ContentLoader.cutscene(section)));
+                    case RECIPES -> {
+                        for (CustomRecipe recipe : ContentLoader.recipes(name, section)) undo.add(put(recipes, owner, recipe.id(), qualify(owner, recipe)));
+                    }
+                }
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                owner.getLogger().warning(origin + "의 '" + name + "' 항목을 건너뜁니다: " + e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void defineItems(SnowConfig config) { define(config, Kind.ITEMS); }
+
+    @Override
+    public void defineRecipes(SnowConfig config) { define(config, Kind.RECIPES); }
+
+    @Override
+    public void defineFurniture(SnowConfig config) { define(config, Kind.FURNITURE); }
+
+    @Override
+    public void defineHolograms(SnowConfig config) { define(config, Kind.HOLOGRAMS); }
+
+    @Override
+    public void defineHuds(SnowConfig config) { define(config, Kind.HUDS); }
+
+    @Override
+    public void defineCutscenes(SnowConfig config) { define(config, Kind.CUTSCENES); }
+
+    /**
+     * 명령어로 만든 항목을 yml에 적고 다시 읽음. 이미 있는 이름이면 그 파일을 고치고, 없으면 created.yml에 추가함.
+     *
+     * @param change 항목을 고치는 함수. false를 돌려주면 항목을 지움
+     */
+    public void edit(Kind kind, String name, Predicate<ConfigurationSection> change) throws IOException {
+        Path folder = plugin.getDataFolder().toPath().resolve("content").resolve(kind.name().toLowerCase(Locale.ROOT));
+        Files.createDirectories(folder);
+        Path target = folder.resolve("created.yml");
+        try (Stream<Path> stream = Files.walk(folder)) {
+            for (Path file : stream.filter(each -> each.toString().toLowerCase(Locale.ROOT).endsWith(".yml")).sorted().toList()) {
+                if (read(file).isConfigurationSection(name)) target = file;
+            }
+        }
+        YamlConfiguration yaml = Files.exists(target) ? read(target) : new YamlConfiguration();
+        yaml.options().pathSeparator('\0');
+        ConfigurationSection section = yaml.getConfigurationSection(name);
+        // 하위 값을 .으로 찾을 수 있게 따로 고친 뒤 되돌려 넣음
+        ConfigurationSection copy = new YamlConfiguration().createSection("entry", section == null ? Map.of() : plain(section));
+        yaml.set(name, change.test(copy) ? plain(copy) : null);
+        yaml.save(target.toFile());
+        reload();
+    }
+
+    private static YamlConfiguration read(Path file) throws IOException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.options().pathSeparator('\0');
+        try {
+            yaml.load(file.toFile());
+        } catch (InvalidConfigurationException e) {
+            throw new IOException(file.getFileName() + " 문법 오류: " + e.getMessage(), e);
+        }
+        return yaml;
+    }
+
+    private void define(SnowConfig config, Kind kind) {
+        String source = config.plugin().getName() + "/" + config.name() + "#" + kind;
+        boolean first = !loaded.containsKey(source);
+        Runnable read = () -> {
+            unload(source);
+            Map<String, ConfigurationSection> entries = new LinkedHashMap<>();
+            for (String key : config.keys("")) if (config.section(key) != null) entries.put(key, config.section(key));
+            load(config.plugin(), kind, source, config.name(), entries);
+            recipeBook.refresh();
+        };
+        read.run();
+        if (first) config.onReload(read);
+    }
+
+    // ---- 등록 ----
+    private AssetId id(Plugin owner, String name) {
+        return name.contains(":") || owner == plugin ? pack.parseId(name) : AssetId.of(owner.getName(), name);
+    }
+
+    /** @return 등록을 취소하는 방법 */
+    private <T> Runnable put(Map<String, Owned<T>> map, Plugin owner, String name, T value) {
+        String id = id(owner, name).toString();
+        Owned<T> entry = new Owned<>(owner, value);
+        map.compute(id, (key, old) -> {
+            if (old != null && old.owner() != owner) throw new IllegalStateException("'" + id + "'는 이미 " + old.owner().getName() + " 플러그인이 등록함");
+            return entry;
+        });
+        return () -> map.remove(id, entry);
+    }
+
+    private CustomRecipe qualify(Plugin owner, CustomRecipe recipe) {
+        Map<Character, String> keys = new HashMap<>();
+        recipe.keys().forEach((key, item) -> keys.put(key, normal(item)));
+        return new CustomRecipe(id(owner, recipe.id()).toString(), recipe.type(), normal(recipe.result()), recipe.amount(), recipe.shape(), keys,
+                recipe.ingredients().stream().map(ContentImpl::normal).toList(), recipe.experience(), recipe.ticks());
+    }
+
+    private static String normal(String item) { return item.trim().toLowerCase(Locale.ROOT); }
+
+    @Override
+    public CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition) {
+        put(items, plugin, name, definition);
+        recipeBook.refresh();
+        return new CustomItem(id(plugin, name).toString());
+    }
+
+    @Override
+    public CustomRecipe registerRecipe(Plugin plugin, CustomRecipe recipe) {
+        CustomRecipe qualified = qualify(plugin, recipe);
+        put(recipes, plugin, qualified.id(), qualified);
+        recipeBook.refresh();
+        return qualified;
+    }
+
+    @Override
+    public Furniture registerFurniture(Plugin plugin, String name, Furniture.Definition definition) {
+        put(furniture, plugin, name, definition);
+        recipeBook.refresh();
+        return new Furniture(id(plugin, name).toString());
+    }
+
+    @Override
+    public Hologram registerHologram(Plugin plugin, String name, Hologram.Definition definition) {
+        put(holograms, plugin, name, definition);
+        String id = id(plugin, name).toString();
+        hologramWorld.put(id, definition);
+        return new Hologram(id);
+    }
+
+    @Override
+    public boolean updateHologram(Hologram hologram, List<String> lines) {
+        Owned<Hologram.Definition> old = holograms.get(hologram.id());
+        if (old == null) return false;
+        Hologram.Definition next = old.value().withLines(lines);
+        holograms.put(hologram.id(), new Owned<>(old.owner(), next));
+        hologramWorld.put(hologram.id(), next);
+        return true;
+    }
+
+    @Override
+    public boolean removeHologram(Hologram hologram) {
+        if (holograms.remove(hologram.id()) == null) return false;
+        hologramWorld.remove(hologram.id());
+        return true;
+    }
+
+    @Override
+    public List<Hologram> holograms() { return sorted(holograms, Hologram::new); }
+
+    @Override
+    public Hud registerHud(Plugin plugin, String name, Hud.Definition definition) {
+        put(huds, plugin, name, definition);
+        String id = id(plugin, name).toString();
+        hudScreens.put(id, definition);
+        return new Hud(id);
+    }
+
+    @Override
+    public void showHud(Hud hud, Player player, boolean visible) { hudScreens.show(hud.id(), player, visible); }
+
+    @Override
+    public List<Hud> huds() { return sorted(huds, Hud::new); }
+
+    public void pauseActionBar(Player player) { hudScreens.pauseActionBar(player); }
+
+    @Override
+    public Cutscene registerCutscene(Plugin plugin, String name, Cutscene.Definition definition) {
+        put(cutscenes, plugin, name, definition);
+        return new Cutscene(id(plugin, name).toString());
+    }
+
+    @Override
+    public CompletableFuture<Boolean> playCutscene(Cutscene cutscene, Player player) {
+        Owned<Cutscene.Definition> found = cutscenes.get(cutscene.id());
+        if (found == null) return CompletableFuture.failedFuture(new IllegalArgumentException("등록되지 않은 장면: " + cutscene.id()));
+        return scenes.play(found.value(), found.owner(), player);
+    }
+
+    @Override
+    public boolean stopCutscene(Player player) { return scenes.stop(player); }
+
+    @Override
+    public List<Cutscene> cutscenes() { return sorted(cutscenes, Cutscene::new); }
+
+    // ---- 조회 ----
+    Owned<CustomItem.Definition> itemDefinition(String id) { return items.get(id); }
+
+    Owned<Furniture.Definition> furnitureDefinition(String id) { return furniture.get(id); }
+
+    /** 바닐라 재료나 태그를 뜻하는 ID인지 */
+    static boolean vanilla(String id) { return !id.contains(":") || id.startsWith("minecraft:") || id.startsWith("#"); }
+
+    /** 새 블록은 예전처럼 노트블록이 들어가는 곳에 쓸 수 있음 */
+    boolean usableInVanilla(String id) {
+        Owned<CustomItem.Definition> item = items.get(id);
+        return item != null ? item.value().vanillaCrafting() : !furniture.containsKey(id);
+    }
+
+    @Override
+    public Optional<ItemStack> item(String text, int amount, CommandSender viewer) {
+        String id = normal(text);
+        if (vanilla(id)) {
+            Material material = Material.matchMaterial(id);
+            return material == null || !material.isItem() || material.isAir() ? Optional.empty() : Optional.of(new ItemStack(material, amount));
+        }
+        Owned<CustomItem.Definition> item = items.get(id);
+        if (item != null) {
+            return Optional.of(SnowItem.of(item.value().item().build(viewer)).amount(amount).data(SnowItem.ID_KEY, PersistentDataType.STRING, id).build(viewer));
+        }
+        CustomBlock block = new CustomBlock(id);
+        if (pack.customBlocks().contains(block)) return Optional.of(block.item(amount));
+        Owned<Furniture.Definition> found = furniture.get(id);
+        return found == null ? Optional.empty() : Optional.of(SnowItem.of(found.value().item().build(viewer)).amount(amount)
+                .data(FurnitureWorld.FURNITURE, PersistentDataType.STRING, id).build(viewer));
+    }
+
+    @Override
+    public String idOf(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return null;
+        String id = SnowItem.idOf(item);
+        if (id != null && items.containsKey(id)) return id;
+        id = SnowItem.get(item, CustomBlocks.ITEM, PersistentDataType.STRING);
+        return id != null ? id : SnowItem.get(item, FurnitureWorld.FURNITURE, PersistentDataType.STRING);
+    }
+
+    @Override
+    public List<String> ids() {
+        Set<String> result = new TreeSet<>(items.keySet());
+        pack.customBlocks().forEach(block -> result.add(block.id()));
+        result.addAll(furniture.keySet());
+        return List.copyOf(result);
+    }
+
+    @Override
+    public CustomItem customItem(ItemStack stack) {
+        String id = stack == null || stack.getType().isAir() ? null : SnowItem.idOf(stack);
+        return id != null && items.containsKey(id) ? new CustomItem(id) : null;
+    }
+
+    @Override
+    public List<CustomItem> customItems() { return sorted(items, CustomItem::new); }
+
+    @Override
+    public List<CustomRecipe> recipes() {
+        return new TreeMap<>(recipes).values().stream().map(Owned::value).toList();
+    }
+
+    @Override
+    public List<Furniture> furniture() { return sorted(furniture, Furniture::new); }
+
+    private static <T> List<T> sorted(Map<String, ?> map, Function<String, T> type) {
+        return map.keySet().stream().sorted().map(type).toList();
+    }
+
+    // ---- 가구 ----
+    @Override
+    public Entity placeFurniture(Furniture value, Block block, float yaw) { return furnitureWorld.place(value.id(), block, yaw); }
+
+    @Override
+    public Furniture furnitureOf(Entity entity) { return furnitureWorld.of(entity); }
+
+    @Override
+    public boolean removeFurniture(Entity entity) { return furnitureWorld.remove(entity); }
+
+    /** 점검용: 등록하지 않고 서버 제작법으로 바꿔 봄 */
+    public void checkRecipe(CustomRecipe recipe) { recipeBook.build(recipe, Objects.requireNonNull(NamespacedKey.fromString(recipe.id()))); }
+}

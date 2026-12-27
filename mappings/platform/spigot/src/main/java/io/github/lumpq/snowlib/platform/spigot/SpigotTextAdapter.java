@@ -6,14 +6,24 @@ import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Team;
 
 import java.util.List;
+import java.util.Objects;
 
 final class SpigotTextAdapter implements TextAdapter {
     @Override
@@ -71,4 +81,40 @@ final class SpigotTextAdapter implements TextAdapter {
     public String json(String mini) {
         return ComponentSerializer.toString(TextComponent.fromLegacy(legacy(mini)));
     }
+
+    @Override
+    public void display(TextDisplay display, String mini) { display.setText(legacy(mini)); }
+
+    @Override
+    public Bar bossBar(Player player) {
+        BossBar bar = Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SOLID);
+        return new Bar() {
+            @Override
+            public void update(String mini, float progress, BarColor color, BarStyle style) {
+                bar.setTitle(legacy(mini));
+                bar.setProgress(progress);
+                bar.setColor(color);
+                bar.setStyle(style);
+                bar.addPlayer(player); // 이미 보이면 아무 일도 하지 않음
+            }
+
+            @Override
+            public void remove() { bar.removeAll(); }
+        };
+    }
+
+    @Override
+    public Objective sidebar(String mini) {
+        return Objects.requireNonNull(Bukkit.getScoreboardManager()).getNewScoreboard().registerNewObjective("snowlib_hud", Criteria.DUMMY, legacy(mini));
+    }
+
+    @Override
+    public void sidebarTitle(Objective objective, String mini) { objective.setDisplayName(legacy(mini)); }
+
+    @Override
+    public void prefix(Team team, String mini) { team.setPrefix(legacy(mini)); }
+
+    @Override
+    @SuppressWarnings("UnstableApiUsage")
+    public InventoryView anvil(Player player, String mini) { return MenuType.ANVIL.create(player, legacy(mini)); }
 }

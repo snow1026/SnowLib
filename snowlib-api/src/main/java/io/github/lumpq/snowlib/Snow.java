@@ -2,8 +2,14 @@ package io.github.lumpq.snowlib;
 
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.content.SnowContent;
+import io.github.lumpq.snowlib.data.PlayerData;
+import io.github.lumpq.snowlib.data.SnowDatabase;
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.gui.SnowGui;
+import io.github.lumpq.snowlib.input.FormResult;
+import io.github.lumpq.snowlib.input.SnowForm;
+import io.github.lumpq.snowlib.input.SnowInput;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.pack.SnowPack;
@@ -13,12 +19,17 @@ import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.Collection;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * SnowLibrary의 공개 서비스 진입점입니다.
@@ -217,4 +228,68 @@ public interface Snow {
      * @return 리소스팩 서비스
      */
     SnowPack pack();
+
+    /**
+     * 커스텀 아이템, 제작법, 가구를 관리하는 서비스를 반환합니다.
+     *
+     * @return 콘텐츠 서비스
+     */
+    SnowContent content();
+
+    /**
+     * 플레이어에게 글을 입력받습니다. 보통 {@link SnowInput#ask(Player)}를 사용하세요.
+     *
+     * @param input 입력 설정
+     * @param player 입력할 플레이어
+     * @return 입력한 글; 취소하면 빈 값
+     */
+    CompletableFuture<Optional<String>> ask(SnowInput input, Player player);
+
+    /**
+     * 플레이어에게 폼을 엽니다. 보통 {@link SnowForm#open(Player)}을 사용하세요.
+     *
+     * @param form 열 폼
+     * @param player 입력할 플레이어
+     * @return 입력한 값; 취소하면 빈 값
+     */
+    CompletableFuture<Optional<FormResult>> open(SnowForm form, Player player);
+
+    /**
+     * SQLite 저장소를 엽니다. 보통 {@link SnowDatabase#sqlite(Plugin, String)}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param file data folder 기준 파일 경로
+     * @return 저장소
+     */
+    SnowDatabase sqlite(Plugin plugin, String file);
+
+    /**
+     * MySQL 저장소를 엽니다. 보통 {@link SnowDatabase#mysql(Plugin, String, int, String, String, String)}을 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param host 주소
+     * @param port 포트
+     * @param database 데이터베이스 이름
+     * @param user 사용자
+     * @param password 비밀번호
+     * @return 저장소
+     */
+    SnowDatabase mysql(Plugin plugin, String host, int port, String database, String user, String password);
+
+    /**
+     * 플레이어 데이터 저장소를 만듭니다. 보통 {@link PlayerData#builder(Plugin, String, Class, Supplier)}를 사용하세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 데이터 이름
+     * @param type 데이터 타입
+     * @param defaults 처음 값
+     * @param database 저장할 곳
+     * @param autoSave 자동 저장 간격
+     * @param writer 값을 글로 바꾸는 함수; JSON이면 {@code null}
+     * @param reader 글을 값으로 바꾸는 함수; JSON이면 {@code null}
+     * @param <T> 데이터 타입
+     * @return 데이터 저장소
+     */
+    <T> PlayerData<T> playerData(Plugin plugin, String name, Class<T> type, Supplier<T> defaults, SnowDatabase database, Duration autoSave,
+                                 Function<T, String> writer, Function<String, T> reader);
 }

@@ -63,6 +63,7 @@ public final class SnowTextImpl implements SnowText {
 
     @Override
     public void actionBar(Player player) {
+        SnowImpl.get().content().pauseActionBar(player);
         SnowImpl.get().textAdapter().actionBar(player, build(player));
     }
 

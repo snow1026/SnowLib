@@ -1,0 +1,256 @@
+package io.github.lumpq.snowlib.content;
+
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.cutscene.Cutscene;
+import io.github.lumpq.snowlib.display.Hologram;
+import io.github.lumpq.snowlib.display.Hud;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * 커스텀 아이템, 제작법, 가구, 홀로그램, HUD, 장면을 관리하는 서비스입니다. 보통 {@link CustomItem}, {@link CustomRecipe}, {@link Furniture},
+ * {@link Hologram}, {@link Hud}, {@link Cutscene}을 사용하세요.
+ *
+ * <p>아이템 ID는 세 가지로 적습니다. {@code diamond}나 {@code minecraft:diamond}는 바닐라 재료이고, {@code snowlib:ruby}처럼 다른 namespace가 있으면
+ * 커스텀 아이템, 새 블록, 가구 순서로 찾습니다.
+ */
+@SuppressWarnings("unused")
+public interface SnowContent {
+    /**
+     * 설정 파일의 최상위 항목마다 커스텀 아이템을 하나씩 등록합니다. ID는 {@code 플러그인이름:항목이름}이며 설정을 다시 읽으면 함께 갱신됩니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineItems(SnowConfig config);
+
+    /**
+     * 설정 파일의 최상위 항목마다 제작법을 하나씩 등록합니다. 규칙은 {@link #defineItems(SnowConfig)}와 같습니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineRecipes(SnowConfig config);
+
+    /**
+     * 설정 파일의 최상위 항목마다 가구를 하나씩 등록합니다. 규칙은 {@link #defineItems(SnowConfig)}와 같습니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineFurniture(SnowConfig config);
+
+    /**
+     * ID로 아이템을 만듭니다.
+     *
+     * @param id 바닐라 재료, 커스텀 아이템, 새 블록 또는 가구의 ID
+     * @param amount 개수
+     * @param viewer 이름과 설명의 치환자에 쓸 대상; {@code null} 가능
+     * @return 새 아이템; 해당하는 것이 없으면 빈 값
+     */
+    Optional<ItemStack> item(String id, int amount, CommandSender viewer);
+
+    /**
+     * 커스텀 아이템, 새 블록, 가구 아이템의 ID를 확인합니다.
+     *
+     * @param item 확인할 아이템; {@code null} 가능
+     * @return ID; 바닐라 아이템이거나 등록되지 않았으면 {@code null}
+     */
+    String idOf(ItemStack item);
+
+    /**
+     * 아이템으로 만들 수 있는 모든 ID를 반환합니다.
+     *
+     * @return 커스텀 아이템, 새 블록, 가구의 정렬된 ID
+     */
+    List<String> ids();
+
+    /**
+     * 커스텀 아이템을 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @return 등록된 아이템
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition);
+
+    /**
+     * 스택이 어떤 커스텀 아이템인지 확인합니다.
+     *
+     * @param stack 확인할 아이템; {@code null} 가능
+     * @return 커스텀 아이템; 아니면 {@code null}
+     */
+    CustomItem customItem(ItemStack stack);
+
+    /** {@return 등록된 커스텀 아이템} */
+    List<CustomItem> customItems();
+
+    /**
+     * 제작법을 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param recipe 제작법; ID에 namespace가 없으면 플러그인 이름이 붙음
+     * @return 등록된 제작법
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    CustomRecipe registerRecipe(Plugin plugin, CustomRecipe recipe);
+
+    /** {@return 등록된 제작법} */
+    List<CustomRecipe> recipes();
+
+    /**
+     * 가구를 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @return 등록된 가구
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    Furniture registerFurniture(Plugin plugin, String name, Furniture.Definition definition);
+
+    /** {@return 등록된 가구} */
+    List<Furniture> furniture();
+
+    /**
+     * 가구를 설치합니다.
+     *
+     * @param furniture 설치할 가구
+     * @param block 놓일 칸
+     * @param yaw 앞면이 향할 방향
+     * @return 클릭할 수 있는 엔티티; 설치하지 못했으면 {@code null}
+     */
+    Entity placeFurniture(Furniture furniture, Block block, float yaw);
+
+    /**
+     * 엔티티가 어떤 가구인지 확인합니다.
+     *
+     * @param entity 확인할 엔티티
+     * @return 가구; 아니면 {@code null}
+     */
+    Furniture furnitureOf(Entity entity);
+
+    /**
+     * 설치된 가구를 드롭 없이 없앱니다.
+     *
+     * @param entity 가구에 속한 엔티티
+     * @return 없앴으면 {@code true}
+     */
+    boolean removeFurniture(Entity entity);
+
+    // ---- 홀로그램 ----
+    /**
+     * 설정 파일의 최상위 항목마다 홀로그램을 하나씩 등록합니다. 규칙은 {@link #defineItems(SnowConfig)}와 같습니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineHolograms(SnowConfig config);
+
+    /**
+     * 홀로그램을 등록하고 표시합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @return 등록된 홀로그램
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    Hologram registerHologram(Plugin plugin, String name, Hologram.Definition definition);
+
+    /**
+     * 홀로그램의 글을 바꿉니다.
+     *
+     * @param hologram 대상
+     * @param lines 새 글
+     * @return 바꿨으면 {@code true}
+     */
+    boolean updateHologram(Hologram hologram, List<String> lines);
+
+    /**
+     * 홀로그램을 없앱니다.
+     *
+     * @param hologram 대상
+     * @return 없앴으면 {@code true}
+     */
+    boolean removeHologram(Hologram hologram);
+
+    /** {@return 등록된 홀로그램} */
+    List<Hologram> holograms();
+
+    // ---- HUD ----
+    /**
+     * 설정 파일의 최상위 항목마다 HUD를 하나씩 등록합니다. 규칙은 {@link #defineItems(SnowConfig)}와 같습니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineHuds(SnowConfig config);
+
+    /**
+     * HUD를 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @return 등록된 HUD
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    Hud registerHud(Plugin plugin, String name, Hud.Definition definition);
+
+    /**
+     * 플레이어에게 HUD를 표시하거나 숨깁니다.
+     *
+     * @param hud 대상 HUD
+     * @param player 플레이어
+     * @param visible 표시할지 여부
+     */
+    void showHud(Hud hud, Player player, boolean visible);
+
+    /** {@return 등록된 HUD} */
+    List<Hud> huds();
+
+    // ---- 장면 ----
+    /**
+     * 설정 파일의 최상위 항목마다 장면을 하나씩 등록합니다. 규칙은 {@link #defineItems(SnowConfig)}와 같습니다.
+     *
+     * @param config 이미 읽은 설정
+     */
+    void defineCutscenes(SnowConfig config);
+
+    /**
+     * 장면을 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @return 등록된 장면
+     * @throws IllegalStateException 다른 플러그인이 이미 같은 ID를 등록한 경우
+     */
+    Cutscene registerCutscene(Plugin plugin, String name, Cutscene.Definition definition);
+
+    /**
+     * 장면을 재생합니다.
+     *
+     * @param cutscene 재생할 장면
+     * @param player 볼 플레이어
+     * @return 끝까지 봤으면 {@code true}, 도중에 멈췄으면 {@code false}
+     */
+    CompletableFuture<Boolean> playCutscene(Cutscene cutscene, Player player);
+
+    /**
+     * 재생 중인 장면을 멈춥니다.
+     *
+     * @param player 대상
+     * @return 멈췄으면 {@code true}
+     */
+    boolean stopCutscene(Player player);
+
+    /** {@return 등록된 장면} */
+    List<Cutscene> cutscenes();
+}

@@ -9,11 +9,14 @@ import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.command.CommandRegistryImpl;
 import io.github.lumpq.snowlib.core.command.CommandsImpl;
 import io.github.lumpq.snowlib.core.config.SnowConfigImpl;
+import io.github.lumpq.snowlib.core.content.ContentImpl;
+import io.github.lumpq.snowlib.core.data.DataStores;
 import io.github.lumpq.snowlib.core.event.EventBuilderImpl;
 import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.gui.GuiManager;
 import io.github.lumpq.snowlib.core.gui.GuiRegistryImpl;
 import io.github.lumpq.snowlib.core.gui.SnowGuiImpl;
+import io.github.lumpq.snowlib.core.input.Inputs;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
@@ -26,8 +29,13 @@ import io.github.lumpq.snowlib.core.text.PapiBridge;
 import io.github.lumpq.snowlib.core.text.SnowTextImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
 import io.github.lumpq.snowlib.core.version.VersionBridge;
+import io.github.lumpq.snowlib.data.PlayerData;
+import io.github.lumpq.snowlib.data.SnowDatabase;
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.gui.SnowGui;
+import io.github.lumpq.snowlib.input.FormResult;
+import io.github.lumpq.snowlib.input.SnowForm;
+import io.github.lumpq.snowlib.input.SnowInput;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
@@ -36,6 +44,7 @@ import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -43,9 +52,12 @@ import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 @SuppressWarnings("unused")
 public final class SnowImpl implements Snow, Listener {
@@ -61,9 +73,14 @@ public final class SnowImpl implements Snow, Listener {
     private final Map<String, CooldownsImpl> cooldowns = new ConcurrentHashMap<>();
     private final VersionBridge bridge;
     private final SnowPackImpl pack;
+    private final ContentImpl content;
+    private final Inputs inputs;
+    private final DataStores data = new DataStores();
 
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
         this.pack = new SnowPackImpl(library);
+        this.content = new ContentImpl(library, pack);
+        this.inputs = new Inputs(library);
         this.platform = platform;
         this.bridge = bridge;
         this.commands = new CommandRegistryImpl(platform, this::scheduler);
@@ -78,6 +95,31 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public SnowPackImpl pack() { return pack; }
+
+    @Override
+    public ContentImpl content() { return content; }
+
+    public Inputs inputs() { return inputs; }
+
+    @Override
+    public CompletableFuture<Optional<String>> ask(SnowInput input, Player player) { return inputs.ask(input, player); }
+
+    @Override
+    public CompletableFuture<Optional<FormResult>> open(SnowForm form, Player player) { return inputs.open(form, player); }
+
+    @Override
+    public SnowDatabase sqlite(Plugin plugin, String file) { return data.sqlite(plugin, file); }
+
+    @Override
+    public SnowDatabase mysql(Plugin plugin, String host, int port, String database, String user, String password) {
+        return data.mysql(plugin, host, port, database, user, password);
+    }
+
+    @Override
+    public <T> PlayerData<T> playerData(Plugin plugin, String name, Class<T> type, Supplier<T> defaults, SnowDatabase database, Duration autoSave,
+                                        Function<T, String> writer, Function<String, T> reader) {
+        return data.players(plugin, name, type, defaults, database, autoSave, writer, reader);
+    }
 
     @Override
     public GameLookup lookup() { return bridge.registries(); }
@@ -162,6 +204,7 @@ public final class SnowImpl implements Snow, Listener {
     }
 
     public void shutdown() {
+        content.stop();
         pack.stop();
         Set<Plugin> owners = new HashSet<>(schedulers.keySet());
         owners.addAll(commands.owners());
@@ -169,12 +212,15 @@ public final class SnowImpl implements Snow, Listener {
         owners.addAll(placeholders.owners());
         owners.addAll(guis.owners());
         owners.addAll(actions.owners());
+        owners.addAll(data.owners());
         customs.values().forEach(registry -> owners.addAll(registry.owners()));
         owners.forEach(this::release);
     }
 
     private void release(Plugin owner) {
+        data.release(owner); // 가장 먼저, 작업을 취소하기 전에 남은 데이터를 저장함
         guiManager.closeAll(owner);
+        inputs.release(owner);
         // 저장 설정이 있는 custom registry는 releaseAll 안에서 먼저 저장됨
         customs.values().forEach(registry -> registry.releaseAll(owner));
         SnowScheduler scheduler = schedulers.remove(owner);
@@ -184,6 +230,7 @@ public final class SnowImpl implements Snow, Listener {
         placeholders.releaseAll(owner);
         actions.releaseAll(owner);
         guis.releaseAll(owner);
+        content.release(owner);
         pack.release(owner);
     }
 }

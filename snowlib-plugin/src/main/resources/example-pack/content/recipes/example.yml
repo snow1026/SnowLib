@@ -1,0 +1,39 @@
+# 재료: diamond 같은 바닐라 아이템, snowlib:이름 형식의 커스텀 아이템·새 블록·가구, #planks 같은 태그
+example/ruby_sword:
+  type: shaped
+  shape:
+    - "R"
+    - "R"
+    - "S"
+  ingredients:
+    R: snowlib:example/ruby
+    S: stick
+  result: snowlib:example/ruby_sword
+
+example/ruby_block:
+  type: shapeless
+  ingredients:
+    - snowlib:example/ruby
+    - snowlib:example/ruby
+    - snowlib:example/ruby
+    - snowlib:example/ruby
+  result: snowlib:example/ruby_block
+
+# 목록을 적으면 방식마다 하나씩 만듭니다. time을 생략하면 바닐라와 같습니다.
+example/ruby_from_ore:
+  type: [furnace, blasting]
+  input: snowlib:example/ruby_ore
+  result: snowlib:example/ruby
+  experience: 1
+
+example/ruby_chair:
+  type: shaped
+  shape:
+    - "P  "
+    - "PRP"
+    - "S S"
+  ingredients:
+    P: "#planks"
+    R: snowlib:example/ruby
+    S: stick
+  result: snowlib:example/ruby_chair

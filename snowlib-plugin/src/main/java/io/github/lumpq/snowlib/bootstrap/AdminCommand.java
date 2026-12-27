@@ -6,18 +6,30 @@ import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.cutscene.Cutscene;
+import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 
 @SuppressWarnings("unused")
@@ -32,6 +44,8 @@ final class AdminCommand {
         var guiKey = Arguments.string("gui")
                 .suggests(ctx -> new ArrayList<>(SnowRegistry.guis().keys()));
         var viewer = Arguments.player("대상").optional();
+        var content = Arguments.string("아이템").suggests(ctx -> Snow.get().content().ids());
+        var amount = Arguments.integer("개수", 1, 2304).optional(sender -> 1);
 
         SnowRegistry.registerCommand(plugin, Commands.of("snowlib")
                 .description("SnowLibrary 관리")
@@ -77,6 +91,25 @@ final class AdminCommand {
                             results.stream().filter(result -> result.error() != null).forEach(result ->
                                     plugin.getLogger().log(Level.WARNING, "[실패] " + result.name(), result.error()));
                         })))
+                .sub("give", sub -> sub
+                        .description("커스텀 아이템, 새 블록, 가구 주기")
+                        .argument(content)
+                        .argument(amount)
+                        .argument(viewer)
+                        .executes(ctx -> {
+                            Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                            if (target == null) {
+                                ctx.reply("&c대상을 지정하세요.");
+                                return;
+                            }
+                            String id = Snow.get().pack().resolveId(ctx.get(content));
+                            SnowScheduler.of(plugin).runOwned(target, () -> Snow.get().content().item(id, ctx.get(amount), target).ifPresentOrElse(item -> {
+                                give(target, item);
+                                ctx.reply("&a" + target.getName() + "에게 " + id + " " + ctx.get(amount) + "개를 주었습니다.");
+                            }, () -> ctx.reply("&c없는 아이템: " + id)));
+                        }))
+                .sub("hologram", sub -> hologram(plugin, sub))
+                .sub("cutscene", sub -> cutscene(plugin, sub))
                 .sub("pack", sub -> pack(plugin, sub))
                 .sub("gui", sub -> sub
                         .description("등록된 GUI 열기")
@@ -95,6 +128,146 @@ final class AdminCommand {
                             }
                             SnowScheduler.of(plugin).entity(target).run(() -> SnowRegistry.guis().open(target, key));
                         })));
+    }
+
+    private static final String NAME = "[A-Za-z0-9_./-]+";
+
+    private static void hologram(Plugin plugin, Commands command) {
+        var name = Arguments.string("이름").suggests(ctx -> ownNames(Hologram.all().stream().map(Hologram::id).toList()));
+        var text = Arguments.greedy("글");
+        command.description("홀로그램 관리")
+                .sub("create", sub -> sub
+                        .description("바라보는 곳 앞에 만들거나 글을 바꿈. 줄바꿈은 |")
+                        .playerOnly()
+                        .argument(name)
+                        .argument(text)
+                        .executes(ctx -> edit(ctx, plugin, ContentImpl.Kind.HOLOGRAMS, ctx.get(name), "저장", section -> {
+                            if (!section.contains("location")) place(section, ctx.player());
+                            section.set("lines", List.of(ctx.get(text).split("\\|")));
+                            if (ctx.get(text).contains("<") && !section.contains("per-player")) section.set("per-player", true);
+                            return true;
+                        })))
+                .sub("move", sub -> sub
+                        .description("지금 서 있는 곳으로 옮기기")
+                        .playerOnly()
+                        .argument(name)
+                        .executes(ctx -> {
+                            if (known(ctx, Hologram.all().contains(Hologram.fromId(ctx.get(name))), ctx.get(name))) {
+                                edit(ctx, plugin, ContentImpl.Kind.HOLOGRAMS, ctx.get(name), "이동", section -> {
+                                    place(section, ctx.player());
+                                    return true;
+                                });
+                            }
+                        }))
+                .sub("delete", sub -> sub
+                        .description("홀로그램 지우기")
+                        .argument(name)
+                        .executes(ctx -> {
+                            if (known(ctx, Hologram.all().contains(Hologram.fromId(ctx.get(name))), ctx.get(name))) {
+                                edit(ctx, plugin, ContentImpl.Kind.HOLOGRAMS, ctx.get(name), "삭제", section -> false);
+                            }
+                        }));
+    }
+
+    private static void place(ConfigurationSection section, Player player) {
+        Location at = player.getLocation();
+        section.set("location.world", Objects.requireNonNull(at.getWorld()).getName());
+        section.set("location.x", round(at.getX()));
+        section.set("location.y", round(at.getY() + 1.5));
+        section.set("location.z", round(at.getZ()));
+        section.set("location.yaw", Math.round(Location.normalizeYaw(at.getYaw() + 180)));
+    }
+
+    private static void cutscene(Plugin plugin, Commands command) {
+        var id = Arguments.string("장면").suggests(ctx -> Cutscene.all().stream().map(Cutscene::id).toList());
+        var name = Arguments.string("이름").suggests(ctx -> ownNames(Cutscene.all().stream().map(Cutscene::id).toList()));
+        var seconds = Arguments.decimal("초", 0.05, 600).optional(sender -> 2.0);
+        var viewer = Arguments.player("대상").optional();
+        command.description("장면 만들기와 재생")
+                .sub("play", sub -> sub
+                        .description("장면 재생")
+                        .argument(id)
+                        .argument(viewer)
+                        .executes(ctx -> {
+                            Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                            if (target == null) ctx.reply("&c대상을 지정하세요.");
+                            else Cutscene.fromId(ctx.get(id)).play(target).exceptionally(error -> {
+                                ctx.reply("&c" + error.getMessage());
+                                return false;
+                            });
+                        }))
+                .sub("stop", sub -> sub
+                        .description("재생 중인 장면 멈추기")
+                        .argument(viewer)
+                        .executes(ctx -> {
+                            Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                            ctx.reply(target != null && Cutscene.stop(target) ? "&a멈췄습니다." : "&7재생 중인 장면이 없습니다.");
+                        }))
+                .sub("point", sub -> sub
+                        .description("지금 보는 위치를 장면 끝에 추가. 초는 앞 위치에서 여기까지 걸리는 시간")
+                        .playerOnly()
+                        .argument(name)
+                        .argument(seconds)
+                        .executes(ctx -> {
+                            Location eye = ctx.player().getEyeLocation();
+                            String world = Objects.requireNonNull(eye.getWorld()).getName();
+                            int[] count = {0};
+                            edit(ctx, plugin, ContentImpl.Kind.CUTSCENES, ctx.get(name), "저장", section -> {
+                                if (!section.getString("world", world).equals(world)) throw new IllegalArgumentException("이 장면은 " + section.getString("world") + " 월드에 있습니다.");
+                                section.set("world", world);
+                                List<Map<?, ?>> points = new ArrayList<>(section.getMapList("points"));
+                                double last = 0;
+                                for (Map<?, ?> point : points) {
+                                    if (!(point.get("at") instanceof Number at)) throw new IllegalArgumentException("at을 숫자(초)로 적은 장면에만 추가할 수 있습니다.");
+                                    last = Math.max(last, at.doubleValue());
+                                }
+                                Map<String, Object> next = new LinkedHashMap<>();
+                                next.put("at", points.isEmpty() ? 0 : round(last + ctx.get(seconds)));
+                                next.put("pos", List.of(round(eye.getX()), round(eye.getY()), round(eye.getZ())));
+                                next.put("yaw", round(eye.getYaw()));
+                                next.put("pitch", round(eye.getPitch()));
+                                points.add(next);
+                                section.set("points", points);
+                                count[0] = points.size();
+                                return true;
+                            });
+                            ctx.reply("&7위치 " + count[0] + "개. /snowlib cutscene play " + ctx.get(name) + "로 확인하세요.");
+                        }));
+    }
+
+    private static double round(double value) { return Math.round(value * 100) / 100.0; }
+
+    /** SnowLibrary 폴더에서 만든 것만 명령어로 고칠 수 있음 */
+    private static List<String> ownNames(List<String> ids) {
+        String prefix = Snow.get().pack().resolveId("x").replaceFirst("x$", "");
+        return ids.stream().filter(id -> id.startsWith(prefix)).map(id -> id.substring(prefix.length())).toList();
+    }
+
+    private static boolean known(CommandContext ctx, boolean exists, String name) {
+        if (!exists) ctx.reply("&c없는 이름: " + name);
+        return exists;
+    }
+
+    private static void edit(CommandContext ctx, Plugin plugin, ContentImpl.Kind kind, String name, String verb, Predicate<ConfigurationSection> change) {
+        if (!name.matches(NAME)) {
+            ctx.reply("&c이름에는 영문, 숫자, _ . - / 만 쓸 수 있습니다.");
+            return;
+        }
+        try {
+            SnowImpl.get().content().edit(kind, name, change);
+            ctx.reply("&a" + name + " " + verb + " 완료");
+        } catch (IOException | IllegalArgumentException e) {
+            ctx.reply("&c" + e.getMessage());
+        }
+    }
+
+    /** 한 칸에 들어가는 만큼씩 나눠 주고 남으면 바닥에 떨어뜨림 */
+    static void give(Player player, ItemStack item) {
+        for (int left = item.getAmount(); left > 0; left -= item.getMaxStackSize()) {
+            ItemStack part = item.clone();
+            part.setAmount(Math.min(left, item.getMaxStackSize()));
+            player.getInventory().addItem(part).values().forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
+        }
     }
 
     private static void pack(Plugin plugin, Commands command) {
@@ -177,6 +350,7 @@ final class AdminCommand {
             ctx.reply("&c예시 팩을 " + verb + "하지 못했습니다: " + e.getMessage());
             return;
         }
+        SnowImpl.get().content().reload();
         Snow.get().pack().build().whenComplete((result, error) -> {
             if (error != null) ctx.reply("&c빌드 실패: " + error.getMessage());
             else report(ctx, result);

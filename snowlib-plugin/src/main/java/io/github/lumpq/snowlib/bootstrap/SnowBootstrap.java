@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Platform;
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.PlatformLoader;
 import io.github.lumpq.snowlib.core.version.VersionBridge;
@@ -34,6 +35,7 @@ public final class SnowBootstrap {
         var events = plugin.getServer().getPluginManager();
         events.registerEvents(snow, plugin);
         events.registerEvents(snow.guiManager(), plugin);
+        events.registerEvents(snow.inputs(), plugin);
         BuiltinActions.register(plugin);
         BuiltinPlaceholders.register(plugin);
         SnowConfig config = SnowConfig.of(plugin, "config.yml")
@@ -41,9 +43,11 @@ public final class SnowBootstrap {
                 .defaults("startup-check", true, "켜질 때 기능 점검을 할지 여부. /snowlib debug로 언제든 다시 할 수 있음")
                 .defaults("update-check.enabled", true, "GitHub에서 새 버전을 확인해 콘솔과 관리자(snowlib.admin)에게 알림")
                 .defaults("update-check.interval-hours", 12);
+        ContentImpl.defaults(config);
         UpdateChecker updates = new UpdateChecker(plugin, UpdateChecker.LATEST, plugin.getDescription().getVersion());
         AdminCommand.register(plugin, updates);
         snow.pack().start(config);
+        snow.content().start(config);
         updates.start(config);
         // 다른 플러그인이 켜지고 첫 리소스팩 빌드가 끝날 시간을 준 뒤 점검
         if (config.getBoolean("startup-check", true)) {

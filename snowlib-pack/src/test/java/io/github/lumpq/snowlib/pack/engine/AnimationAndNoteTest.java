@@ -176,6 +176,59 @@ class AnimationAndNoteTest {
         return count;
     }
 
+    // ---- 히트박스 ----
+    @Test
+    void hitboxGroupsAreInvisibleAndFollowTheirBone() throws IOException {
+        String cube = "{\"uuid\":\"%s\",\"from\":[%s],\"to\":[%s]," + FACE + "}";
+        String model = "{\"meta\":{\"format_version\":\"5.0\",\"model_format\":\"free\"},\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"textures\":[{\"name\":\"t\",\"source\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(png()) + "\"}],\"elements\":["
+                + cube.formatted("a", "-4,0,-4", "4,16,4") + "," + cube.formatted("b", "-3,16,-3", "3,24,3") + "],\"outliner\":[{\"uuid\":\"g1\",\"name\":\"body\","
+                + "\"origin\":[0,0,0],\"rotation\":[0,0,90],\"children\":[\"a\",{\"uuid\":\"g2\",\"name\":\"hitbox_Head\",\"origin\":[0,16,0],\"children\":[\"b\"]}]}]}";
+        Files.writeString(root.resolve("golem.bbmodel"), model);
+        Files.writeString(root.resolve("golem.yml"), "parts: {head: 2.5, tail: 3}");
+        loader.mobs(root, "snowlib");
+        MobRig rig = input.mobs().get(GOLEM); // 애니메이션이 없어도 뼈대를 나눔
+        assertEquals(1, rig.bones().stream().filter(bone -> bone.item() != null).count(), "히트박스는 표시하지 않음");
+        MobRig.Hitbox head = rig.hitboxes().getFirst();
+        assertEquals("head", head.name());
+        assertEquals(2.5, head.multiplier());
+        assertEquals(6 / 16f, head.width(), 1e-4);
+        assertEquals(8 / 16f, head.height(), 1e-4);
+        // 몸이 z축으로 90도 누우면 위(20픽셀)에 있던 머리가 옆으로 감. Display 기준이라 x 부호가 반대
+        Vector3f at = head.offset(rig.pose(null, 0));
+        assertEquals(20 / 16f, Math.abs(at.x), 1e-4);
+        assertEquals(0, at.y, 1e-4);
+        assertEquals(1, report.warnings().size(), "없는 부위 tail만 경고: " + report.warnings());
+    }
+
+    // ---- 새 블록 설정 ----
+    @Test
+    void customBlockBehaviourSettings() throws IOException {
+        Files.write(root.resolve("ore.png"), png());
+        Files.writeString(root.resolve("ore.yml"), "drop: SnowLib:Ruby\nhardness: 3\ntool: [pickaxe, minecraft:shears]\ntool-tier: iron\nlight: 7\n"
+                + "actions:\n  right-click: message hi\n  break: [a, b]");
+        Files.write(root.resolve("plain.png"), png());
+        Files.writeString(root.resolve("plain.yml"), "drop: minecraft:diamond");
+        Files.write(root.resolve("bad.png"), png());
+        Files.writeString(root.resolve("bad.yml"), "light: 16");
+        Files.write(root.resolve("typo.png"), png());
+        Files.writeString(root.resolve("typo.yml"), "actions: {rightclick: [a]}");
+        loader.customBlocks(root, "snowlib");
+        CustomBlockAsset.Settings ore = input.customBlocks().get(AssetId.of("snowlib", "ore")).settings();
+        assertEquals("snowlib:ruby", ore.drop());
+        assertEquals(3, ore.hardness());
+        assertEquals(List.of("pickaxe", "shears"), ore.tools());
+        assertTrue(ore.requireTool(), "등급을 적으면 도구가 필요함");
+        assertEquals(List.of("message hi"), ore.actions().get("right-click"));
+        assertEquals(List.of("a", "b"), ore.actions().get("break"));
+        CustomBlockAsset.Settings plain = input.customBlocks().get(AssetId.of("snowlib", "plain")).settings();
+        assertEquals("diamond", plain.drop());
+        assertNull(plain.hardness());
+        assertFalse(plain.requireTool());
+        assertEquals(2, input.customBlocks().size());
+        assertEquals(2, report.warnings().size(), report.warnings().toString());
+    }
+
     // ---- 도우미 ----
     /** body(원점) 아래에 arm(0, 20, 0)이 달린 모델. walk는 body를 움직임 */
     private MobRig golem(String version, String keyframes) throws IOException {

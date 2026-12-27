@@ -2,7 +2,9 @@ package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.content.CustomRecipe;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.data.SqlDatabase;
 import io.github.lumpq.snowlib.core.pack.MobModels;
 import io.github.lumpq.snowlib.core.version.inventory.NoopInventoryBridge;
 import io.github.lumpq.snowlib.gui.SnowGui;
@@ -16,8 +18,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -27,6 +31,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
 /** 이 서버에서 각 기능이 실제로 동작하는지 짧게 실행해 봄. 월드와 플레이어에는 영향을 주지 않음 */
@@ -127,10 +132,33 @@ final class Diagnostics {
             for (int index : new int[] {0, NoteState.COUNT - 1}) Bukkit.createBlockData(NoteState.of(index).blockData());
             return "설치 가능한 종류 " + NoteState.COUNT + "개";
         });
+        check("커스텀 아이템", () -> {
+            ItemStack item = SnowItem.of(Material.PAPER).data(SnowItem.ID_KEY, PersistentDataType.STRING, "snowlib:check").build();
+            require("snowlib:check".equals(SnowItem.idOf(item)), "아이템의 ID를 읽을 수 없습니다");
+            return "아이템 " + snow.content().customItems().size() + "개, 가구 " + snow.content().furniture().size() + "개";
+        });
+        check("제작법", () -> {
+            for (CustomRecipe.Type type : CustomRecipe.Type.values()) {
+                List<String> items = type == CustomRecipe.Type.SHAPED ? List.of() : type == CustomRecipe.Type.SMITHING
+                        ? List.of("stone", "diamond_sword", "paper") : List.of("paper");
+                snow.content().checkRecipe(new CustomRecipe("snowlib:check", type, "stone", 1,
+                        type == CustomRecipe.Type.SHAPED ? List.of("P") : List.of(), Map.of('P', "paper"), items, 0, Math.max(1, type.defaultTicks())));
+            }
+            return "제작 방식 " + CustomRecipe.Type.values().length + "종, 등록 " + snow.content().recipes().size() + "개";
+        });
+        check("블록 캐는 속도", () -> {
+            require(snow.lookup().attribute("block_break_speed").isPresent(), "block_break_speed 속성을 찾을 수 없습니다");
+            return "사용 가능";
+        });
         check("몹 모델", () -> {
             MobModels.selfTest();
             return "위치와 움직임 계산";
         });
+        check("보스바와 사이드바", () -> {
+            if (snow.textAdapter().sidebar("check") == null) return "보스바만 지원 (이 서버는 스코어보드를 지원하지 않음)";
+            return "HUD " + snow.content().huds().size() + "개";
+        });
+        check("입력 창", () -> snow.adapter().forms() == null ? "모루, 표지판, 채팅 (Dialog는 Paper 1.21.7부터)" : "Dialog, 모루, 표지판, 채팅");
         check("PlaceholderAPI", () -> {
             if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) throw new Skip("설치되지 않음");
             Class.forName("me.clip.placeholderapi.PlaceholderAPI");
@@ -149,6 +177,17 @@ final class Diagnostics {
             String url = SnowImpl.get().pack().checkDelivery();
             if (url == null) throw new Skip("HTTP 배포를 사용하지 않음");
             return "이 서버에서 내려받기 확인: " + url;
+        });
+        check("데이터 저장소", () -> {
+            Path file = Files.createTempFile(plugin.getDataFolder().toPath(), "check", ".db");
+            try (SqlDatabase database = SqlDatabase.sqlite(plugin, file.toString())) {
+                database.update("CREATE TABLE test (value TEXT)");
+                database.update("INSERT INTO test VALUES (?)", "눈");
+                require(database.query("SELECT value FROM test", row -> row.getString(1)).get(10, TimeUnit.SECONDS).equals(List.of("눈")), "저장한 값을 읽을 수 없습니다");
+            } finally {
+                for (String suffix : List.of("", "-wal", "-shm")) Files.deleteIfExists(Path.of(file + suffix));
+            }
+            return "SQLite 쓰기와 읽기";
         });
         check("새 버전 확인", () -> {
             UpdateChecker.Release release = updates.available();

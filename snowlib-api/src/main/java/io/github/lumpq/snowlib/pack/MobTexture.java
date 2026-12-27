@@ -14,7 +14,11 @@ import org.bukkit.plugin.Plugin;
  * }</pre>
  *
  * <p>bbmodel에 애니메이션이 있으면 재생합니다. 이름이 {@code idle}과 {@code walk}인 것은 서 있을 때와 움직일 때,
- * {@code attack}은 공격할 때, {@code hurt}는 맞았을 때 자동으로 재생되고, 나머지는 {@link #play(Entity, String)}로 재생합니다.
+ * {@code attack}은 공격할 때, {@code shoot}은 쏠 때, {@code hurt}는 맞았을 때, {@code spawn}은 모델을 처음 적용할 때,
+ * {@code death}는 죽을 때 자동으로 재생되고, 나머지는 {@link #play(Entity, String)}로 재생합니다.
+ *
+ * <p>bbmodel에서 이름이 {@code hitbox_}로 시작하는 그룹은 보이지 않는 히트박스가 됩니다. 이곳을 때리거나 화살로 맞히면 같은 이름의
+ * yml에 적은 {@code parts} 배율이 적용되고 {@link MobPartDamageEvent}가 호출됩니다.
  *
  * <p>몹이 맞으면 모델이 잠깐 빨갛게 변합니다. 모델은 몹이 보는 방향을 따라 돕니다. 적용 정보는 몹에 저장되므로 청크가 다시
  * 로드되거나 서버가 재시작되어도 유지됩니다.

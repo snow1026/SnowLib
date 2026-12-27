@@ -1,16 +1,26 @@
 package io.github.lumpq.snowlib.core.pack;
 
+import io.github.lumpq.snowlib.action.ActionContext;
+import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.content.Digging;
+import io.github.lumpq.snowlib.core.content.FurnitureWorld;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.CustomBlock;
+import io.github.lumpq.snowlib.pack.CustomBlockBreakEvent;
+import io.github.lumpq.snowlib.pack.CustomBlockInteractEvent;
+import io.github.lumpq.snowlib.pack.CustomBlockPlaceEvent;
 import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.pack.engine.AssetId;
 import io.github.lumpq.snowlib.pack.engine.CustomBlockAsset;
 import io.github.lumpq.snowlib.pack.engine.NoteState;
 import io.github.lumpq.snowlib.pack.engine.PackInput;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,8 +28,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockDataMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -34,8 +47,11 @@ import java.util.concurrent.ThreadLocalRandom;
  * 노트블록 상태를 빌린 새 블록. 어떤 블록인지는 청크 데이터에 적어 두고, 서버가 노트블록의 상태를 다시 계산하면 되돌림.
  */
 public final class CustomBlocks implements Listener {
-    private static final NamespacedKey ITEM = key("custom_block");
+    public static final NamespacedKey ITEM = key("custom_block");
     private static final NamespacedKey CHUNK = key("custom_blocks");
+
+    private static final String LIGHT = "#light"; // 새 블록이 밝히려고 놓은 빛 블록의 기록. 블록 ID에는 #을 쓸 수 없음
+    private static final BlockFace[] SIDES = {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
 
     private record ChunkKey(UUID world, int x, int z) {}
 
@@ -43,6 +59,8 @@ public final class CustomBlocks implements Listener {
     private final SnowPackImpl pack;
     private final Map<ChunkKey, Map<Integer, String>> chunks = new ConcurrentHashMap<>();
     private final Set<Location> repairs = ConcurrentHashMap.newKeySet();
+    /** 드롭을 정한 뒤 실제로 부서질 때까지 이벤트를 짝지어 둠 */
+    private final Map<BlockBreakEvent, CustomBlockBreakEvent> breaking = Collections.synchronizedMap(new IdentityHashMap<>());
 
     CustomBlocks(Plugin plugin, SnowPackImpl pack) {
         this.plugin = plugin;
@@ -75,7 +93,10 @@ public final class CustomBlocks implements Listener {
         if (value == null) {
             boolean custom = idAt(block) != null;
             forget(block);
-            if (custom) block.setType(Material.AIR);
+            if (custom) {
+                block.setType(Material.AIR);
+                relight(block);
+            }
             return custom;
         }
         AssetId id = pack.parse(value.id());
@@ -83,33 +104,67 @@ public final class CustomBlocks implements Listener {
         if (data == null) return false;
         remember(block, id.toString()); // 먼저 적어야 설치 중의 상태 변경도 막을 수 있음
         block.setBlockData(data, true);
+        relight(block);
         repairLater(block);
         return true;
     }
 
     // ---- 설치와 파괴 ----
+    private static String idOf(ItemStack item) {
+        return item.getType() == Material.NOTE_BLOCK ? SnowItem.get(item, ITEM, PersistentDataType.STRING) : null;
+    }
+
+    /** 다른 플러그인이 취소할 수 있게 MONITOR 전에 알림 */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void beforePlace(BlockPlaceEvent event) {
+        String id = idOf(event.getItemInHand());
+        if (id == null) return;
+        CustomBlockPlaceEvent custom = new CustomBlockPlaceEvent(event.getBlockPlaced(), event.getPlayer(), new CustomBlock(id));
+        Bukkit.getPluginManager().callEvent(custom);
+        if (custom.isCancelled()) event.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         Block block = event.getBlockPlaced();
-        forget(block); // 다른 플러그인이 블록만 지웠을 때 남은 기록이 새 블록에 적용되지 않게 함
-        ItemStack item = event.getItemInHand();
-        if (item.getType() != Material.NOTE_BLOCK || !item.hasItemMeta()) return;
-        String id = Objects.requireNonNull(item.getItemMeta()).getPersistentDataContainer().get(ITEM, PersistentDataType.STRING);
+        if (block.getType() != Material.LIGHT) forget(block); // 다른 플러그인이 블록만 지웠을 때 남은 기록이 새 블록에 적용되지 않게 함
+        String id = idOf(event.getItemInHand());
         BlockData data = id == null ? null : state(pack.parse(id));
         if (data == null) return;
         remember(block, id);
         block.setBlockData(data, false);
+        relight(block);
         repairLater(block);
+        run(event.getPlayer(), id, "place");
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBreak(BlockBreakEvent event) {
-        String id = idAt(event.getBlock());
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void beforeBreak(BlockBreakEvent event) {
+        Block block = event.getBlock();
+        String id = idAt(block);
         if (id == null) return;
-        boolean drops = event.isDropItems() && event.getPlayer().getGameMode() != GameMode.CREATIVE;
+        Player player = event.getPlayer();
+        CustomBlockAsset asset = pack.customBlock(pack.parse(id));
+        boolean harvested = player.getGameMode() != GameMode.CREATIVE
+                && (asset == null || Digging.harvests(asset.settings(), player.getInventory().getItemInMainHand().getType()));
+        CustomBlockBreakEvent custom = new CustomBlockBreakEvent(block, player, new CustomBlock(id), harvested ? drops(id) : new ArrayList<>());
+        Bukkit.getPluginManager().callEvent(custom);
+        if (custom.isCancelled()) event.setCancelled(true);
+        else breaking.put(event, custom);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBreak(BlockBreakEvent event) {
+        Digging.apply(event.getPlayer(), null);
+        CustomBlockBreakEvent custom = breaking.remove(event);
+        if (custom == null || event.isCancelled()) return;
+        Block block = event.getBlock();
+        boolean drops = event.isDropItems();
         event.setDropItems(false);
-        forget(event.getBlock());
-        if (drops) drop(event.getBlock(), id);
+        forget(block);
+        relight(block);
+        if (drops) custom.getDrops().forEach(item -> drop(block, item));
+        run(event.getPlayer(), custom.getCustomBlock().id(), "break");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -128,19 +183,88 @@ public final class CustomBlocks implements Listener {
             iterator.remove(); // 그대로 두면 노트블록이 드롭됨
             forget(block);
             block.setType(Material.AIR);
-            if (ThreadLocalRandom.current().nextFloat() < yield) drop(block, id);
+            relight(block);
+            if (ThreadLocalRandom.current().nextFloat() < yield) drops(id).forEach(item -> drop(block, item));
         }
     }
 
-    private void drop(Block block, String id) {
+    private List<ItemStack> drops(String id) {
         CustomBlockAsset asset = pack.customBlock(pack.parse(id));
-        String material = asset == null ? null : asset.settings().drop();
+        String drop = asset == null ? null : asset.settings().drop();
         int amount = asset == null ? 1 : asset.settings().amount();
-        if (amount < 1 || "".equals(material)) return;
-        Material found = material == null ? null : Material.matchMaterial(material);
-        if (material != null && found == null) plugin.getLogger().warning("새 블록 '" + id + "'의 drop을 찾을 수 없습니다: " + material);
-        ItemStack item = found == null ? item(new CustomBlock(id), amount) : new ItemStack(found, amount);
+        List<ItemStack> result = new ArrayList<>(); // 이벤트에서 바꿀 수 있어야 함
+        if (amount < 1 || "".equals(drop)) return result;
+        ItemStack found = drop == null ? null : SnowImpl.get().content().item(drop, amount, null).orElse(null);
+        if (drop != null && found == null) plugin.getLogger().warning("새 블록 '" + id + "'의 drop을 찾을 수 없습니다: " + drop);
+        result.add(found == null ? item(new CustomBlock(id), amount) : found);
+        return result;
+    }
+
+    private static void drop(Block block, ItemStack item) {
         block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), item);
+    }
+
+    /** @return 실행할 액션이 있었는지 */
+    private boolean run(Player player, String id, String trigger) {
+        CustomBlockAsset asset = pack.customBlock(pack.parse(id));
+        List<String> lines = asset == null ? List.of() : asset.settings().actions().getOrDefault(trigger, List.of());
+        SnowRegistry.actions().run(lines, new ActionContext(player, pack.blockOwner(pack.parse(id)), null));
+        return !lines.isEmpty();
+    }
+
+    // ---- 캐는 속도 ----
+    /** 서버는 BlockDamageEvent를 부르기 전에 첫 진행도를 계산하므로 그보다 먼저 오는 클릭에서 바꿈 */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onStartDigging(PlayerInteractEvent event) {
+        if (event.getAction() != Action.LEFT_CLICK_BLOCK || event.getClickedBlock() == null) return;
+        String id = idAt(event.getClickedBlock());
+        CustomBlockAsset asset = id == null ? null : pack.customBlock(pack.parse(id));
+        Digging.apply(event.getPlayer(), asset == null ? null : asset.settings());
+    }
+
+    @EventHandler
+    public void onStopDigging(BlockDamageAbortEvent event) { Digging.apply(event.getPlayer(), null); }
+
+    /** 캐던 중에 나가거나 서버가 꺼지면 속성이 플레이어 데이터에 저장될 수 있음 */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) { Digging.apply(event.getPlayer(), null); }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) { Digging.apply(event.getPlayer(), null); }
+
+    // ---- 빛 ----
+    /** 새 블록과 그 둘레의 빈칸에 빛 블록을 놓거나 치움 */
+    private void relight(Block center) {
+        light(center);
+        for (BlockFace side : SIDES) light(center.getRelative(side));
+    }
+
+    private void light(Block block) {
+        if (!loaded(block)) return;
+        boolean ours = LIGHT.equals(stored(block).get(position(block)));
+        boolean empty = block.getType().isAir();
+        if (!ours && !empty) return;
+        int level = 0;
+        for (BlockFace side : SIDES) {
+            Block neighbor = block.getRelative(side);
+            String id = loaded(neighbor) ? idAt(neighbor) : null;
+            CustomBlockAsset asset = id == null ? null : pack.customBlock(pack.parse(id));
+            if (asset != null) level = Math.max(level, asset.settings().light());
+        }
+        boolean placed = ours && block.getType() == Material.LIGHT;
+        if (level > 0 && (empty || placed)) {
+            if (!ours) remember(block, LIGHT);
+            FurnitureWorld.light(block, level);
+        } else if (ours) {
+            forget(block);
+            if (placed) block.setType(Material.AIR, false);
+        }
+    }
+
+    /** 청크 경계에서 옆 청크를 억지로 불러오지 않게 함 */
+    private static boolean loaded(Block block) {
+        return block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4) && block.getY() >= block.getWorld().getMinHeight()
+                && block.getY() < block.getWorld().getMaxHeight();
     }
 
     // ---- 노트블록 기능 막기 ----
@@ -148,10 +272,25 @@ public final class CustomBlocks implements Listener {
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null || event.getPlayer().isSneaking()) return;
-        if (event.useInteractedBlock() == Event.Result.DENY || idAt(block) == null) return;
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null || event.useInteractedBlock() == Event.Result.DENY) return;
+        Player player = event.getPlayer();
+        String id = idAt(block);
+        // 웅크리고 무언가를 들면 바닐라도 블록을 건드리지 않음. 빈손이면 음이 바뀌므로 막아야 함
+        if (id == null || player.isSneaking() && !(empty(player, EquipmentSlot.HAND) && empty(player, EquipmentSlot.OFF_HAND))) return;
         event.setUseInteractedBlock(Event.Result.DENY);
-        if (event.useItemInHand() != Event.Result.DENY) event.setUseItemInHand(Event.Result.ALLOW);
+        EquipmentSlot hand = event.getHand() == null ? EquipmentSlot.HAND : event.getHand();
+        CustomBlockInteractEvent custom = new CustomBlockInteractEvent(block, player, new CustomBlock(id), hand);
+        Bukkit.getPluginManager().callEvent(custom);
+        CustomBlockAsset asset = pack.customBlock(pack.parse(id));
+        boolean used = custom.isCancelled() || asset != null && asset.settings().actions().containsKey("right-click");
+        if (!custom.isCancelled() && hand == EquipmentSlot.HAND) run(player, id, "right-click");
+        if (used) event.setUseItemInHand(Event.Result.DENY);
+        else if (event.useItemInHand() != Event.Result.DENY) event.setUseItemInHand(Event.Result.ALLOW);
+    }
+
+    private static boolean empty(Player player, EquipmentSlot slot) {
+        ItemStack item = player.getInventory().getItem(slot);
+        return item == null || item.getType().isAir();
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -185,6 +324,8 @@ public final class CustomBlocks implements Listener {
             String id = idAt(block);
             BlockData expected = id == null ? null : state(pack.parse(id));
             if (expected != null && !block.getBlockData().equals(expected)) block.setBlockData(expected, false);
+            CustomBlockAsset asset = id == null ? null : pack.customBlock(pack.parse(id));
+            if (asset != null && asset.settings().light() > 0) relight(block); // 옆 블록이 바뀌어 빈칸이 생겼을 수 있음
         });
     }
 
@@ -196,7 +337,8 @@ public final class CustomBlocks implements Listener {
     // ---- 기록 ----
     private String idAt(Block block) {
         if (block.getType() != Material.NOTE_BLOCK) return null;
-        return stored(block).get(position(block));
+        String id = stored(block).get(position(block));
+        return LIGHT.equals(id) ? null : id; // 빛 블록 자리에 보통 노트블록을 놓은 경우
     }
 
     private void remember(Block block, String id) {

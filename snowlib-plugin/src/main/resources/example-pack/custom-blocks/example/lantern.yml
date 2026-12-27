@@ -1,1 +1,6 @@
 name: "<yellow>루비 등불"
+light: 15
+actions:
+  right-click:
+    - sound snowlib:example.chime
+    - actionbar <yellow>등불이 반짝입니다

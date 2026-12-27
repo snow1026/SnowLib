@@ -1,15 +1,24 @@
 package io.github.lumpq.snowlib.bootstrap;
 
+import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.command.GameArguments;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.cutscene.Cutscene;
+import io.github.lumpq.snowlib.display.Hud;
+import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.Locale;
 
@@ -63,6 +72,58 @@ final class BuiltinActions {
             SnowText subtitle = parts.length > 1 ? SnowText.of(parts[1].trim()) : null;
             SnowText.of(parts[0].trim()).title(ctx.player(), subtitle);
         });
+        // give 아이템 [개수]
+        actions.register(plugin, "give", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            int amount = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
+            Snow.get().content().item(parts[0], amount, ctx.player()).ifPresentOrElse(item -> AdminCommand.give(ctx.player(), item),
+                    () -> ctx.owner().getLogger().warning("알 수 없는 아이템: " + parts[0]));
+        });
+        // hud show 이름, hud hide 이름
+        actions.register(plugin, "hud", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            if (parts.length != 2 || !Hud.all().contains(Hud.fromId(parts[1]))) {
+                ctx.owner().getLogger().warning("hud 액션은 'hud show 이름' 또는 'hud hide 이름' 형식입니다: " + args);
+                return;
+            }
+            Snow.get().content().showHud(Hud.fromId(parts[1]), ctx.player(), !parts[0].equalsIgnoreCase("hide"));
+        });
+        actions.register(plugin, "cutscene", (ctx, args) -> Cutscene.fromId(args).play(ctx.player()).exceptionally(error -> {
+            ctx.owner().getLogger().warning("장면을 재생할 수 없습니다: " + error.getMessage());
+            return false;
+        }));
+        // mob-animation 태그 이름: 근처(64블록)에서 스코어보드 태그가 있는 몹 모델의 움직임을 재생
+        actions.register(plugin, "mob-animation", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            if (parts.length != 2) {
+                ctx.owner().getLogger().warning("mob-animation 액션은 'mob-animation 태그 움직임' 형식입니다: " + args);
+                return;
+            }
+            for (Entity entity : ctx.player().getNearbyEntities(64, 64, 64)) {
+                if (entity.getScoreboardTags().contains(parts[0])) SnowScheduler.of(plugin).runOwned(entity, () -> MobTexture.play(entity, parts[1]));
+            }
+        });
+        // heal 체력
+        actions.register(plugin, "heal", (ctx, args) -> {
+            Player player = ctx.player();
+            double max = SnowImpl.get().lookup().attribute("max_health").map(player::getAttribute).map(AttributeInstance::getValue).orElse(20.0);
+            if (!player.isDead()) player.setHealth(Math.clamp(player.getHealth() + Double.parseDouble(args), 0, max));
+        });
+        // effect 이름 초 [단계]
+        actions.register(plugin, "effect", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            NamespacedKey key = NamespacedKey.fromString(parts[0].toLowerCase(Locale.ROOT));
+            PotionEffectType type = key == null ? null : PotionEffectType.getByKey(key);
+            if (type == null || parts.length < 2) {
+                ctx.owner().getLogger().warning("effect 액션은 'effect speed 10 2' 형식입니다: " + args);
+                return;
+            }
+            int level = parts.length > 2 ? Integer.parseInt(parts[2]) : 1;
+            ctx.player().addPotionEffect(new PotionEffect(type, (int) (Double.parseDouble(parts[1]) * 20), level - 1));
+        });
+        // launch 세기 (바라보는 방향으로 날아감)
+        actions.register(plugin, "launch", (ctx, args) ->
+                ctx.player().setVelocity(ctx.player().getLocation().getDirection().multiply(Double.parseDouble(args))));
         // sound 이름 [볼륨] [피치]
         actions.register(plugin, "sound", (ctx, args) -> {
             String[] parts = args.split("\\s+");

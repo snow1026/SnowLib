@@ -1,0 +1,18 @@
+example/ruby_chair:
+  name: "<red>루비 의자"
+  lore: ["<gray>우클릭하면 앉습니다"]
+  model: example/ruby_chair
+  hitbox: {width: 0.9, height: 1.2}
+  seat: 0.55        # 앉는 면의 높이. 여러 자리는 [[x, y, z], [x, y, z]]
+  solid: true       # 지나갈 수 없음. 여러 칸은 [[0, 0, 0], [1, 0, 0]]
+  directions: 8     # 4, 8, 16
+
+example/ruby_lamp:
+  name: "<yellow>루비 램프"
+  model: example/ruby_lamp
+  hitbox: {width: 0.5, height: 0.9}
+  surface: [floor, ceiling]
+  light: 15
+  actions:
+    right-click:
+      - sound snowlib:example.chime 0.5 1.5

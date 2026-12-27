@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 몹 모델의 뼈대. 움직임이 없는 모델은 뼈대가 하나뿐임. 부모는 항상 자식보다 앞에 있음 */
-public record MobRig(List<Bone> bones, Map<String, MobAnimation> animations) {
+public record MobRig(List<Bone> bones, Map<String, MobAnimation> animations, List<Hitbox> hitboxes) {
     private static final float PIXEL = 1 / 16f;
 
     /**
@@ -20,11 +20,32 @@ public record MobRig(List<Bone> bones, Map<String, MobAnimation> animations) {
      */
     public record Bone(String name, int parent, double[] pivot, double[] rotation, AssetId item, double scale) {}
 
+    /**
+     * 뼈대를 따라다니는 맞는 부분. 표시되지 않음.
+     *
+     * @param bone 붙어 있는 뼈대의 번호
+     * @param center 뼈대의 회전 중심에서 상자 한가운데까지(픽셀)
+     * @param size 상자의 크기(픽셀)
+     * @param multiplier 이곳을 맞았을 때의 피해 배율
+     */
+    public record Hitbox(String name, int bone, double[] center, double[] size, double multiplier) {
+        public float width() { return (float) Math.max(size[0], size[2]) * PIXEL; }
+
+        public float height() { return (float) size[1] * PIXEL; }
+
+        /** @return 몹의 발에서 상자 한가운데까지. Item Display처럼 yaw 0을 기준으로 하므로 몹의 방향만큼 돌려 써야 함 */
+        public Vector3f offset(List<Pose> poses) {
+            Pose pose = poses.get(bone);
+            return new Vector3f((float) -center[0], (float) center[1], (float) -center[2]).mul(PIXEL).mul(pose.scale())
+                    .rotate(pose.rotation()).add(pose.translation());
+        }
+    }
+
     /** Item Display에 넣을 값. 위치는 발을 기준으로 한 블록 단위 */
     public record Pose(Vector3f translation, Quaternionf rotation, Vector3f scale) {}
 
     static MobRig still(AssetId item, double scale) {
-        return new MobRig(List.of(new Bone("root", -1, new double[] {8, 8, 8}, new double[3], item, scale)), Map.of());
+        return new MobRig(List.of(new Bone("root", -1, new double[] {8, 8, 8}, new double[3], item, scale)), Map.of(), List.of());
     }
 
     /** @param animation 재생할 움직임; 기본 자세는 null */

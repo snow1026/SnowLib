@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 /** 폴더 또는 API가 제공한 파일을 버전과 무관한 정의로 바꿈 */
 public final class AssetLoader {
     private static final long MAX_FILE = 32L * 1024 * 1024;
+    private static final List<String> CUSTOM_BLOCK_ACTIONS = List.of("right-click", "place", "break");
 
     /** 파일 내용을 돌려줌. 없으면 null */
     @FunctionalInterface
@@ -236,14 +237,7 @@ public final class AssetLoader {
         Set<String> used = new HashSet<>();
         attempt(path, () -> {
             AssetId id = AssetId.of(namespace, name);
-            CustomBlockAsset.Settings options = settings;
-            if (options == null) {
-                Map<?, ?> map = settings(files, stem(path));
-                String drop = map.get("drop") == null ? null : key(map.get("drop"));
-                options = new CustomBlockAsset.Settings(map.get("name") == null ? null : String.valueOf(map.get("name")),
-                        drop == null || drop.equals("self") ? null : drop.equals("none") ? "" : drop,
-                        map.get("amount") == null ? 1 : integer(map.get("amount")), Boolean.TRUE.equals(map.get("random-rotation")));
-            }
+            CustomBlockAsset.Settings options = settings != null ? settings : customBlockSettings(settings(files, stem(path)));
             input.add(new CustomBlockAsset(id, appearance(files, path, PackInput.blockItem(id), "block", used), options, path));
         });
         return used;
@@ -263,12 +257,14 @@ public final class AssetLoader {
         return used;
     }
 
-    /** 움직임이 있는 bbmodel은 뼈대마다 모델을 따로 만듦. 움직임이 없으면 false */
+    /** 움직임이나 히트박스가 있는 bbmodel은 뼈대마다 모델을 따로 만듦. 둘 다 없으면 false */
     private boolean rig(Source files, String path, AssetId id, AssetId item) throws IOException {
         String base = "item/" + item.path() + "_bb";
         BbModel.Rig rig = BbModel.readRig(require(files, path), files, path.substring(0, path.lastIndexOf('/') + 1),
                 id.namespace() + ":" + base, input.report(), path);
         if (rig == null) return false;
+        Map<String, Double> multipliers = new HashMap<>();
+        if (settings(files, stem(path)).get("parts") instanceof Map<?, ?> map) map.forEach((part, value) -> multipliers.put(String.valueOf(part), decimal(value, 1)));
         for (int i = 0; i < rig.textures().size(); i++) {
             input.addTexture(id.namespace(), base + i, rig.textures().get(i).png(), rig.textures().get(i).animation());
         }
@@ -280,8 +276,13 @@ public final class AssetLoader {
             if (model != null) parts.add(MobModel.item(model, part.model(), path));
             bones.add(new MobRig.Bone(part.name(), part.parent(), part.pivot(), part.rotation(), model, scale));
         }
+        List<MobRig.Hitbox> hitboxes = rig.hitboxes().stream().map(box ->
+                new MobRig.Hitbox(box.name(), box.bone(), box.center(), box.size(), multipliers.getOrDefault(box.name(), 1.0))).toList();
+        for (String part : multipliers.keySet()) {
+            if (hitboxes.stream().noneMatch(box -> box.name().equals(part))) input.report().warn(path, "히트박스 그룹 hitbox_" + part + "이(가) 없습니다.");
+        }
         if (parts.size() > 40) input.report().warn(path, "움직이는 부분이 " + parts.size() + "개입니다. 몹마다 엔티티가 그만큼 생기므로 뼈대를 줄이는 것이 좋습니다.");
-        input.addMob(id, parts, new MobRig(List.copyOf(bones), rig.animations()), path);
+        input.addMob(id, parts, new MobRig(List.copyOf(bones), rig.animations(), hitboxes), path);
         return true;
     }
 
@@ -454,6 +455,25 @@ public final class AssetLoader {
         return new BlockAsset.Settings(names(settings.get("blocks")), alternatives, states, Boolean.TRUE.equals(settings.get("random-rotation")));
     }
 
+    private static CustomBlockAsset.Settings customBlockSettings(Map<?, ?> settings) {
+        String drop = settings.get("drop") == null ? null : itemId(settings.get("drop"));
+        Map<String, List<String>> actions = new LinkedHashMap<>();
+        if (settings.get("actions") instanceof Map<?, ?> map) {
+            map.forEach((trigger, lines) -> {
+                if (!CUSTOM_BLOCK_ACTIONS.contains(String.valueOf(trigger))) {
+                    throw new IllegalArgumentException("actions에는 " + String.join(", ", CUSTOM_BLOCK_ACTIONS) + "만 쓸 수 있습니다: " + trigger);
+                }
+                actions.put(String.valueOf(trigger), lines instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of(String.valueOf(lines)));
+            });
+        }
+        return new CustomBlockAsset.Settings(settings.get("name") == null ? null : String.valueOf(settings.get("name")),
+                drop == null || drop.equals("self") ? null : drop.equals("none") ? "" : drop,
+                settings.get("amount") == null ? 1 : integer(settings.get("amount")), Boolean.TRUE.equals(settings.get("random-rotation")),
+                settings.get("hardness") == null ? null : decimal(settings.get("hardness"), 0), names(settings.get("tool")),
+                settings.get("tool-tier") == null ? null : key(settings.get("tool-tier")),
+                Boolean.TRUE.equals(settings.get("require-tool")) || settings.get("tool-tier") != null, integer(settings.get("light")), actions);
+    }
+
     private static SoundAsset.Settings soundSettings(Map<?, ?> settings, String namespace) {
         List<AssetId> alternatives = new ArrayList<>();
         if (settings.get("alternatives") instanceof List<?> list) {
@@ -527,6 +547,12 @@ public final class AssetLoader {
     private static String key(Object value) {
         String text = String.valueOf(value).toLowerCase(Locale.ROOT);
         return text.substring(text.indexOf(':') + 1);
+    }
+
+    /** minecraft 이외의 namespace는 커스텀 아이템이므로 남김 */
+    private static String itemId(Object value) {
+        String text = String.valueOf(value).toLowerCase(Locale.ROOT);
+        return text.startsWith("minecraft:") ? key(text) : text;
     }
 
     private static int integer(Object value) {

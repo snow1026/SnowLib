@@ -1,6 +1,8 @@
 package io.github.lumpq.snowlib.platform.paper;
 
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -9,16 +11,25 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Team;
 
 import java.time.Duration;
 import java.util.List;
 
+@SuppressWarnings("UnstableApiUsage")
 final class PaperTextAdapter implements TextAdapter {
     private static final MiniMessage MINI = MiniMessage.miniMessage();
 
@@ -76,6 +87,48 @@ final class PaperTextAdapter implements TextAdapter {
     public String json(String mini) {
         return GsonComponentSerializer.gson().serialize(parse(mini));
     }
+
+    @Override
+    public void display(TextDisplay display, String mini) { display.text(parse(mini)); }
+
+    @Override
+    public Bar bossBar(Player player) {
+        BossBar bar = BossBar.bossBar(Component.empty(), 0, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+        return new Bar() {
+            private boolean shown;
+
+            @Override
+            public void update(String mini, float progress, BarColor color, BarStyle style) {
+                bar.name(parse(mini)).progress(progress).color(BossBar.Color.valueOf(color.name()))
+                        .overlay(style == BarStyle.SOLID ? BossBar.Overlay.PROGRESS : BossBar.Overlay.valueOf(style.name().replace("SEGMENTED", "NOTCHED")));
+                if (!shown) player.showBossBar(bar);
+                shown = true;
+            }
+
+            @Override
+            public void remove() { player.hideBossBar(bar); }
+        };
+    }
+
+    @Override
+    public Objective sidebar(String mini) {
+        try {
+            Objective objective = Bukkit.getScoreboardManager().getNewScoreboard().registerNewObjective("snowlib_hud", Criteria.DUMMY, parse(mini));
+            objective.numberFormat(NumberFormat.blank());
+            return objective;
+        } catch (UnsupportedOperationException e) {
+            return null; // Folia
+        }
+    }
+
+    @Override
+    public void sidebarTitle(Objective objective, String mini) { objective.displayName(parse(mini)); }
+
+    @Override
+    public void prefix(Team team, String mini) { team.prefix(parse(mini)); }
+
+    @Override
+    public InventoryView anvil(Player player, String mini) { return MenuType.ANVIL.create(player, parse(mini)); }
 
     private static Component parse(String mini) {
         return MINI.deserialize(mini);

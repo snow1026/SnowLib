@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":snowlib-pack"))
     implementation(project(":snowlib-core"))
     implementation(project(":mappings:platform:paper"))
+    implementation(project(":mappings:platform:paper-dialog"))
     implementation(project(":mappings:platform:folia"))
     implementation(project(":mappings:platform:spigot"))
     findProject(":mappings:version")?.subprojects.orEmpty().forEach { implementation(project(it.path)) }

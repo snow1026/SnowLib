@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.bukkit.plugin.Plugin;
 
-/** JAR의 example-pack을 pack 폴더에 설치하거나 제거함. 사용자가 고친 파일은 건드리지 않음 */
+/** JAR의 example-pack을 pack과 content 폴더에 설치하거나 제거함. 사용자가 고친 파일은 건드리지 않음 */
 final class ExamplePack {
     private static final String ROOT = "example-pack/";
 
@@ -30,7 +30,7 @@ final class ExamplePack {
         List<String> kept = new ArrayList<>();
         for (String path : index(plugin)) {
             byte[] data = read(plugin, path);
-            Path file = target(path);
+            Path file = target(plugin, path);
             if (!Files.exists(file)) {
                 Files.createDirectories(file.getParent());
                 Files.write(file, data);
@@ -46,7 +46,7 @@ final class ExamplePack {
         int changed = 0;
         List<String> kept = new ArrayList<>();
         for (String path : index(plugin)) {
-            Path file = target(path);
+            Path file = target(plugin, path);
             if (!Files.exists(file)) continue;
             if (!Arrays.equals(Files.readAllBytes(file), read(plugin, path))) {
                 kept.add(path);
@@ -54,7 +54,7 @@ final class ExamplePack {
             }
             Files.delete(file);
             changed++;
-            removeEmpty(file.getParent(), folder(path));
+            removeEmpty(file.getParent(), folder(plugin, path));
         }
         return new Result(changed, kept);
     }
@@ -71,10 +71,13 @@ final class ExamplePack {
         }
     }
 
-    /** config.yml에서 폴더를 바꿨더라도 그 위치에 설치함 */
-    private static Path target(String path) { return folder(path).resolve(path.substring(path.indexOf('/') + 1)); }
+    /** config.yml에서 폴더를 바꿨더라도 그 위치에 설치함. content는 pack 폴더 밖에 있음 */
+    private static Path target(Plugin plugin, String path) { return folder(plugin, path).resolve(path.substring(path.indexOf('/') + 1)); }
 
-    private static Path folder(String path) { return SnowImpl.get().pack().folder(path.substring(0, path.indexOf('/'))); }
+    private static Path folder(Plugin plugin, String path) {
+        String kind = path.substring(0, path.indexOf('/'));
+        return kind.equals("content") ? plugin.getDataFolder().toPath().resolve(kind) : SnowImpl.get().pack().folder(kind);
+    }
 
     /** 빌드할 때 만든 파일 목록 */
     private static List<String> index(Plugin plugin) throws IOException {

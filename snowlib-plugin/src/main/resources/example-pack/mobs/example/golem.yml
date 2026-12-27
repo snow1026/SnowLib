@@ -1,0 +1,3 @@
+# bbmodel의 hitbox_head 그룹을 때리거나 화살로 맞히면 피해가 2배가 됩니다
+parts:
+  head: 2

@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.logging.Level;
@@ -80,6 +81,9 @@ public final class SnowPackImpl implements SnowPack {
     private volatile Map<AssetId, CustomBlockAsset> builtBlocks = Map.of();
     private volatile Map<AssetId, Integer> builtIcons = Map.of();
     private final Object buildLock = new Object(); // 빌드 중에도 메인 스레드가 lock()을 쓸 수 있게 따로 둠
+    private volatile Runnable built = () -> {};
+    private volatile boolean building; // 첫 빌드를 예약했거나 끝냈음
+    private final AtomicInteger running = new AtomicInteger(); // 진행 중인 빌드 수
 
     public SnowPackImpl(Plugin plugin) {
         this.plugin = plugin;
@@ -147,8 +151,15 @@ public final class SnowPackImpl implements SnowPack {
         Bukkit.getPluginManager().registerEvents(blockWorld, plugin);
         SnowScheduler.of(plugin).global().run(mobModels::start);
         if (enabled() && config.getBoolean("pack.build.on-start", true)) {
+            building = true;
             SnowScheduler.of(plugin).global().run(this::buildAndLog);
         }
+    }
+
+    /** 빌드가 끝날 때마다, 실패했더라도 실행함. 시작할 때 빌드하지 않는 서버에서는 바로 한 번 실행함 */
+    public void onBuilt(Runnable listener) {
+        built = listener;
+        if (!building) listener.run();
     }
 
     public void stop() {
@@ -292,7 +303,8 @@ public final class SnowPackImpl implements SnowPack {
     public String registerCustomBlock(Plugin owner, String name, TextureSource source, CustomBlock.Options options) {
         requireExtension(source, ".png", ".json", ".bbmodel");
         CustomBlockAsset.Settings settings = options == null ? null : new CustomBlockAsset.Settings(options.name(),
-                options.drop() == null ? null : options.drop().isAir() ? "" : options.drop().getKey().getKey(), options.amount(), options.randomRotation());
+                options.drop(), options.amount(), options.randomRotation(), options.hardness(), options.tools(), options.tier(),
+                options.requireTool(), options.light(), Map.of());
         return register(customBlocks, owner, name, (loader, id) ->
                 loader.customBlock(source::read, source.path(), id.namespace(), id.path(), settings));
     }
@@ -327,12 +339,15 @@ public final class SnowPackImpl implements SnowPack {
             future.completeExceptionally(new IllegalStateException("config.yml에서 pack.enabled가 꺼져 있습니다."));
             return future;
         }
+        running.incrementAndGet();
         SnowScheduler.of(plugin).async().run(() -> {
             try {
                 future.complete(buildNow());
             } catch (Throwable e) {
                 future.completeExceptionally(e);
             }
+            running.decrementAndGet();
+            built.run();
         });
         return future;
     }
@@ -652,6 +667,18 @@ public final class SnowPackImpl implements SnowPack {
     }
 
     AssetId parse(String id) { return AssetId.parse(id, namespace()); }
+
+    /** 빌드가 끝나야 새 블록 목록이 맞으며, 그때 onBuilt가 호출됨 */
+    public boolean isBuilding() { return running.get() > 0; }
+
+    /** 다른 기능에서 쓰는 parse */
+    public AssetId parseId(String id) { return parse(id); }
+
+    /** 액션을 실행할 때 기준이 되는 플러그인 */
+    Plugin blockOwner(AssetId id) {
+        Registered entry = customBlocks.get(id);
+        return entry == null ? plugin : entry.owner();
+    }
 
     private String namespace() { return config == null ? "snowlib" : config.getString("pack.namespace", "snowlib"); }
 

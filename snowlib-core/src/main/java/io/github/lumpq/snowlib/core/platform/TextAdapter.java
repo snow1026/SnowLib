@@ -1,11 +1,17 @@
 package io.github.lumpq.snowlib.core.platform;
 
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Team;
 
 import java.util.List;
 
@@ -32,4 +38,24 @@ public interface TextAdapter {
     Inventory inventory(InventoryHolder holder, InventoryType type, String mini);
 
     String json(String mini);
+
+    void display(TextDisplay display, String mini);
+
+    Bar bossBar(Player player);
+
+    /** 사이드바용 objective. 스코어보드를 지원하지 않는 서버에서는 null */
+    Objective sidebar(String mini);
+
+    void sidebarTitle(Objective objective, String mini);
+
+    void prefix(Team team, String mini);
+
+    InventoryView anvil(Player player, String mini);
+
+    /** 플레이어 한 명에게 보이는 보스바 */
+    interface Bar {
+        void update(String mini, float progress, BarColor color, BarStyle style);
+
+        void remove();
+    }
 }

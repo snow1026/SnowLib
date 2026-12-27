@@ -1,0 +1,42 @@
+# 항목 이름이 ID가 됩니다. /snowlib give example/ruby 로 받을 수 있습니다.
+example/ruby:
+  name: "<red>루비"
+  texture: example/ruby
+
+example/ruby_sword:
+  material: diamond_sword
+  name: "<red>루비 검"
+  lore:
+    - "<gray>우클릭: 앞으로 돌진 (3초)"
+    - "<gray>웅크리고 우클릭: 체력 회복 (10초)"
+  texture: example/ruby_sword
+  attributes:
+    - {attribute: attack_damage, amount: 9, slot: mainhand}
+    - {attribute: attack_speed, amount: -2.2, slot: mainhand}
+  actions:
+    right-click:
+      cooldown: 3s
+      run:
+        - launch 1.4
+        - sound entity.player.attack.sweep 1 0.8
+    shift-right-click:
+      cooldown: 10s
+      run:
+        - heal 6
+        - sound entity.player.levelup 0.6 1.6
+        - actionbar <green>체력을 회복했습니다
+    kill:
+      - effect strength 5
+      - actionbar <red>루비 검이 힘을 얻었습니다
+
+example/magic_orb:
+  name: "<light_purple>마법 구슬"
+  lore: ["<gray>우클릭하면 하나를 써서 빨라집니다"]
+  texture: example/magic_orb
+  max-stack-size: 16
+  actions:
+    right-click:
+      consume: true
+      run:
+        - effect speed 20 2
+        - sound snowlib:example.chime

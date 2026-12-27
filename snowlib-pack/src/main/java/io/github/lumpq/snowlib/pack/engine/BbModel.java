@@ -24,7 +24,7 @@ final class BbModel {
     /** @param model 이 뼈대에 붙은 큐브의 모델; 큐브가 없으면 null */
     record BonePart(String name, int parent, double[] pivot, double[] rotation, JsonObject model) {}
 
-    record Rig(List<BonePart> bones, Map<String, MobAnimation> animations, List<Texture> textures) {}
+    record Rig(List<BonePart> bones, Map<String, MobAnimation> animations, List<Texture> textures, List<MobRig.Hitbox> hitboxes) {}
 
     /** x → rotation·x + move */
     private record Transform(double[][] rotation, double[] move) {
@@ -87,6 +87,7 @@ final class BbModel {
     private final Map<String, Transform> bones = new HashMap<>();
     private final Map<String, JsonObject> groups = new HashMap<>();
     private final Set<String> hidden = new java.util.HashSet<>();
+    private final List<MobRig.Hitbox> hitboxes = new ArrayList<>();
 
     private BbModel(JsonObject root, AssetLoader.Source files, String folder, String textureBase, PackReport report, String origin) {
         this.root = root;
@@ -104,10 +105,10 @@ final class BbModel {
         return new BbModel(parsed.getAsJsonObject(), files, folder, textureBase, report, origin).convert();
     }
 
-    /** 움직임이 있는 모델을 뼈대별로 나눔. 움직임이 없으면 null */
+    /** 움직임이나 히트박스가 있는 모델을 뼈대별로 나눔. 둘 다 없으면 null */
     static Rig readRig(byte[] data, AssetLoader.Source files, String folder, String textureBase, PackReport report, String origin) throws IOException {
         JsonElement parsed = JsonParser.parseString(new String(data, StandardCharsets.UTF_8));
-        if (!parsed.isJsonObject() || array(parsed.getAsJsonObject(), "animations").isEmpty()) return null;
+        if (!parsed.isJsonObject() || array(parsed.getAsJsonObject(), "animations").isEmpty() && !hasHitbox(parsed.getAsJsonObject())) return null;
         return new BbModel(parsed.getAsJsonObject(), files, folder, textureBase, report, origin).rig();
     }
 
@@ -175,7 +176,47 @@ final class BbModel {
             MobAnimation animation = animation(element.getAsJsonObject(), indexes);
             animations.put(animation.name(), animation);
         }
-        return new Rig(parts, animations, textures);
+        return new Rig(parts, animations, textures, List.copyOf(hitboxes));
+    }
+
+    /** 그룹 이름은 형식에 따라 groups나 outliner에 있음 */
+    private static boolean hasHitbox(JsonObject root) {
+        return hasHitbox(array(root, "groups")) || hasHitbox(array(root, "outliner"));
+    }
+
+    private static boolean hasHitbox(JsonArray nodes) {
+        for (JsonElement node : nodes) {
+            if (node instanceof JsonObject group && (hitbox(string(group, "name", "")) != null || hasHitbox(array(group, "children")))) return true;
+        }
+        return false;
+    }
+
+    /** hitbox_head → head. 히트박스가 아니면 null */
+    private static String hitbox(String group) {
+        String name = group.toLowerCase(Locale.ROOT);
+        return name.startsWith("hitbox_") && name.length() > 7 ? name.substring(7) : null;
+    }
+
+    /** 큐브 자체의 회전은 무시하고 모두 감싸는 상자를 만듦 */
+    private void addHitbox(String name, int bone, double[] pivot, List<JsonObject> cubes) {
+        if (cubes.isEmpty()) return;
+        double[] min = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
+        double[] max = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (JsonObject cube : cubes) {
+            double[] from = vector(cube, "from");
+            double[] to = vector(cube, "to");
+            for (int i = 0; i < 3; i++) {
+                min[i] = Math.min(min[i], Math.min(from[i], to[i]));
+                max[i] = Math.max(max[i], Math.max(from[i], to[i]));
+            }
+        }
+        double[] center = new double[3];
+        double[] size = new double[3];
+        for (int i = 0; i < 3; i++) {
+            center[i] = (min[i] + max[i]) / 2 - pivot[i];
+            size[i] = max[i] - min[i];
+        }
+        hitboxes.add(new MobRig.Hitbox(name, bone, center, size, 1));
     }
 
     /** 큐브는 뼈대의 회전 중심이 모델 한가운데(8, 8, 8)에 오도록 옮김 */
@@ -186,9 +227,15 @@ final class BbModel {
         parts.add(null);
         double[] center = {8 - pivot[0], 8 - pivot[1], 8 - pivot[2]};
         JsonArray elements = new JsonArray();
+        String hitbox = hitbox(name);
+        List<JsonObject> boxes = new ArrayList<>();
         for (JsonElement node : nodes) {
             if (node.isJsonPrimitive()) {
                 JsonObject cube = cubes.get(node.getAsString());
+                if (hitbox != null) {
+                    if (cube != null) boxes.add(cube);
+                    continue;
+                }
                 JsonObject converted = cube == null ? null : cube(cube, Transform.NONE, center, textureCount);
                 if (converted != null) elements.add(converted);
                 continue;
@@ -200,6 +247,7 @@ final class BbModel {
             collect(string(group, "name", "bone"), id, array(entry, "children"), index, vector(group, "origin"), vector(group, "rotation"),
                     cubes, names, textureCount, parts, indexes);
         }
+        if (hitbox != null) addHitbox(hitbox, index, pivot, boxes);
         double shift = shift();
         parts.set(index, new BonePart(name, parent, new double[] {pivot[0] + shift, pivot[1], pivot[2] + shift}, rotation,
                 elements.isEmpty() ? null : model(names.deepCopy(), elements)));

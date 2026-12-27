@@ -1,0 +1,27 @@
+# auto: true면 접속한 모두에게 표시됩니다. 예시는 /snowlib pack demo에서 켜고 끕니다.
+example/info:
+  type: sidebar
+  auto: false
+  title: "<glyph:example/coin> <gold>내 정보"
+  refresh: 1s
+  lines:
+    - ""
+    - "<gray>이름 <white><player>"
+    - "<gray>위치 <white><x> <y> <z>"
+    - "<gray>접속 <green><online>명"
+    - ""
+
+example/health:
+  type: bossbar
+  auto: false
+  title: "<glyph:example/heart> <red><health> <gray>/ <max_health>"
+  progress: "<health>/<max_health>"
+  color: red
+  style: segmented_10
+  refresh: 0.2
+
+example/food:
+  type: actionbar
+  auto: false
+  title: "<gold><bar:food:10:■:□>"
+  refresh: 0.5
