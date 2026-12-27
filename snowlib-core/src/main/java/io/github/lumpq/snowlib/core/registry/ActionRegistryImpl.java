@@ -3,9 +3,11 @@ package io.github.lumpq.snowlib.core.registry;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.action.SnowAction;
 import io.github.lumpq.snowlib.action.SnowActionEntry;
+import io.github.lumpq.snowlib.core.action.ActionScript;
 import io.github.lumpq.snowlib.registry.ActionRegistry;
 import org.bukkit.plugin.Plugin;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 
@@ -20,6 +22,9 @@ public final class ActionRegistryImpl extends BaseRegistry<SnowActionEntry> impl
     }
 
     @Override
+    public void run(List<String> lines, ActionContext context) { ActionScript.run(lines, context, this::run); }
+
+    @Override
     public void run(String line, ActionContext context) {
         String trimmed = line.trim();
         if (trimmed.isEmpty()) return;
@@ -31,6 +36,8 @@ public final class ActionRegistryImpl extends BaseRegistry<SnowActionEntry> impl
             context.owner().getLogger().warning("알 수 없는 액션: " + name);
             return;
         }
+        // 대상 플레이어가 없는 몹 기술에서는 몹이 하는 액션만 실행함
+        if (context.player() == null && !name.startsWith("mob-")) return;
         try {
             entry.value().action().run(context, args);
         } catch (RuntimeException e) {

@@ -2,12 +2,18 @@ package io.github.lumpq.snowlib.core.content;
 
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.content.CustomItem;
+import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.content.CustomRecipe;
+import io.github.lumpq.snowlib.content.Dialogue;
 import io.github.lumpq.snowlib.content.Furniture;
+import io.github.lumpq.snowlib.content.LootTable;
+import io.github.lumpq.snowlib.content.Npc;
+import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.content.SnowContent;
 import io.github.lumpq.snowlib.core.cutscene.Cutscenes;
 import io.github.lumpq.snowlib.core.display.Holograms;
 import io.github.lumpq.snowlib.core.display.Huds;
+import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.pack.CustomBlocks;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
@@ -16,7 +22,9 @@ import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.engine.AssetId;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -24,7 +32,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -46,7 +56,7 @@ public final class ContentImpl implements SnowContent {
     record Owned<T>(Plugin owner, T value) {}
 
     /** content 폴더의 종류. 다른 항목을 참조하는 것은 뒤에 둠 */
-    public enum Kind { ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES }
+    public enum Kind { ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES, LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS, GUIS }
 
     private final Plugin plugin;
     private final SnowPackImpl pack;
@@ -62,6 +72,14 @@ public final class ContentImpl implements SnowContent {
     private final Holograms hologramWorld;
     private final Huds hudScreens;
     private final Cutscenes scenes;
+    private final LootTables loot = new LootTables(this);
+    private final Mobs mobs = new Mobs(this);
+    private final Ores ores;
+    private final Regions regions = new Regions(this);
+    private final Dialogues dialogues = new Dialogues(this);
+    private final Npcs npcs = new Npcs(this);
+    private final Map<Kind, Store<?>> stores;
+    private final List<String> problems = Collections.synchronizedList(new ArrayList<>()); // 마지막으로 읽을 때 건너뛴 항목
     private final Map<String, List<Runnable>> loaded = new ConcurrentHashMap<>(); // 설정 파일별로 등록한 항목을 지우는 방법
     private SnowConfig config;
 
@@ -74,6 +92,9 @@ public final class ContentImpl implements SnowContent {
         this.hologramWorld = new Holograms(plugin);
         this.hudScreens = new Huds(plugin);
         this.scenes = new Cutscenes(plugin);
+        this.ores = new Ores(this, pack);
+        this.stores = Map.of(Kind.LOOT, loot.store, Kind.MOBS, mobs.store, Kind.ORES, ores.store, Kind.REGIONS, regions.store,
+                Kind.DIALOGUES, dialogues.store, Kind.NPCS, npcs.store);
     }
 
     /** 설정을 읽기 전에 기본값을 넣음 */
@@ -86,10 +107,14 @@ public final class ContentImpl implements SnowContent {
 
     public void start(SnowConfig target) {
         config = target;
-        for (var listener : List.of(itemUses, recipeBook, furnitureWorld, hologramWorld, hudScreens, scenes)) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        for (var listener : List.of(itemUses, recipeBook, furnitureWorld, hologramWorld, hudScreens, scenes, loot, mobs, ores, regions, npcs)) Bukkit.getPluginManager().registerEvents(listener, plugin);
         reload();
         target.onReload(this::reload);
-        pack.onBuilt(recipeBook::ready);
+        mobs.start();
+        pack.onBuilt(() -> {
+            recipeBook.ready();
+            ores.retry();
+        });
     }
 
     public void stop() {
@@ -97,6 +122,9 @@ public final class ContentImpl implements SnowContent {
         hologramWorld.stop();
         hudScreens.stop();
         scenes.stop();
+        mobs.stop();
+        regions.stop();
+        npcs.stop();
         recipeBook.clear();
     }
 
@@ -108,6 +136,7 @@ public final class ContentImpl implements SnowContent {
         drop(holograms, owner, hologramWorld::remove);
         drop(huds, owner, hudScreens::remove);
         scenes.release(owner);
+        stores.values().forEach(store -> store.release(owner));
         cutscenes.values().removeIf(entry -> entry.owner() == owner);
         if (recipes.values().removeIf(entry -> entry.owner() == owner) && owner != plugin) recipeBook.refresh();
     }
@@ -127,8 +156,13 @@ public final class ContentImpl implements SnowContent {
     boolean setting(String path, boolean def) { return config == null ? def : config.getBoolean(path, def); }
 
     // ---- 파일 ----
-    /** content 폴더 전체를 다시 읽음. 문제가 있는 항목만 건너뜀 */
-    public void reload() {
+    /**
+     * content 폴더 전체를 다시 읽음. 문제가 있는 항목만 건너뜀.
+     *
+     * @return 건너뛴 항목과 이유
+     */
+    public synchronized List<String> reload() {
+        problems.clear();
         recipeBook.forgetWarnings();
         Path root = plugin.getDataFolder().toPath().resolve("content");
         for (Kind kind : Kind.values()) {
@@ -148,7 +182,7 @@ public final class ContentImpl implements SnowContent {
                     try {
                         yaml.load(file.toFile());
                     } catch (InvalidConfigurationException e) {
-                        plugin.getLogger().warning(origin + " 문법 오류: " + e.getMessage());
+                        problem(plugin, origin + " 문법 오류: " + e.getMessage());
                         continue;
                     }
                     load(plugin, kind, plugin.getName() + "/" + name, origin, sections(yaml));
@@ -158,6 +192,12 @@ public final class ContentImpl implements SnowContent {
             }
         }
         recipeBook.refresh();
+        return List.copyOf(problems);
+    }
+
+    private void problem(Plugin owner, String message) {
+        problems.add(message);
+        owner.getLogger().warning(message);
     }
 
     /** 항목 안에서는 다시 .으로 하위 값을 찾을 수 있게 옮김 */
@@ -214,13 +254,18 @@ public final class ContentImpl implements SnowContent {
                             if (!huds.containsKey(id)) hudScreens.remove(id);
                         });
                     }
+                    case GUIS -> {
+                        SnowRegistry.guis().register(owner, name, GuiConfigLoader.load(owner, name, section));
+                        undo.add(() -> SnowRegistry.guis().unregister(owner.getName().toLowerCase(Locale.ROOT) + ":" + name.toLowerCase(Locale.ROOT)));
+                    }
+                    case LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS -> undo.add(stores.get(kind).load(owner, id(owner, name).toString(), name, section));
                     case CUTSCENES -> undo.add(put(cutscenes, owner, name, ContentLoader.cutscene(section)));
                     case RECIPES -> {
                         for (CustomRecipe recipe : ContentLoader.recipes(name, section)) undo.add(put(recipes, owner, recipe.id(), qualify(owner, recipe)));
                     }
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
-                owner.getLogger().warning(origin + "의 '" + name + "' 항목을 건너뜁니다: " + e.getMessage());
+                problem(owner, origin + "의 '" + name + "' 항목을 건너뜁니다: " + e.getMessage());
             }
         });
     }
@@ -248,7 +293,7 @@ public final class ContentImpl implements SnowContent {
      *
      * @param change 항목을 고치는 함수. false를 돌려주면 항목을 지움
      */
-    public void edit(Kind kind, String name, Predicate<ConfigurationSection> change) throws IOException {
+    public synchronized List<String> edit(Kind kind, String name, Predicate<ConfigurationSection> change) throws IOException {
         Path folder = plugin.getDataFolder().toPath().resolve("content").resolve(kind.name().toLowerCase(Locale.ROOT));
         Files.createDirectories(folder);
         Path target = folder.resolve("created.yml");
@@ -264,7 +309,40 @@ public final class ContentImpl implements SnowContent {
         ConfigurationSection copy = new YamlConfiguration().createSection("entry", section == null ? Map.of() : plain(section));
         yaml.set(name, change.test(copy) ? plain(copy) : null);
         yaml.save(target.toFile());
-        reload();
+        return reload();
+    }
+
+    /** 웹 편집기용: 종류별, 이름별 내용. 문법 오류가 있는 파일은 건너뜀 */
+    public Map<String, Map<String, Object>> export() throws IOException {
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        for (Kind kind : Kind.values()) {
+            String name = kind.name().toLowerCase(Locale.ROOT);
+            Map<String, Object> entries = new TreeMap<>();
+            Path folder = plugin.getDataFolder().toPath().resolve("content").resolve(name);
+            Files.createDirectories(folder);
+            try (Stream<Path> stream = Files.walk(folder)) {
+                for (Path file : stream.filter(each -> each.toString().toLowerCase(Locale.ROOT).endsWith(".yml")).sorted().toList()) {
+                    try {
+                        entries.putAll(plain(read(file)));
+                    } catch (IOException ignored) {
+                        // 파일 화면에서 직접 고칠 수 있음
+                    }
+                }
+            }
+            result.put(name, entries);
+        }
+        return result;
+    }
+
+    @Override
+    public void define(SnowConfig config, String kind) {
+        for (Kind value : Kind.values()) {
+            if (value.name().equalsIgnoreCase(kind)) {
+                define(config, value);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("없는 종류: " + kind);
     }
 
     private static YamlConfiguration read(Path file) throws IOException {
@@ -406,6 +484,69 @@ public final class ContentImpl implements SnowContent {
     Owned<CustomItem.Definition> itemDefinition(String id) { return items.get(id); }
 
     Owned<Furniture.Definition> furnitureDefinition(String id) { return furniture.get(id); }
+
+    /** 짧은 이름을 ID로 바꿈 */
+    String id(String text) { return pack.parseId(text).toString(); }
+
+    /** 드롭 설정(아이템 ID나 loot:이름)을 아이템으로 바꿈. 찾을 수 없으면 null */
+    public List<ItemStack> drops(String text, int amount, Player player, ItemStack tool) { return loot.resolve(text, amount, player, tool, 0); }
+
+    /** 드롭 테이블에 적은 경험치. 섬세한 손길로 자기 자신이 나올 때는 0 */
+    public int lootExperience(String text, ItemStack tool) {
+        LootTables.Table table = loot.table(text);
+        return table == null || table.silkTouch() != null && tool.getEnchantmentLevel(Enchantment.SILK_TOUCH) > 0 ? 0 : table.experience().pick();
+    }
+
+    @Override
+    public List<LootTable> lootTables() { return loot.store.ids().stream().map(LootTable::new).toList(); }
+
+    @Override
+    public List<ItemStack> loot(LootTable table, Player player, ItemStack tool) {
+        LootTables.Table found = loot.store.get(table.id());
+        return found == null ? List.of() : loot.roll(found, player, tool, 0);
+    }
+
+    @Override
+    public List<CustomMob> mobs() { return mobs.store.ids().stream().map(CustomMob::new).toList(); }
+
+    @Override
+    public LivingEntity spawnMob(CustomMob mob, Location location) { return mobs.spawn(mob.id(), location); }
+
+    @Override
+    public CustomMob mobOf(Entity entity) {
+        String id = mobs.idOf(entity);
+        return id == null ? null : new CustomMob(id);
+    }
+
+    @Override
+    public List<Region> regions() { return regions.store.ids().stream().map(Region::new).toList(); }
+
+    @Override
+    public List<Region> regionsAt(Location location) { return regions.at(location); }
+
+    /** 치환자용 */
+    public String regionName(Location location) { return regions.name(location); }
+
+    @Override
+    public List<Npc> npcs() { return npcs.store.ids().stream().map(Npc::new).toList(); }
+
+    @Override
+    public Npc npcOf(Entity entity) {
+        String id = npcs.idOf(entity);
+        return id == null ? null : new Npc(id);
+    }
+
+    @Override
+    public Entity npcEntity(Npc npc) { return npcs.entity(npc.id()); }
+
+    @Override
+    public List<Dialogue> dialogues() { return dialogues.store.ids().stream().map(Dialogue::new).toList(); }
+
+    @Override
+    public boolean startDialogue(Dialogue dialogue, Player player, Entity speaker) { return dialogues.start(dialogue.id(), player, speaker); }
+
+    /** 짧은 이름으로 시작 */
+    boolean startDialogue(String name, Player player, Entity speaker) { return dialogues.start(id(name), player, speaker); }
 
     /** 바닐라 재료나 태그를 뜻하는 ID인지 */
     static boolean vanilla(String id) { return !id.contains(":") || id.startsWith("minecraft:") || id.startsWith("#"); }

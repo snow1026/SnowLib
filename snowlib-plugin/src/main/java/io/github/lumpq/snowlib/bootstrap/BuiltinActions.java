@@ -2,7 +2,11 @@ package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.command.GameArguments;
+import io.github.lumpq.snowlib.content.CustomMob;
+import io.github.lumpq.snowlib.content.Dialogue;
+import io.github.lumpq.snowlib.content.LootTable;
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.pack.MobTexture;
@@ -11,10 +15,12 @@ import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
@@ -78,6 +84,38 @@ final class BuiltinActions {
             int amount = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
             Snow.get().content().item(parts[0], amount, ctx.player()).ifPresentOrElse(item -> AdminCommand.give(ctx.player(), item),
                     () -> ctx.owner().getLogger().warning("알 수 없는 아이템: " + parts[0]));
+        });
+        // damage 피해, ignite 초
+        actions.register(plugin, "damage", (ctx, args) -> {
+            if (ctx.self() instanceof LivingEntity source) ctx.player().damage(Double.parseDouble(args), source);
+            else ctx.player().damage(Double.parseDouble(args));
+        });
+        actions.register(plugin, "ignite", (ctx, args) -> ctx.player().setFireTicks((int) (Double.parseDouble(args) * 20)));
+        // set 이름 값, add 이름 숫자, unset 이름: <var:이름>으로 읽음
+        actions.register(plugin, "set", (ctx, args) -> {
+            String[] parts = args.split("\\s+", 2);
+            Variables.set(ctx.player(), parts[0], parts.length > 1 ? SnowImpl.get().placeholders().resolvePlain(parts[1], ctx.player()) : "");
+        });
+        actions.register(plugin, "add", (ctx, args) -> {
+            String[] parts = args.split("\\s+", 2);
+            double amount = Double.parseDouble(parts.length > 1 ? SnowImpl.get().placeholders().resolvePlain(parts[1], ctx.player()) : "1");
+            Variables.set(ctx.player(), parts[0], Variables.format(Variables.number(ctx.player(), parts[0]) + amount));
+        });
+        actions.register(plugin, "unset", (ctx, args) -> Variables.set(ctx.player(), args.trim(), null));
+        // loot 이름: 드롭 테이블에서 뽑아 줌
+        actions.register(plugin, "loot", (ctx, args) -> {
+            LootTable table = LootTable.fromId(args.trim());
+            if (!LootTable.all().contains(table)) ctx.owner().getLogger().warning("없는 드롭 테이블: " + args);
+            table.roll(ctx.player(), ctx.player().getInventory().getItemInMainHand()).forEach(item -> AdminCommand.give(ctx.player(), item));
+        });
+        actions.register(plugin, "dialogue", (ctx, args) -> {
+            if (!Snow.get().content().startDialogue(Dialogue.fromId(args.trim()), ctx.player(), ctx.self())) ctx.owner().getLogger().warning("없는 대화: " + args);
+        });
+        // spawn-mob 이름: 플레이어 앞에 소환
+        actions.register(plugin, "spawn-mob", (ctx, args) -> {
+            Location at = ctx.player().getLocation();
+            at.setPitch(0);
+            CustomMob.fromId(args.trim()).spawn(at.add(at.getDirection().multiply(3)));
         });
         // hud show 이름, hud hide 이름
         actions.register(plugin, "hud", (ctx, args) -> {

@@ -1,0 +1,45 @@
+# /snowlib mob spawn example/ruby_golem
+example/ruby_golem:
+  type: zombie
+  name: "<gradient:#ff5f7e:#9b1030>루비 골렘"
+  model: example/golem
+  attributes:
+    max_health: 80
+    attack_damage: 6
+    movement_speed: 0.2
+    knockback_resistance: 0.8
+  burn: false
+  silent: true
+  drops: [loot:example/golem]
+  experience: 30
+  bossbar: {color: red, style: segmented_10, range: 24}
+  skills:
+    roar:                       # 12초마다 포효하고 주변을 밀어냄
+      when: timer
+      every: 12s
+      range: 8
+      animation: roar
+      warmup: 0.4s              # 포효를 시작하고 0.4초 뒤에 효과
+      target: nearby
+      mob:
+        - mob-sound snowlib:example.roar
+        - mob-push 1.4 8
+        - mob-particle heart 20 1
+      run:                      # 대상 플레이어마다 실행
+        - damage 3
+        - effect slowness 3 2
+    leap:
+      when: timer
+      every: 5s
+      range: 14
+      chance: 50
+      mob: [mob-leap 1.1]
+    rage:                       # 체력이 절반 아래로 떨어지면 한 번
+      when: hurt
+      health-below: 50
+      cooldown: 60s
+      mob:
+        - mob-effect speed 20 2
+        - mob-summon slime 2
+      run:
+        - actionbar <red>골렘이 분노했습니다!

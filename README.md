@@ -19,6 +19,13 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 - [GUI](#gui)
 - [리소스팩](#리소스팩)
 - [커스텀 콘텐츠](#커스텀-콘텐츠)
+- [액션 조건과 변수](#액션-조건과-변수)
+- [드롭 테이블](#드롭-테이블)
+- [커스텀 몹](#커스텀-몹)
+- [광석 생성](#광석-생성)
+- [구역](#구역)
+- [NPC와 대화](#npc와-대화)
+- [웹 편집기](#웹-편집기)
 - [홀로그램](#홀로그램)
 - [HUD](#hud)
 - [컷신](#컷신)
@@ -44,6 +51,8 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 레지스트리 | 명령어·설정·GUI·액션·치환자·사용자 정의 데이터의 플러그인 소유 등록 및 해제 |
 | 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 애니메이션, 새 블록 추가, GUI 배경, 글리프, 소리, 언어, 셰이더. 새 블록의 단단함·도구·빛, 몹의 부위별 피해 |
 | 커스텀 콘텐츠 | 동작이 있는 아이템, 커스텀 아이템 제작법, 앉을 수 있는 가구를 YAML이나 코드로 정의 |
+| 월드와 몹 | 기술·보스바·드롭이 있는 커스텀 몹, 드롭 테이블, 광석 생성, 구역, NPC와 선택지 대화 |
+| 편집 | 브라우저에서 아이템·제작법·GUI를 미리 보며 고치는 웹 편집기 |
 | 화면과 연출 | 플레이어별 홀로그램, 보스바·액션바·사이드바 HUD, 시점이 움직이는 컷신 |
 | 입력 | 채팅·모루·표지판·Dialog로 글 받기, 여러 값을 받는 폼 |
 | 데이터 저장 | SQLite·MySQL 비동기 저장소, 플레이어 데이터 자동 로드와 저장 |
@@ -79,6 +88,8 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `customModelDataStrings` | 1.21.4 이상 | 무시 |
 | `GuiSession.title`로 열린 창의 제목 변경 | Paper·Folia, 또는 26.1 이상 | 변화 없음 |
 | `SnowInput`, `SnowForm`의 Dialog 화면 | Paper·Folia 1.21.7 이상 | 모루 또는 채팅으로 입력 |
+| 대화의 Dialog 화면 | Paper·Folia 1.21.7 이상 | 상자 창으로 표시 |
+| 플레이어 모습의 NPC | 1.21.9 이상 | 주민으로 표시 |
 | 사이드바 HUD | Paper·Spigot | Folia는 스코어보드를 지원하지 않아 표시하지 않음 |
 | click·hover·gradient·font·lang 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
 
@@ -112,7 +123,7 @@ Windows PowerShell에서는 다음 명령을 사용합니다.
 .\gradlew.bat build
 ```
 
-빌드 결과 `build/libs/SnowLibrary-1.0.1.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+빌드 결과 `build/libs/SnowLibrary-1.0.2.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
 
 ## 다른 플러그인에서 API 사용
 
@@ -133,7 +144,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:snowlib-api:1.0.1")
+    compileOnly("io.github.snow1026:snowlib-api:1.0.2")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -382,6 +393,11 @@ SnowLibrary 플러그인에는 다음 YAML action이 기본 등록되어 있습�
 | `heal` | `heal 6` | 체력 회복 (음수면 감소) |
 | `effect` | `effect speed 10 2` | 효과를 초 단위 시간과 단계로 적용 |
 | `launch` | `launch 1.5` | 바라보는 방향으로 날려 보냄 |
+| `damage` / `ignite` | `damage 4` / `ignite 3` | 피해를 주거나 초 단위로 불을 붙임 |
+| `set` / `add` / `unset` | `add coins 5` | 플레이어 변수를 바꿈. [`<var:coins>`](#액션-조건과-변수)로 읽음 |
+| `loot` | `loot daily` | 드롭 테이블에서 뽑아 줌 |
+| `dialogue` | `dialogue merchant` | 대화 시작 |
+| `spawn-mob` | `spawn-mob ruby_golem` | 플레이어 앞에 커스텀 몹 소환 |
 | `hud` | `hud show status` / `hud hide status` | HUD를 표시하거나 숨김 |
 | `cutscene` | `cutscene intro` | 컷신 재생 |
 | `mob-animation` | `mob-animation boss roar` | 64블록 안에서 `boss` 스코어보드 태그가 있는 몹 모델의 움직임 재생 |
@@ -485,7 +501,7 @@ BlockTexture.builder(this, "ruby_block")
 
 ```yaml
 name: "<red>루비 광석"
-drop: snowlib:ruby     # diamond 같은 바닐라 아이템이나 커스텀 아이템. self(기본값): 자기 자신, none: 없음
+drop: snowlib:ruby     # diamond 같은 바닐라 아이템, 커스텀 아이템, loot:드롭테이블. self(기본값): 자기 자신, none: 없음
 amount: 2
 random-rotation: true
 hardness: 3            # 바닐라 기준. 돌 1.5, 다이아몬드 광석 3, 흑요석 50
@@ -697,8 +713,17 @@ plugins/SnowLibrary/content/
 ├─ furniture/  가구
 ├─ holograms/  홀로그램
 ├─ huds/       보스바, 액션바, 사이드바
-└─ cutscenes/  컷신
+├─ cutscenes/  컷신
+├─ loot/       드롭 테이블
+├─ mobs/       커스텀 몹
+├─ ores/       광석 생성
+├─ regions/    구역
+├─ npcs/       NPC
+├─ dialogues/  대화
+└─ guis/       GUI (snowlibrary:이름으로 열기)
 ```
+
+파일을 직접 고치는 대신 [웹 편집기](#웹-편집기)를 쓸 수도 있습니다.
 
 `/snowlib give <ID> [개수] [대상]`으로 받을 수 있고, `/snowlib pack example`로 예시를 설치할 수 있습니다.
 
@@ -813,7 +838,194 @@ content.defineItems(SnowConfig.of(this, "items.yml").load());
 content.defineRecipes(SnowConfig.of(this, "recipes.yml").load());
 ```
 
-`defineFurniture`, `defineHolograms`, `defineHuds`, `defineCutscenes`도 같은 방식입니다.
+다른 종류는 `content.define(config, "mobs")`처럼 위 폴더 이름을 적습니다.
+
+## 액션 조건과 변수
+
+아이템, 블록, GUI, 컷신, 몹 기술 등 액션 목록을 쓰는 모든 곳에서 다음 줄을 쓸 수 있습니다.
+
+```yaml
+actions:
+  - require cooldown daily 1d          # 아니면 여기서 멈춤
+  - if cost item snowlib:ruby 3        # 가지고 있으면 빼고 참
+  - give snowlib:magic_orb
+  - add trades 1
+  - delay 1s                           # 1초 뒤 이어서 실행
+  - message <gray>지금까지 <var:trades>번 거래했습니다
+  - else
+  - message <red>루비가 부족합니다
+  - end
+```
+
+| 줄 | 의미 |
+| --- | --- |
+| `if 조건`, `else`, `end` | 조건에 따라 나눔. 안에 다시 넣을 수 있음 |
+| `require 조건` | 조건이 거짓이면 나머지를 실행하지 않음 |
+| `delay 시간` | `0.5`, `2s`, `1m30s` 뒤에 이어서 실행. 플레이어가 나가면 멈춤 |
+| `stop` | 여기서 끝냄 |
+
+| 조건 | 참이 되는 때 |
+| --- | --- |
+| `<health> >= 10`, `<world> == world` | 치환자나 값을 비교. 비교 기호 앞뒤에 공백이 있어야 함 |
+| `chance 30` | 30% 확률 |
+| `item 아이템 [개수]`, `holding 아이템` | 인벤토리에 있거나 손에 듦 |
+| `cost item 아이템 [개수]`, `cost level 5`, `cost food 4`, `cost health 4`, `cost var 이름 5` | 충분하면 그만큼 빼고 참 |
+| `cooldown 이름 시간` | 플레이어의 대기시간이 끝났으면 다시 시작하고 참. 서버를 다시 켜면 초기화됨 |
+| `permission 권한`, `op`, `gamemode survival`, `world 이름`, `region 이름` | 플레이어의 상태 |
+| `sneaking`, `sprinting`, `flying`, `day`, `night` | 플레이어와 시간의 상태 |
+
+`&&`, `||`로 잇고 `!`로 뒤집습니다. 변수는 플레이어 데이터에 저장되어 나갔다 와도 유지되며, `<var:이름>` 또는 `<var:이름:기본값>`으로 읽습니다. `<random:1:10>`은 실행할 때마다 다른 정수입니다.
+
+## 드롭 테이블
+
+```yaml
+ruby_ore:
+  silk-touch: snowlib:ruby_ore      # 섬세한 손길이면 이것만 나옴
+  experience: 3-7                   # 새 블록을 캤을 때
+  rolls: 1                          # 뽑는 횟수. 1-3도 가능
+  entries:
+    - {item: snowlib:ruby, amount: 1-2, fortune: true}   # fortune: 행운과 약탈로 늘어남
+    - {item: emerald, chance: 5}                         # 5%
+    - {item: diamond, weight: 1}                         # weight가 있는 항목은 그중 하나만 (1:3)
+    - {item: gold_ingot, weight: 3, if: permission myserver.vip}
+  vanilla: [chests/simple_dungeon]  # 이 바닐라 상자에도 추가 (선택)
+```
+
+새 블록, 가구, 몹의 드롭에 `loot:ruby_ore`처럼 적습니다. `item`에 다른 테이블을 적을 수도 있습니다. 코드에서는 `LootTable.fromId("ruby_ore").roll(player, tool)`을 사용합니다.
+
+## 커스텀 몹
+
+```yaml
+ruby_golem:
+  type: zombie                  # 움직임과 소리의 바탕이 되는 몹
+  name: "<red>루비 골렘"
+  show-name: false
+  model: golem                  # 리소스팩의 mobs 모델 (선택)
+  attributes: {max_health: 80, attack_damage: 6, movement_speed: 0.2}
+  equipment: {hand: snowlib:ruby_sword}
+  drops: [loot:golem, diamond 2]
+  vanilla-drops: false
+  experience: 30
+  burn: false                   # 햇빛에 타지 않음
+  persistent: true              # 멀어져도 사라지지 않음
+  bossbar: {color: red, style: segmented_10, range: 24}
+  skills:
+    roar:
+      when: timer               # spawn, timer, hurt, attack, death
+      every: 12s                # timer의 간격. 나머지는 cooldown
+      range: 8                  # 이 안에 플레이어가 있어야 씀
+      chance: 80
+      health-below: 50          # 체력이 50% 아래일 때만
+      if: <level> >= 5          # 주된 대상이 만족할 조건
+      animation: roar
+      warmup: 0.4s              # 움직임을 시작한 뒤 효과까지의 시간
+      target: nearby            # attacker, nearest, nearby
+      mob: [mob-push 1.4 8]     # 몹이 하는 일. 한 번 실행
+      run: [damage 3]           # 대상 플레이어마다 실행
+  spawn:                        # 자연 스폰되는 바닐라 몹의 일부를 대신함
+    replace: [zombie]
+    chance: 5
+    worlds: [world]
+    biomes: [plains]
+    height: [60, 200]
+    time: night
+```
+
+`mob`에 쓸 수 있는 액션은 다음과 같습니다.
+
+| 액션 | 동작 |
+| --- | --- |
+| `mob-damage 피해 [범위]`, `mob-push 세기 [범위]` | 범위 안의 플레이어에게 피해를 주거나 밀어냄. 음수면 끌어당김 |
+| `mob-leap 세기`, `mob-teleport` | 대상에게 뛰어들거나 등 뒤로 이동 |
+| `mob-shoot 종류 [속도]` | `arrow`, `snowball`, `egg`, `fireball`, `small_fireball`, `dragon_fireball`, `wither_skull` |
+| `mob-summon 몹 [수]`, `mob-explode 세기` | 몹을 부르거나 블록을 부수지 않는 폭발 |
+| `mob-heal 체력`, `mob-effect 효과 초 [단계]` | 자신에게 적용 |
+| `mob-play 움직임`, `mob-sound 소리`, `mob-particle 이름 [수] [퍼짐]`, `mob-remove` | 연출과 제거 |
+
+`/snowlib mob spawn <몹> [개수]`나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터 바뀝니다.
+
+## 광석 생성
+
+```yaml
+ruby_ore:
+  block: snowlib:ruby_ore       # 새 블록이나 바닐라 블록
+  worlds: [world]               # 생략하면 모든 월드
+  replace: [stone, deepslate]
+  height: [-40, 30]
+  veins: 2-4                    # 청크마다 광맥 수
+  size: 3-6
+  biomes: [plains, forest]      # 생략하면 모든 바이옴
+  existing-chunks: false        # true면 이미 만들어진 청크에도 한 번 넣음
+```
+
+새로 만들어지는 청크에 넣습니다. 한번 넣은 광석은 설정을 지워도 월드에 남습니다. `existing-chunks`는 플레이어가 지은 건물의 돌도 바꿀 수 있으니 백업한 뒤 사용하세요.
+
+## 구역
+
+`/snowlib region pos1`, `pos2`로 두 모서리를 정하고 `/snowlib region create <이름>`으로 만듭니다.
+
+```yaml
+boss_room:
+  name: 골렘의 방               # <region>에 보이는 이름
+  world: world
+  from: [0, 60, 0]
+  to: [20, 75, 20]
+  enter: [title <red>골렘의 방, "cutscene intro"]
+  leave: [actionbar <gray>밖으로 나왔습니다]
+  every: 5s
+  run: [effect slowness 6 1]    # 안에 있는 동안 반복
+  huds: [boss_info]             # 안에 있는 동안만 표시
+  priority: 0
+```
+
+`RegionEnterEvent`와 `RegionLeaveEvent`를 취소하면 드나들지 못하게 할 수 있습니다. 블록을 보호하지는 않습니다.
+
+## NPC와 대화
+
+`/snowlib npc create <이름> [종류]`로 서 있는 곳에 만듭니다. `move`, `delete`도 있습니다.
+
+```yaml
+# npcs/마을.yml
+merchant:
+  location: {world: world, x: 0.5, y: 64, z: 0.5, yaw: 90}
+  type: player                  # player 또는 villager 같은 몹
+  skin: Notch                   # 플레이어 이름이나 textures 값
+  # model: golem                # 몹 모델 (선택)
+  name: "<gold>루비 상인"
+  look: 8                       # 이 거리 안의 플레이어를 바라봄. false면 끔
+  equipment: {hand: snowlib:ruby}
+  dialogue: merchant
+  left-click: [message 아야!]
+```
+
+```yaml
+# dialogues/마을.yml
+merchant:
+  speaker: "<gold>루비 상인"
+  start: hello
+  pages:
+    hello:
+      text: ["<player>님, 어서 오세요."]
+      choices:
+        - text: 루비 3개를 구슬로 바꾸기
+          if: cost item snowlib:ruby 3      # cost는 고를 때 확인. 다른 조건은 거짓이면 숨김
+          run: [give snowlib:magic_orb]
+          to: thanks
+        - text: 다음에 올게요               # to가 없으면 끝
+    thanks:
+      text: ["고맙습니다!"]
+      next: hello                           # 선택지 없이 이어짐
+```
+
+파일 이름은 자유이지만 웹 편집기에서 열려면 영문, 숫자, `_`, `-`로 지으세요. 코드에서는 `NpcInteractEvent`, `Dialogue.fromId("merchant").start(player)`를 사용합니다.
+
+## 웹 편집기
+
+`/snowlib editor`를 실행하면 나오는 주소를 브라우저에서 엽니다. 아이템은 툴팁과 텍스처, 제작법은 조합 칸, GUI는 창 모양을 보며 고치고, 나머지는 YAML로 고칩니다. 저장하면 바로 서버에 적용되고 잘못된 값은 이유를 알려 줍니다.
+
+- **주소를 아는 사람은 액션으로 콘솔 명령까지 실행시킬 수 있습니다.** 공유하지 마세요. 명령어를 실행할 때마다 새 주소로 바뀌고, 30분 동안 쓰지 않거나 `/snowlib editor stop`을 실행하면 닫힙니다.
+- 기본으로 서버가 있는 컴퓨터에서만 접속됩니다. 다른 컴퓨터에서는 SSH 터널(`ssh -L 8164:127.0.0.1:8164 서버`)을 권장합니다. `editor.bind`를 `0.0.0.0`으로 바꾸면 직접 접속할 수 있지만 내용이 암호화되지 않습니다.
+- 화면이나 YAML로 저장하면 그 항목 안의 주석이 사라집니다. 주석을 남기려면 "파일 직접 편집"을 쓰세요.
 
 ## 홀로그램
 
@@ -1060,6 +1272,10 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib give <ID> [개수] [대상]` | 커스텀 아이템, 새 블록, 가구 주기 |
+| `/snowlib editor`, `/snowlib editor stop` | 웹 편집기 열기와 닫기 |
+| `/snowlib mob spawn <몹> [개수]`, `remove` | 커스텀 몹 소환, 주변 64블록에서 지우기 |
+| `/snowlib npc create\|move\|delete <이름>` | NPC 만들기, 옮기기, 지우기 |
+| `/snowlib region pos1`, `pos2`, `create\|delete <이름>` | 구역 만들기와 지우기 |
 | `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |
 | `/snowlib cutscene point <이름> [초]` | 지금 보는 위치를 컷신에 추가 |
 | `/snowlib cutscene play <장면> [대상]`, `stop [대상]` | 컷신 재생과 멈추기 |
@@ -1119,8 +1335,8 @@ GitHub의 최신 정식 릴리스가 현재 버전보다 높으면 콘솔에 표
 2. 커밋하고 푸시한 뒤 같은 버전의 태그를 푸시합니다. GitHub Actions가 빌드와 테스트를 거쳐 JAR을 릴리스에 올립니다.
 
    ```shell
-   git tag v1.0.1
-   git push origin v1.0.1
+   git tag v1.0.2
+   git push origin v1.0.2
    ```
 
    **릴리스가 만들어지면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** `v1.1.0-beta`처럼 뒤에 이름을 붙이면(`version`도 `1.1.0-beta`) 시험판으로 올라가고 알리지 않습니다. 태그와 `version`이 다르면 릴리스를 만들지 않습니다. 태그 없이 빌드만 확인하려면 GitHub의 Actions 화면에서 Release를 직접 실행하세요.

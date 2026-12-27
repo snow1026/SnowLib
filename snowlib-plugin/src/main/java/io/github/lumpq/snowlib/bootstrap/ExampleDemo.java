@@ -1,6 +1,9 @@
 package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.content.CustomMob;
+import io.github.lumpq.snowlib.content.Dialogue;
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
@@ -16,6 +19,8 @@ import io.github.lumpq.snowlib.pack.ItemTexture;
 import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackFont;
 import io.github.lumpq.snowlib.pack.PackSound;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -49,8 +54,10 @@ final class ExampleDemo {
                         .lore("<gray>1.21.3 이상에서 입은 모습이 바뀝니다").armor(ArmorTexture.fromId("example/ruby")).hideAll(), ExampleDemo::armor)
                 .set(SnowGui.slot(2, 6), SnowItem.of(ore.item(1)).name("<red>새 블록").lore("<gray>광석은 철 곡괭이 이상으로 캐고, 등불은 빛납니다"), ExampleDemo::blocks)
                 .set(SnowGui.slot(2, 8), icon(Material.SPONGE, "모양이 바뀐 바닐라 블록", "스펀지, 젖은 스펀지, 베틀, 그림"), ExampleDemo::vanilla)
+                .set(SnowGui.slot(3, 2), icon(Material.WITHER_SKELETON_SKULL, "보스 골렘 소환", "기술, 보스바, 드롭 테이블이 있는 커스텀 몹", "서바이벌에서 싸워 보세요"), ExampleDemo::boss)
                 .set(SnowGui.slot(4, 2), icon(Material.IRON_INGOT, "골렘 소환", "idle과 walk는 자동으로 재생됩니다", "몬스터를 때리면 attack, 죽이면 death", "머리를 때리면 피해가 2배입니다"), ExampleDemo::golem)
                 .set(SnowGui.slot(4, 3), icon(Material.GOAT_HORN, "골렘 포효", "roar 애니메이션과 소리"), ExampleDemo::roar)
+                .set(SnowGui.slot(5, 7), icon(Material.EMERALD, "상점과 대화", "왼쪽: 조건과 대가가 있는 상점 창", "오른쪽: 루비 상인과 대화"), ExampleDemo::shop)
                 .set(SnowGui.slot(4, 4), icon(Material.SLIME_BALL, "슬라임 소환", "교체한 몹 텍스처와 뛰는 소리"), ExampleDemo::slime)
                 .set(SnowGui.slot(4, 6), icon(Material.PAPER, "텍스트", "글리프, 간격, 글꼴, 언어 파일"), ExampleDemo::text)
                 .set(SnowGui.slot(4, 7), icon(Material.JUKEBOX, "소리", "왼쪽: 종소리", "오른쪽: 음악 재생, Shift: 음악 정지"), ExampleDemo::sound)
@@ -176,6 +183,20 @@ final class ExampleDemo {
         golem.addScoreboardTag(TAG);
         MobTexture.fromId("example/golem").apply(golem);
         click.close();
+    }
+
+    private static void boss(GuiClick click) {
+        CustomMob.fromId("example/ruby_golem").spawn(ahead(click.player())).addScoreboardTag(TAG);
+        click.close();
+    }
+
+    private static void shop(GuiClick click) {
+        if (click.type().isRightClick()) {
+            click.close();
+            SnowScheduler.of(SnowImpl.get().library()).entity(click.player()).runLater(2, () -> Dialogue.fromId("example/merchant").start(click.player()));
+        } else {
+            SnowRegistry.guis().get("snowlibrary:example/shop").ifPresent(click::open);
+        }
     }
 
     private static void roar(GuiClick click) {

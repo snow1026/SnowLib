@@ -6,7 +6,9 @@ import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -253,4 +255,92 @@ public interface SnowContent {
 
     /** {@return 등록된 장면} */
     List<Cutscene> cutscenes();
+
+    // ---- yml로 정의하는 나머지 콘텐츠 ----
+    /**
+     * 설정 파일의 최상위 항목을 지정한 종류로 등록합니다. ID는 {@code 플러그인이름:항목이름}이며 설정을 다시 읽으면 함께 갱신됩니다.
+     *
+     * @param config 이미 읽은 설정
+     * @param kind {@code items}, {@code furniture}, {@code recipes}, {@code holograms}, {@code huds}, {@code cutscenes}, {@code loot},
+     *             {@code mobs}, {@code ores}, {@code regions}, {@code dialogues}, {@code npcs}, {@code guis}
+     * @throws IllegalArgumentException 없는 종류인 경우
+     */
+    void define(SnowConfig config, String kind);
+
+    /** {@return 등록된 드롭 테이블} */
+    List<LootTable> lootTables();
+
+    /**
+     * 드롭 테이블에서 아이템을 뽑습니다.
+     *
+     * @param table 드롭 테이블
+     * @param player 조건에 쓸 플레이어; {@code null} 가능
+     * @param tool 사용한 도구; {@code null} 가능
+     * @return 뽑힌 아이템
+     */
+    List<ItemStack> loot(LootTable table, Player player, ItemStack tool);
+
+    /** {@return 등록된 커스텀 몹} */
+    List<CustomMob> mobs();
+
+    /**
+     * 커스텀 몹을 소환합니다.
+     *
+     * @param mob 소환할 몹
+     * @param location 위치
+     * @return 소환한 몹
+     * @throws IllegalArgumentException 등록되지 않은 몹인 경우
+     */
+    LivingEntity spawnMob(CustomMob mob, Location location);
+
+    /**
+     * 엔티티가 어떤 커스텀 몹인지 확인합니다.
+     *
+     * @param entity 확인할 엔티티
+     * @return 커스텀 몹; 아니면 {@code null}
+     */
+    CustomMob mobOf(Entity entity);
+
+    /** {@return 등록된 구역} */
+    List<Region> regions();
+
+    /**
+     * 위치를 포함하는 구역을 찾습니다.
+     *
+     * @param location 확인할 위치
+     * @return 우선순위가 높은 순서로 정렬된 구역
+     */
+    List<Region> regionsAt(Location location);
+
+    /** {@return 등록된 NPC} */
+    List<Npc> npcs();
+
+    /**
+     * 엔티티가 어떤 NPC인지 확인합니다.
+     *
+     * @param entity 확인할 엔티티
+     * @return NPC; 아니면 {@code null}
+     */
+    Npc npcOf(Entity entity);
+
+    /**
+     * 월드에 나타나 있는 NPC 엔티티를 찾습니다.
+     *
+     * @param npc 찾을 NPC
+     * @return 엔티티; 없으면 {@code null}
+     */
+    Entity npcEntity(Npc npc);
+
+    /** {@return 등록된 대화} */
+    List<Dialogue> dialogues();
+
+    /**
+     * 대화를 시작합니다.
+     *
+     * @param dialogue 시작할 대화
+     * @param player 대화할 플레이어
+     * @param speaker 말하는 엔티티; 없으면 {@code null}
+     * @return 시작했으면 {@code true}
+     */
+    boolean startDialogue(Dialogue dialogue, Player player, Entity speaker);
 }

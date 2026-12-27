@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowLibrary 편집기</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav id="kinds" aria-label="종류"></nav>
+<section id="list" aria-label="항목">
+  <div class="row"><input id="search" type="search" placeholder="찾기" aria-label="항목 찾기"><button id="add">새로 만들기</button></div>
+  <ul id="entries"></ul>
+</section>
+<main id="main"><p class="empty">불러오는 중입니다…</p></main>
+<div id="notice" role="status" aria-live="polite"></div>
+<datalist id="materials"></datalist><datalist id="ids"></datalist><datalist id="textures"></datalist><datalist id="guiTextures"></datalist>
+<script src="/app.js"></script>
+</body>
+</html>

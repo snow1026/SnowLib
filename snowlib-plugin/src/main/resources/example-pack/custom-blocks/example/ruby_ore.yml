@@ -1,7 +1,6 @@
 name: "<red>루비 광석"
-# 부수면 나오는 아이템. diamond 같은 바닐라 아이템이나 snowlib:이름. self는 자기 자신, none은 없음
-drop: snowlib:example/ruby
-amount: 2
+# 부수면 나오는 아이템. diamond, snowlib:이름, loot:드롭테이블. self는 자기 자신, none은 없음
+drop: loot:example/ruby_ore
 hardness: 3          # 돌 1.5, 다이아몬드 광석 3, 흑요석 50
 tool: pickaxe        # pickaxe, axe, shovel, hoe
 tool-tier: iron      # 이보다 낮은 도구로 캐면 아무것도 나오지 않음

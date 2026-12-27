@@ -259,8 +259,9 @@ public final class FurnitureWorld implements Listener {
         List<ItemStack> drops = new ArrayList<>();
         if (found != null && player.getGameMode() != GameMode.CREATIVE && !"".equals(found.value().drop()) && found.value().amount() > 0) {
             String drop = found.value().drop() == null ? id : found.value().drop();
-            content.item(drop, found.value().amount(), null).ifPresentOrElse(drops::add,
-                    () -> content.plugin().getLogger().warning("가구 '" + id + "'의 drop을 찾을 수 없습니다: " + drop));
+            List<ItemStack> items = content.drops(drop, found.value().amount(), player, player.getInventory().getItemInMainHand());
+            if (items == null) content.plugin().getLogger().warning("가구 '" + id + "'의 drop을 찾을 수 없습니다: " + drop);
+            else drops.addAll(items);
         }
         FurnitureBreakEvent event = new FurnitureBreakEvent(hitbox, player, new Furniture(id), drops);
         Bukkit.getPluginManager().callEvent(event);

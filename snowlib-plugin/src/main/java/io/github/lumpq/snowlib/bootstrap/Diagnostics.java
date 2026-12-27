@@ -2,7 +2,9 @@ package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.content.CustomRecipe;
+import io.github.lumpq.snowlib.core.action.ActionScript;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.data.SqlDatabase;
 import io.github.lumpq.snowlib.core.pack.MobModels;
@@ -26,6 +28,7 @@ import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -145,6 +148,17 @@ final class Diagnostics {
                         type == CustomRecipe.Type.SHAPED ? List.of("P") : List.of(), Map.of('P', "paper"), items, 0, Math.max(1, type.defaultTicks())));
             }
             return "제작 방식 " + CustomRecipe.Type.values().length + "종, 등록 " + snow.content().recipes().size() + "개";
+        });
+        check("몹, 구역, NPC", () -> {
+            var content = snow.content();
+            String npc = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft("mannequin")) == null ? "NPC 플레이어 모습은 1.21.9부터" : "NPC 플레이어 모습 사용 가능";
+            return "몹 " + content.mobs().size() + "개, 구역 " + content.regions().size() + "개, NPC " + content.npcs().size() + "개, " + npc;
+        });
+        check("액션 조건", () -> {
+            List<String> done = new ArrayList<>();
+            ActionScript.run(List.of("if 2 > 1 && !false", "a", "else", "b", "end", "require 1 == 2", "c"), new ActionContext(null, plugin, null), (line, context) -> done.add(line));
+            require(done.equals(List.of("a")), "실행 순서가 다릅니다: " + done);
+            return "if, else, require";
         });
         check("블록 캐는 속도", () -> {
             require(snow.lookup().attribute("block_break_speed").isPresent(), "block_break_speed 속성을 찾을 수 없습니다");

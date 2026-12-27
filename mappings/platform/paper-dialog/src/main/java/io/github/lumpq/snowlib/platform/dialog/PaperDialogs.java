@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
 
 /** PaperAdapter가 이름으로 불러옴 */
 @SuppressWarnings({"UnstableApiUsage", "unused"})
@@ -39,6 +40,20 @@ public final class PaperDialogs implements FormBridge {
                 .base(DialogBase.builder(mini(screen.title())).body(body)
                         .inputs(screen.fields().stream().map(field -> input(field, screen)).toList()).build())
                 .type(DialogType.confirmation(submit, cancel)))); // Esc는 취소 버튼과 같음
+    }
+
+    @Override
+    public void choose(Player player, String title, List<String> body, List<String> buttons, IntConsumer onPick) {
+        List<DialogBody> lines = new ArrayList<>();
+        body.forEach(line -> lines.add(DialogBody.plainMessage(mini(line), 300)));
+        List<ActionButton> actions = new ArrayList<>();
+        for (int i = 0; i < buttons.size(); i++) {
+            int index = i;
+            actions.add(ActionButton.builder(mini(buttons.get(i))).width(250)
+                    .action(DialogAction.customClick((response, audience) -> onPick.accept(index), ONCE)).build());
+        }
+        player.showDialog(Dialog.create(factory -> factory.empty().base(DialogBase.builder(mini(title)).body(lines).build())
+                .type(DialogType.multiAction(actions).columns(1).build())));
     }
 
     @Override

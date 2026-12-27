@@ -109,6 +109,20 @@ public final class CustomBlocks implements Listener {
         return true;
     }
 
+    /** 월드 생성용. 청크 데이터를 한 번만 저장함 */
+    void fill(Collection<Block> blocks, CustomBlock value) {
+        AssetId id = pack.parse(value.id());
+        BlockData data = pack.customBlock(id) == null ? null : state(id);
+        if (data == null || blocks.isEmpty()) return;
+        Block first = blocks.iterator().next();
+        for (Block block : blocks) {
+            stored(first).put(position(block), id.toString());
+            block.setBlockData(data, false);
+        }
+        save(first);
+        if (Objects.requireNonNull(pack.customBlock(id)).settings().light() > 0) blocks.forEach(this::relight);
+    }
+
     // ---- 설치와 파괴 ----
     private static String idOf(ItemStack item) {
         return item.getType() == Material.NOTE_BLOCK ? SnowItem.get(item, ITEM, PersistentDataType.STRING) : null;
@@ -147,10 +161,15 @@ public final class CustomBlocks implements Listener {
         CustomBlockAsset asset = pack.customBlock(pack.parse(id));
         boolean harvested = player.getGameMode() != GameMode.CREATIVE
                 && (asset == null || Digging.harvests(asset.settings(), player.getInventory().getItemInMainHand().getType()));
-        CustomBlockBreakEvent custom = new CustomBlockBreakEvent(block, player, new CustomBlock(id), harvested ? drops(id) : new ArrayList<>());
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        CustomBlockBreakEvent custom = new CustomBlockBreakEvent(block, player, new CustomBlock(id), harvested ? drops(id, player, tool) : new ArrayList<>());
         Bukkit.getPluginManager().callEvent(custom);
-        if (custom.isCancelled()) event.setCancelled(true);
-        else breaking.put(event, custom);
+        if (custom.isCancelled()) {
+            event.setCancelled(true);
+            return;
+        }
+        breaking.put(event, custom);
+        if (harvested && asset != null) event.setExpToDrop(SnowImpl.get().content().lootExperience(asset.settings().drop(), tool));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -184,19 +203,20 @@ public final class CustomBlocks implements Listener {
             forget(block);
             block.setType(Material.AIR);
             relight(block);
-            if (ThreadLocalRandom.current().nextFloat() < yield) drops(id).forEach(item -> drop(block, item));
+            if (ThreadLocalRandom.current().nextFloat() < yield) drops(id, null, null).forEach(item -> drop(block, item));
         }
     }
 
-    private List<ItemStack> drops(String id) {
+    private List<ItemStack> drops(String id, Player player, ItemStack tool) {
         CustomBlockAsset asset = pack.customBlock(pack.parse(id));
         String drop = asset == null ? null : asset.settings().drop();
         int amount = asset == null ? 1 : asset.settings().amount();
         List<ItemStack> result = new ArrayList<>(); // 이벤트에서 바꿀 수 있어야 함
         if (amount < 1 || "".equals(drop)) return result;
-        ItemStack found = drop == null ? null : SnowImpl.get().content().item(drop, amount, null).orElse(null);
+        List<ItemStack> found = drop == null ? null : SnowImpl.get().content().drops(drop, amount, player, tool);
         if (drop != null && found == null) plugin.getLogger().warning("새 블록 '" + id + "'의 drop을 찾을 수 없습니다: " + drop);
-        result.add(found == null ? item(new CustomBlock(id), amount) : found);
+        if (found == null) result.add(item(new CustomBlock(id), amount));
+        else result.addAll(found);
         return result;
     }
 

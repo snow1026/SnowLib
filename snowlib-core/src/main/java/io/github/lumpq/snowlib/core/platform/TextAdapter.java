@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.core.platform;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.inventory.InventoryType;
@@ -38,6 +39,8 @@ public interface TextAdapter {
     Inventory inventory(InventoryHolder holder, InventoryType type, String mini);
 
     String json(String mini);
+
+    void customName(Entity entity, String mini);
 
     void display(TextDisplay display, String mini);
 

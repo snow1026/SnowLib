@@ -1,0 +1,14 @@
+# 새 블록, 가구, 몹의 드롭에 loot:example/ruby_ore 처럼 적습니다
+example/ruby_ore:
+  silk-touch: snowlib:example/ruby_ore   # 섬세한 손길이면 이것만 나옴
+  experience: 3-7
+  entries:
+    - {item: snowlib:example/ruby, amount: 1-2, fortune: true}
+    - {item: emerald, chance: 5}
+
+example/golem:
+  entries:
+    - {item: snowlib:example/ruby, amount: 3-6, looting: true}
+    # weight를 적은 항목은 그중 하나만 나옵니다 (3:1)
+    - {item: snowlib:example/magic_orb, amount: 2, weight: 3}
+    - {item: snowlib:example/ruby_sword, weight: 1}

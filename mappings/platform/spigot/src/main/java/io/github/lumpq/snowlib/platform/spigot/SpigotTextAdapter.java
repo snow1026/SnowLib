@@ -10,6 +10,7 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.inventory.InventoryType;
@@ -81,6 +82,9 @@ final class SpigotTextAdapter implements TextAdapter {
     public String json(String mini) {
         return ComponentSerializer.toString(TextComponent.fromLegacy(legacy(mini)));
     }
+
+    @Override
+    public void customName(Entity entity, String mini) { entity.setCustomName(legacy(mini)); }
 
     @Override
     public void display(TextDisplay display, String mini) { display.setText(legacy(mini)); }

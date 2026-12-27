@@ -1,0 +1,170 @@
+package io.github.lumpq.snowlib.core.action;
+
+import io.github.lumpq.snowlib.action.ActionContext;
+import io.github.lumpq.snowlib.content.Region;
+import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.util.CooldownsImpl;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+
+import java.time.Duration;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** if와 require 뒤에 적는 조건. ||와 &&로 잇고 앞에 !를 붙여 뒤집음 */
+public final class Conditions {
+    /** 치환자에도 &lt;와 &gt;가 있으므로 앞뒤에 공백이 있는 것만 비교로 봄 */
+    private static final Pattern COMPARE = Pattern.compile("^(.*?)\\s(>=|<=|==|!=|>|<)\\s(.*)$");
+    private static final Map<String, CooldownsImpl> COOLDOWNS = new ConcurrentHashMap<>();
+
+    private Conditions() {}
+
+    public static boolean test(String text, ActionContext context) {
+        for (String any : text.split("\\s*\\|\\|\\s*")) {
+            boolean all = true;
+            for (String term : any.split("\\s*&&\\s*")) {
+                if (!term(term.trim(), context)) {
+                    all = false;
+                    break; // 뒤에 있는 cost가 빠져나가지 않게 함
+                }
+            }
+            if (all) return true;
+        }
+        return false;
+    }
+
+    private static boolean term(String text, ActionContext context) {
+        if (text.startsWith("!")) return !term(text.substring(1).trim(), context);
+        try {
+            Matcher compare = COMPARE.matcher(text);
+            if (compare.matches()) return compare(resolve(compare.group(1), context), compare.group(2), resolve(compare.group(3), context));
+            String[] part = resolve(text, context).split("\\s+");
+            return keyword(part, context);
+        } catch (RuntimeException e) {
+            context.owner().getLogger().warning("조건을 읽을 수 없습니다: " + text + " (" + e.getMessage() + ")");
+            return false;
+        }
+    }
+
+    private static String resolve(String text, ActionContext context) {
+        return SnowImpl.get().placeholders().resolvePlain(text.trim(), context.player()).trim();
+    }
+
+    /** 둘 다 숫자면 크기로, 아니면 글로 비교 */
+    static boolean compare(String left, String operator, String right) {
+        int order;
+        try {
+            order = Double.compare(Double.parseDouble(left), Double.parseDouble(right));
+        } catch (NumberFormatException e) {
+            if (!operator.equals("==") && !operator.equals("!=")) return false;
+            order = left.equalsIgnoreCase(right) ? 0 : 1;
+        }
+        return switch (operator) {
+            case ">=" -> order >= 0;
+            case "<=" -> order <= 0;
+            case ">" -> order > 0;
+            case "<" -> order < 0;
+            case "!=" -> order != 0;
+            default -> order == 0;
+        };
+    }
+
+    private static boolean keyword(String[] part, ActionContext context) {
+        String word = part[0].toLowerCase(Locale.ROOT);
+        if (word.equals("chance")) return ThreadLocalRandom.current().nextDouble(100) < Double.parseDouble(part[1].replace("%", ""));
+        if (word.equals("true") || word.equals("false")) return word.equals("true"); // 치환자가 참이나 거짓을 돌려준 경우
+        Player player = context.player();
+        if (player == null) return false;
+        return switch (word) {
+            case "permission" -> player.hasPermission(part[1]);
+            case "op" -> player.isOp();
+            case "sneaking" -> player.isSneaking();
+            case "sprinting" -> player.isSprinting();
+            case "flying" -> player.isFlying() || player.isGliding();
+            case "gamemode" -> player.getGameMode() == GameMode.valueOf(part[1].toUpperCase(Locale.ROOT));
+            case "world" -> player.getWorld().getName().equalsIgnoreCase(part[1]);
+            case "region" -> Region.fromId(part[1]).contains(player.getLocation());
+            case "day" -> player.getWorld().getTime() < 13000;
+            case "night" -> player.getWorld().getTime() >= 13000;
+            case "item" -> count(player, id(part[1])) >= (part.length > 2 ? Integer.parseInt(part[2]) : 1);
+            case "holding" -> id(part[1]).equals(idOf(player.getInventory().getItemInMainHand()));
+            case "cooldown" -> COOLDOWNS.computeIfAbsent(part[1], key -> new CooldownsImpl())
+                    .tryUse(player.getUniqueId(), Duration.ofMillis(ActionScript.ticks(part[2], context) * 50));
+            case "cost" -> pay(player, part);
+            default -> throw new IllegalArgumentException("알 수 없는 조건: " + part[0]);
+        };
+    }
+
+    // ---- 대가 ----
+    /** 모자라면 아무것도 빼지 않고 false */
+    private static boolean pay(Player player, String[] part) {
+        switch (part[1].toLowerCase(Locale.ROOT)) {
+            case "item" -> { return take(player, id(part[2]), part.length > 3 ? Integer.parseInt(part[3]) : 1); }
+            case "level" -> {
+                int amount = Integer.parseInt(part[2]);
+                if (player.getLevel() < amount) return false;
+                player.setLevel(player.getLevel() - amount);
+                return true;
+            }
+            case "food" -> {
+                int amount = Integer.parseInt(part[2]);
+                if (player.getFoodLevel() < amount) return false;
+                player.setFoodLevel(player.getFoodLevel() - amount);
+                return true;
+            }
+            case "health" -> {
+                double amount = Double.parseDouble(part[2]);
+                if (player.getHealth() <= amount) return false; // 이걸로 죽지는 않게 함
+                player.setHealth(player.getHealth() - amount);
+                return true;
+            }
+            case "var" -> {
+                double amount = Double.parseDouble(part[3]);
+                double now = Variables.number(player, part[2]);
+                if (now < amount) return false;
+                Variables.set(player, part[2], Variables.format(now - amount));
+                return true;
+            }
+            default -> throw new IllegalArgumentException("cost에는 item, level, food, health, var만 쓸 수 있습니다: " + part[1]);
+        }
+    }
+
+    /** 바닐라 아이템은 minecraft:를 뗀 이름, 커스텀 아이템은 namespace까지 */
+    private static String id(String text) {
+        String id = text.toLowerCase(Locale.ROOT);
+        return id.startsWith("minecraft:") ? id.substring(10) : id;
+    }
+
+    private static String idOf(ItemStack item) {
+        if (item == null || item.getType().isAir()) return "";
+        String custom = SnowImpl.get().content().idOf(item);
+        return custom != null ? custom : item.getType().getKey().getKey();
+    }
+
+    static int count(Player player, String id) {
+        int total = 0;
+        for (ItemStack item : player.getInventory().getStorageContents()) if (id.equals(idOf(item))) total += item.getAmount();
+        return total;
+    }
+
+    static boolean take(Player player, String id, int amount) {
+        if (count(player, id) < amount) return false;
+        PlayerInventory inventory = player.getInventory();
+        int left = amount;
+        for (int slot = 0; slot < inventory.getStorageContents().length && left > 0; slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (!id.equals(idOf(item))) continue;
+            int used = Math.min(left, item.getAmount());
+            left -= used;
+            item.setAmount(item.getAmount() - used);
+            inventory.setItem(slot, item.getAmount() > 0 ? item : null);
+        }
+        return true;
+    }
+}

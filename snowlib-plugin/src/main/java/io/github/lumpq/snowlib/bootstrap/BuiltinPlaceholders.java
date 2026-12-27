@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.pack.FontTexture;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -10,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 어디서나 쓸 수 있는 기본 치환자: &lt;player&gt;, &lt;uuid&gt;, &lt;world&gt;, &lt;x&gt;, &lt;y&gt;, &lt;z&gt;, &lt;ping&gt;, &lt;online&gt;, &lt;max_players&gt; 등 */
 @SuppressWarnings("unused")
@@ -34,6 +36,15 @@ final class BuiltinPlaceholders {
         SnowRegistry.registerPlaceholder(plugin, "exp", (sender, args) -> sender instanceof Player p ? String.valueOf((int) (p.getExp() * 100)) : "");
         // <bar:health:10:■:□>: 값의 비율만큼 앞의 글자로 채움. 글자 대신 @이름을 적으면 글리프
         SnowRegistry.placeholders().registerRaw(plugin, "bar", (sender, args) -> sender instanceof Player p && args.size() == 4 ? bar(p, args) : "");
+        // <var:이름>, <var:이름:기본값>: set과 add 액션으로 바꾼 값
+        SnowRegistry.registerPlaceholder(plugin, "var", (sender, args) -> {
+            String value = sender instanceof Player p && !args.isEmpty() ? Variables.get(p, args.getFirst()) : null;
+            return value != null ? value : args.size() > 1 ? args.get(1) : "0";
+        });
+        // <random:1:10>: 실행할 때마다 다른 정수
+        SnowRegistry.registerPlaceholder(plugin, "random", (sender, args) -> args.size() != 2 ? "" : String.valueOf(
+                ThreadLocalRandom.current().nextInt(Integer.parseInt(args.get(0)), Integer.parseInt(args.get(1)) + 1)));
+        SnowRegistry.registerPlaceholder(plugin, "region", (sender, args) -> sender instanceof Player p ? SnowImpl.get().content().regionName(p.getLocation()) : "");
         // <glyph:이름>, <glyph:플러그인:이름>: 리소스팩의 글자 이미지
         SnowRegistry.placeholders().registerRaw(plugin, "glyph", (sender, args) ->
                 args.isEmpty() ? "" : SnowImpl.get().pack().icon(FontTexture.fromId(String.join(":", args))));

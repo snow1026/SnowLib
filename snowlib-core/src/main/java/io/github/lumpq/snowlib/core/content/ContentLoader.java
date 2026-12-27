@@ -1,11 +1,10 @@
 package io.github.lumpq.snowlib.core.content;
 
-import io.github.lumpq.snowlib.command.Arguments;
-import io.github.lumpq.snowlib.command.CommandException;
 import io.github.lumpq.snowlib.content.CustomItem;
 import io.github.lumpq.snowlib.content.CustomRecipe;
 import io.github.lumpq.snowlib.content.Furniture;
 import io.github.lumpq.snowlib.content.ItemTrigger;
+import io.github.lumpq.snowlib.core.action.ActionScript;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
@@ -193,7 +192,7 @@ final class ContentLoader {
         return value == null ? def : (int) (value.toMillis() / 50);
     }
 
-    private static <E extends Enum<E>> E choose(ConfigurationSection s, String key, Class<E> type, E def) {
+    static <E extends Enum<E>> E choose(ConfigurationSection s, String key, Class<E> type, E def) {
         String text = s.getString(key);
         if (text == null) return def;
         for (E value : type.getEnumConstants()) if (value.name().equalsIgnoreCase(text.replace('-', '_'))) return value;
@@ -232,14 +231,13 @@ final class ContentLoader {
     }
 
     /** 숫자는 초 단위 */
-    private static Duration duration(ConfigurationSection s, String key, Duration def) {
+    static Duration duration(ConfigurationSection s, String key, Duration def) {
         Object value = s.get(key);
         if (value == null) return def;
-        if (value instanceof Number number) return Duration.ofMillis((long) (number.doubleValue() * 1000));
         try {
-            return Arguments.duration("value").parser().apply(null, String.valueOf(value));
-        } catch (CommandException e) {
-            throw new IllegalArgumentException(key + "은(는) 초 단위 숫자나 1m30s 형식이어야 합니다: " + value);
+            return ActionScript.duration(String.valueOf(value));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(key + ": " + e.getMessage());
         }
     }
 }

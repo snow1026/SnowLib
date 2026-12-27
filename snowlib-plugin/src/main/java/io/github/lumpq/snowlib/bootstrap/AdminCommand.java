@@ -5,18 +5,24 @@ import io.github.lumpq.snowlib.command.Arguments;
 import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.content.CustomMob;
+import io.github.lumpq.snowlib.content.Npc;
+import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.pack.CustomBlock;
+import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionDefault;
@@ -28,7 +34,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 
@@ -108,6 +116,24 @@ final class AdminCommand {
                                 ctx.reply("&a" + target.getName() + "에게 " + id + " " + ctx.get(amount) + "개를 주었습니다.");
                             }, () -> ctx.reply("&c없는 아이템: " + id)));
                         }))
+                .sub("editor", sub -> sub
+                        .description("브라우저에서 콘텐츠를 고치는 편집기 열기")
+                        .executes(ctx -> {
+                            try {
+                                String url = SnowImpl.get().editor().open();
+                                if (ctx.sender() instanceof Player player) SnowText.of("<green>편집기를 열었습니다: <click:open_url:'<url>'><underlined><url></underlined></click>").raw("url", url).send(player);
+                                else ctx.reply("&a편집기를 열었습니다: &f" + url);
+                                ctx.reply("&7주소를 아는 사람은 콘솔 명령도 실행시킬 수 있으니 공유하지 마세요. 30분 동안 쓰지 않으면 닫힙니다.");
+                            } catch (IOException e) {
+                                ctx.reply("&c편집기를 열 수 없습니다: " + e.getMessage());
+                            }
+                        })
+                        .sub("stop", stop -> stop
+                                .description("편집기 닫기")
+                                .executes(ctx -> ctx.reply(SnowImpl.get().editor().stop() ? "&a편집기를 닫았습니다." : "&7열려 있지 않습니다."))))
+                .sub("mob", sub -> mob(plugin, sub))
+                .sub("npc", sub -> npc(plugin, sub))
+                .sub("region", sub -> region(plugin, sub))
                 .sub("hologram", sub -> hologram(plugin, sub))
                 .sub("cutscene", sub -> cutscene(plugin, sub))
                 .sub("pack", sub -> pack(plugin, sub))
@@ -131,6 +157,119 @@ final class AdminCommand {
     }
 
     private static final String NAME = "[A-Za-z0-9_./-]+";
+    private static final Map<UUID, Location[]> CORNERS = new ConcurrentHashMap<>(); // region pos1, pos2
+
+    private static void mob(Plugin plugin, Commands command) {
+        var id = Arguments.string("몹").suggests(ctx -> CustomMob.all().stream().map(CustomMob::id).toList());
+        var amount = Arguments.integer("개수", 1, 50).optional(sender -> 1);
+        command.description("커스텀 몹 소환")
+                .sub("spawn", sub -> sub
+                        .description("서 있는 곳에 소환")
+                        .playerOnly()
+                        .argument(id)
+                        .argument(amount)
+                        .executes(ctx -> {
+                            CustomMob mob = CustomMob.fromId(ctx.get(id));
+                            if (!known(ctx, CustomMob.all().contains(mob), ctx.get(id))) return;
+                            for (int i = 0; i < ctx.get(amount); i++) mob.spawn(ctx.player().getLocation());
+                            ctx.reply("&a" + mob.id() + " " + ctx.get(amount) + "마리를 소환했습니다.");
+                        }))
+                .sub("remove", sub -> sub
+                        .description("주변 64블록의 커스텀 몹 지우기")
+                        .playerOnly()
+                        .executes(ctx -> {
+                            int count = 0;
+                            for (Entity entity : ctx.player().getNearbyEntities(64, 64, 64)) {
+                                if (CustomMob.of(entity) == null) continue;
+                                MobTexture.clear(entity);
+                                entity.remove();
+                                count++;
+                            }
+                            ctx.reply("&a" + count + "마리를 지웠습니다.");
+                        }));
+    }
+
+    private static void npc(Plugin plugin, Commands command) {
+        var name = Arguments.string("이름").suggests(ctx -> ownNames(Npc.all().stream().map(Npc::id).toList()));
+        var type = Arguments.string("종류").suggests(ctx -> List.of("player", "villager", "wandering_trader", "iron_golem", "zombie")).optional(sender -> "villager");
+        command.description("NPC 관리")
+                .sub("create", sub -> sub
+                        .description("서 있는 곳에 만들기. 대화와 모습은 yml이나 편집기에서 정함")
+                        .playerOnly()
+                        .argument(name)
+                        .argument(type)
+                        .executes(ctx -> edit(ctx, plugin, ContentImpl.Kind.NPCS, ctx.get(name), "저장", section -> {
+                            stand(section, ctx.player());
+                            section.set("type", ctx.get(type));
+                            if (!section.contains("name")) section.set("name", "<yellow>" + ctx.get(name));
+                            return true;
+                        })))
+                .sub("move", sub -> sub
+                        .description("지금 서 있는 곳으로 옮기기")
+                        .playerOnly()
+                        .argument(name)
+                        .executes(ctx -> {
+                            if (known(ctx, Npc.all().contains(Npc.fromId(ctx.get(name))), ctx.get(name))) edit(ctx, plugin, ContentImpl.Kind.NPCS, ctx.get(name), "이동", section -> {
+                                stand(section, ctx.player());
+                                return true;
+                            });
+                        }))
+                .sub("delete", sub -> sub
+                        .description("NPC 지우기")
+                        .argument(name)
+                        .executes(ctx -> {
+                            if (known(ctx, Npc.all().contains(Npc.fromId(ctx.get(name))), ctx.get(name))) edit(ctx, plugin, ContentImpl.Kind.NPCS, ctx.get(name), "삭제", section -> false);
+                        }));
+    }
+
+    private static void stand(ConfigurationSection section, Player player) {
+        Location at = player.getLocation();
+        section.set("location.world", Objects.requireNonNull(at.getWorld()).getName());
+        section.set("location.x", round(at.getX()));
+        section.set("location.y", round(at.getY()));
+        section.set("location.z", round(at.getZ()));
+        section.set("location.yaw", Math.round(at.getYaw()));
+    }
+
+    private static void region(Plugin plugin, Commands command) {
+        var name = Arguments.string("이름").suggests(ctx -> ownNames(Region.all().stream().map(Region::id).toList()));
+        for (int i = 0; i < 2; i++) {
+            int index = i;
+            command.sub("pos" + (i + 1), sub -> sub
+                    .description((index + 1) + "번째 모서리를 서 있는 칸으로 정하기")
+                    .playerOnly()
+                    .executes(ctx -> {
+                        Location at = ctx.player().getLocation();
+                        CORNERS.computeIfAbsent(ctx.player().getUniqueId(), key -> new Location[2])[index] = at;
+                        ctx.reply("&a" + (index + 1) + "번째 모서리: " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ());
+                    }));
+        }
+        command.description("구역 관리")
+                .sub("create", sub -> sub
+                        .description("두 모서리 사이를 구역으로 저장")
+                        .playerOnly()
+                        .argument(name)
+                        .executes(ctx -> {
+                            Location[] corner = CORNERS.getOrDefault(ctx.player().getUniqueId(), new Location[2]);
+                            if (corner[0] == null || corner[1] == null || !Objects.equals(corner[0].getWorld(), corner[1].getWorld())) {
+                                ctx.reply("&c같은 월드에서 /snowlib region pos1과 pos2를 먼저 실행하세요.");
+                                return;
+                            }
+                            edit(ctx, plugin, ContentImpl.Kind.REGIONS, ctx.get(name), "저장", section -> {
+                                section.set("world", Objects.requireNonNull(corner[0].getWorld()).getName());
+                                section.set("from", List.of(corner[0].getBlockX(), corner[0].getBlockY(), corner[0].getBlockZ()));
+                                section.set("to", List.of(corner[1].getBlockX(), corner[1].getBlockY(), corner[1].getBlockZ()));
+                                if (!section.contains("enter")) section.set("enter", List.of("actionbar <yellow>" + ctx.get(name)));
+                                return true;
+                            });
+                        }))
+                .sub("delete", sub -> sub
+                        .description("구역 지우기")
+                        .argument(name)
+                        .executes(ctx -> {
+                            if (known(ctx, Region.all().contains(Region.fromId(ctx.get(name))), ctx.get(name))) edit(ctx, plugin, ContentImpl.Kind.REGIONS, ctx.get(name), "삭제", section -> false);
+                        }));
+    }
 
     private static void hologram(Plugin plugin, Commands command) {
         var name = Arguments.string("이름").suggests(ctx -> ownNames(Hologram.all().stream().map(Hologram::id).toList()));
@@ -254,8 +393,9 @@ final class AdminCommand {
             return;
         }
         try {
-            SnowImpl.get().content().edit(kind, name, change);
+            List<String> problems = SnowImpl.get().content().edit(kind, name, change);
             ctx.reply("&a" + name + " " + verb + " 완료");
+            problems.stream().filter(problem -> problem.contains("'" + name + "'")).forEach(problem -> ctx.reply("&e" + problem));
         } catch (IOException | IllegalArgumentException e) {
             ctx.reply("&c" + e.getMessage());
         }

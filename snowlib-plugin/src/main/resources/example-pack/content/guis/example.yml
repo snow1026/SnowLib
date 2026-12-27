@@ -1,0 +1,40 @@
+# /snowlib gui snowlibrary:example/shop
+example/shop:
+  title: "<gold>루비 상점"
+  rows: 3
+  border: {material: red_stained_glass_pane, name: " "}
+  items:
+    sword:
+      slot: 11
+      material: diamond_sword
+      texture: example/ruby_sword
+      name: "<red>루비 검"
+      lore: ["<gray>경험치 레벨 5"]
+      actions:
+        - if cost level 5
+        - give snowlib:example/ruby_sword
+        - message <green>구입했습니다
+        - else
+        - message <red>레벨이 부족합니다
+        - end
+    lucky:
+      slot: 13
+      material: paper
+      texture: example/magic_orb
+      name: "<light_purple>행운 뽑기"
+      lore: ["<gray>하루에 한 번, 20% 확률"]
+      actions:
+        - require cooldown example_lucky 1d
+        - message <gray>두구두구...
+        - delay 1s
+        - if chance 20
+        - give snowlib:example/ruby 5
+        - message <gold>당첨!
+        - else
+        - message <gray>꽝입니다
+        - end
+    talk:
+      slot: 15
+      material: writable_book
+      name: "<yellow>상인과 대화"
+      actions: [close, "dialogue example/merchant"]

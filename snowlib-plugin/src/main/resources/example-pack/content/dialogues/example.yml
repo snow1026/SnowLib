@@ -1,0 +1,24 @@
+example/merchant:
+  speaker: "<glyph:example/coin> <gold>루비 상인"
+  start: hello
+  pages:
+    hello:
+      text:
+        - "<player>님, 어서 오세요."
+        - "루비를 가져오면 마법 구슬과 바꿔 드리죠."
+      choices:
+        - text: "루비 3개를 구슬로 바꾸기"
+          if: "cost item snowlib:example/ruby 3"     # 고를 때 대가를 받음
+          run: [give snowlib:example/magic_orb 1, add example_trades 1]
+          to: thanks
+        - text: "단골 할인은 없나요?"
+          if: "<var:example_trades> >= 3"            # 3번 거래해야 보임
+          to: regular
+        - text: "다음에 올게요"
+    regular:
+      text: ["벌써 <var:example_trades>번이나 오셨군요! 하나는 덤입니다."]
+      run: [give snowlib:example/magic_orb 1, set example_trades 0]
+      next: hello
+    thanks:
+      text: ["좋은 거래였습니다."]
+      next: hello

@@ -671,6 +671,15 @@ public final class SnowPackImpl implements SnowPack {
     /** 빌드가 끝나야 새 블록 목록이 맞으며, 그때 onBuilt가 호출됨 */
     public boolean isBuilding() { return running.get() > 0; }
 
+    /** 팩에 들어 있고 번호까지 정해진 새 블록인지 */
+    public boolean canPlace(CustomBlock block) {
+        AssetId id = parse(block.id());
+        return builtBlocks.containsKey(id) && blockState(id) != null;
+    }
+
+    /** 한 청크 안의 블록들을 한 번에 바꿈. 물리 갱신을 하지 않음 */
+    public void fill(Collection<Block> blocks, CustomBlock value) { blockWorld.fill(blocks, value); }
+
     /** 다른 기능에서 쓰는 parse */
     public AssetId parseId(String id) { return parse(id); }
 

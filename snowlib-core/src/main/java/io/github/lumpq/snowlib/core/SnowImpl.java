@@ -11,6 +11,7 @@ import io.github.lumpq.snowlib.core.command.CommandsImpl;
 import io.github.lumpq.snowlib.core.config.SnowConfigImpl;
 import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.data.DataStores;
+import io.github.lumpq.snowlib.core.editor.WebEditor;
 import io.github.lumpq.snowlib.core.event.EventBuilderImpl;
 import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.gui.GuiManager;
@@ -73,14 +74,18 @@ public final class SnowImpl implements Snow, Listener {
     private final Map<String, CooldownsImpl> cooldowns = new ConcurrentHashMap<>();
     private final VersionBridge bridge;
     private final SnowPackImpl pack;
+    private final Plugin library;
     private final ContentImpl content;
     private final Inputs inputs;
+    private final WebEditor editor;
     private final DataStores data = new DataStores();
 
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
+        this.library = library;
         this.pack = new SnowPackImpl(library);
         this.content = new ContentImpl(library, pack);
         this.inputs = new Inputs(library);
+        this.editor = new WebEditor(library);
         this.platform = platform;
         this.bridge = bridge;
         this.commands = new CommandRegistryImpl(platform, this::scheduler);
@@ -93,6 +98,8 @@ public final class SnowImpl implements Snow, Listener {
 
     public VersionBridge bridge() { return bridge; }
 
+    public Plugin library() { return library; }
+
     @Override
     public SnowPackImpl pack() { return pack; }
 
@@ -100,6 +107,8 @@ public final class SnowImpl implements Snow, Listener {
     public ContentImpl content() { return content; }
 
     public Inputs inputs() { return inputs; }
+
+    public WebEditor editor() { return editor; }
 
     @Override
     public CompletableFuture<Optional<String>> ask(SnowInput input, Player player) { return inputs.ask(input, player); }
@@ -204,6 +213,7 @@ public final class SnowImpl implements Snow, Listener {
     }
 
     public void shutdown() {
+        editor.stop();
         content.stop();
         pack.stop();
         Set<Plugin> owners = new HashSet<>(schedulers.keySet());

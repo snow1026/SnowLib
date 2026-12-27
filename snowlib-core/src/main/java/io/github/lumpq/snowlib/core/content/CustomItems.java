@@ -33,6 +33,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -104,9 +105,7 @@ final class CustomItems implements Listener {
         return use.cancel();
     }
 
-    static void run(Player player, Plugin owner, Iterable<String> actions) {
-        for (String line : actions) SnowRegistry.actions().run(line, new ActionContext(player, owner, null));
-    }
+    static void run(Player player, Plugin owner, List<String> actions) { SnowRegistry.actions().run(actions, new ActionContext(player, owner, null)); }
 
     private CooldownsImpl cooldown(CustomItem item, ItemTrigger trigger) {
         return cooldowns.computeIfAbsent(item.id() + " " + trigger, key -> new CooldownsImpl());
