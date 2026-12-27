@@ -154,6 +154,11 @@ final class Diagnostics {
             String npc = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft("mannequin")) == null ? "NPC 플레이어 모습은 1.21.9부터" : "NPC 플레이어 모습 사용 가능";
             return "몹 " + content.mobs().size() + "개, 구역 " + content.regions().size() + "개, NPC " + content.npcs().size() + "개, " + npc;
         });
+        check("구성 요소", () -> {
+            if (!snow.systems().enabled()) throw new Skip("systems.enabled가 꺼져 있음");
+            snow.systems().selfTest();
+            return snow.systems().summary();
+        });
         check("액션 조건", () -> {
             List<String> done = new ArrayList<>();
             ActionScript.run(List.of("if 2 > 1 && !false", "a", "else", "b", "end", "require 1 == 2", "c"), new ActionContext(null, plugin, null), (line, context) -> done.add(line));

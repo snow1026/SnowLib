@@ -37,7 +37,7 @@ public final class ActionRegistryImpl extends BaseRegistry<SnowActionEntry> impl
             return;
         }
         // 대상 플레이어가 없는 몹 기술에서는 몹이 하는 액션만 실행함
-        if (context.player() == null && !name.startsWith("mob-")) return;
+        if (context.player() == null && !name.startsWith("mob-") && !name.equals("console") && !name.equals("broadcast")) return;
         try {
             entry.value().action().run(context, args);
         } catch (RuntimeException e) {

@@ -1,0 +1,7 @@
+notice:
+  every: 10m
+  min-players: 1
+  run: ["broadcast <gray>[안내] /example 을 입력하면 시험 메뉴가 열립니다."]
+bonus:
+  at: ["12:00", "18:00"]         # 따옴표가 필요함
+  each: ["currency gold +10", "message <gold>정각 보너스 골드 10"]

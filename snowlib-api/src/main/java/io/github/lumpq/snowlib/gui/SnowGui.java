@@ -85,6 +85,26 @@ public interface SnowGui extends SnowComponent<SnowGui, Inventory> {
     }
 
     /**
+     * 목록을 페이지로 나누어 보여 주는 6행 GUI를 만듭니다. 이전·다음·닫기 버튼이 들어 있습니다.
+     *
+     * @param plugin GUI 소유 플러그인
+     * @param title GUI 제목
+     * @param items 열거나 새로 고칠 때마다 읽는 목록
+     * @param mapper 항목을 아이템으로 바꾸는 함수
+     * @param onClick 항목을 눌렀을 때의 처리
+     * @param <T> 항목의 타입
+     * @return 버튼이 설정된 GUI
+     */
+    static <T> SnowGui list(Plugin plugin, String title, Supplier<List<T>> items, BiFunction<Player, T, SnowItem> mapper, BiConsumer<GuiClick, T> onClick) {
+        return of(plugin, title).rows(6)
+                .fillRow(6, SnowItem.of(Material.GRAY_STAINED_GLASS_PANE).name(" "))
+                .paginate(items, area(slot(1, 1), slot(5, 9)), mapper, onClick)
+                .prevPage(slot(6, 1), SnowItem.of(Material.ARROW).name("<yellow>이전"))
+                .nextPage(slot(6, 9), SnowItem.of(Material.ARROW).name("<yellow>다음"))
+                .closeButton(slot(6, 5), SnowItem.of(Material.BARRIER).name("<red>닫기"));
+    }
+
+    /**
      * 확인·취소 버튼이 있는 3행 GUI를 만듭니다.
      *
      * @param plugin GUI 소유 플러그인

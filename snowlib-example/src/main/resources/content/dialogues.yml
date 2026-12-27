@@ -1,0 +1,20 @@
+elder:
+  speaker: "<gold>촌장"
+  start: hello
+  pages:
+    hello:
+      text: ["<player>님, 어서 오게. 무엇을 도와줄까?"]
+      choices:
+        - {text: "할 일이 있나요?", if: "objective hunt available", run: ["objective start hunt"], to: started}
+        - {text: "좀비를 모두 잡았습니다", if: "objective hunt ready", run: ["objective complete hunt"], to: thanks}
+        - {text: "다른 부탁은요?", if: "objective gather available", run: ["objective start gather"], to: gather}
+        - {text: "직업을 고르고 싶어요", if: "!profile warrior && !profile mage", to: job}
+        - {text: "다음에 올게요"}
+    started: {text: ["마을 밖의 좀비 3마리를 잡아 주게. 다 잡으면 다시 오게나."]}
+    thanks: {text: ["고맙네! 약속한 보상일세."], next: hello}
+    gather: {text: ["돌을 캐서 돌 곡괭이를 만들어 보게."]}
+    job:
+      text: ["어떤 길을 가겠나?"]
+      choices:
+        - {text: "<red>전사", run: [profile warrior]}
+        - {text: "<blue>마법사", run: [profile mage]}

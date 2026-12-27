@@ -10,6 +10,8 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.banner.PatternType;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.*;
@@ -164,6 +166,38 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
      */
     static <P, C> C get(ItemStack item, Plugin plugin, String key, PersistentDataType<P, C> type) {
         return get(item, new NamespacedKey(plugin, key), type);
+    }
+
+    // ---- 글로 저장 ----
+    /**
+     * 아이템의 모든 데이터를 글로 바꿉니다. 데이터베이스나 설정 파일에 저장할 때 씁니다.
+     *
+     * @param item 아이템
+     * @return {@link #load}로 되돌릴 수 있는 글
+     */
+    static String save(ItemStack item) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("item", item);
+        return yaml.saveToString();
+    }
+
+    /**
+     * {@link #save}로 바꾼 글을 아이템으로 되돌립니다. 더 새로운 Minecraft에서 저장한 아이템은 읽을 수 없습니다.
+     *
+     * @param text 저장한 글
+     * @return 아이템
+     * @throws IllegalArgumentException 아이템이 아닌 글인 경우
+     */
+    static ItemStack load(String text) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.loadFromString(text);
+        } catch (InvalidConfigurationException e) {
+            throw new IllegalArgumentException("아이템을 읽을 수 없습니다.", e);
+        }
+        ItemStack item = yaml.getItemStack("item");
+        if (item == null) throw new IllegalArgumentException("아이템이 들어 있지 않습니다.");
+        return item;
     }
 
     // ---- 결과 ----

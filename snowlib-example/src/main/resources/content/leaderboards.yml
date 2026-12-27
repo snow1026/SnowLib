@@ -1,0 +1,2 @@
+gold: {name: "골드 순위", value: balance.gold, size: 10}
+combat: {name: "전투 순위", value: track.combat, size: 10}

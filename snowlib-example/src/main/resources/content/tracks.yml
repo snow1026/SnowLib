@@ -1,0 +1,27 @@
+combat:
+  name: "<red>전투"
+  max-level: 30
+  xp: 50 * level
+  sources:
+    - {type: kill, xp: 20}
+    - {type: kill, match: [wolf_king], xp: 200}
+    - {type: kill, match: [chicken, cow, pig, sheep], xp: -10}   # 가축은 절반만 (20 - 10)
+  stats: {power: level * 0.5, vitality: level * 0.5}
+  level-up:
+    - currency skill_point +1
+    - title <red>전투 <track:combat>레벨|<gray>기술 점수 1점을 받았습니다
+    - {type: sound, sound: entity.player.levelup}
+  rewards:
+    5: ["learn chain", "message <aqua>연쇄 번개를 배웠습니다!"]
+    10: ["give snowexample:ruby_ring 1"]
+mining:
+  name: "<gray>채광"
+  max-level: 50
+  xp: 30 + level * 20
+  sources:
+    - {type: break, match: ["#base_stone_overworld"], xp: 2}
+    - {type: break, match: ["#coal_ores", "#iron_ores", "#copper_ores"], xp: 10}
+    - {type: break, match: ["#diamond_ores", "#gold_ores"], xp: 40}
+  level-up:
+    - actionbar <gray>채광 <track:mining>레벨
+    - currency gold +10

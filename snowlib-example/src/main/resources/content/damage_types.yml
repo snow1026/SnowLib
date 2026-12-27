@@ -1,0 +1,20 @@
+physical:
+  name: "<white>물리"
+  causes: [entity_attack, entity_sweep_attack, projectile]
+  indicator: "<white><damage>"
+  critical-indicator: "<yellow><bold><damage>!"
+fire:
+  name: "<gold>화염"
+  tags: [magic]
+  causes: [fire, fire_tick, lava, hot_floor]
+  indicator: "<gold><damage>"
+  critical-indicator: "<#ff5500><bold><damage>!"
+lightning:
+  name: "<aqua>번개"
+  tags: [magic]
+  ignore-armor: true
+  indicator: "<aqua><damage>"
+bleed:
+  name: "<dark_red>출혈"
+  ignore-armor: true
+  indicator: "<dark_red><damage>"

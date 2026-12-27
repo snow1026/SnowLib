@@ -8,6 +8,8 @@ import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.system.Ability;
+import io.github.lumpq.snowlib.system.Status;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -22,6 +24,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -112,6 +115,10 @@ final class MobActions {
             if (type == null) throw new IllegalArgumentException("알 수 없는 효과: " + call.args().text(0, ""));
             mob.addPotionEffect(new PotionEffect(type, (int) (call.args().number(1, 5) * 20), (int) call.args().number(2, 1) - 1));
         });
+        // mob-cast 기술, mob-status 상태 [초]
+        mob(plugin, "cast", (mob, call) -> Ability.fromId(call.args().text(0, "")).cast(mob, call.context().player(), (int) call.args().number(1, 0)));
+        mob(plugin, "status", (mob, call) -> Status.fromId(call.args().text(0, "")).apply(mob, null,
+                call.args().number(1, 0) > 0 ? Duration.ofMillis((long) (call.args().number(1, 0) * 1000)) : null, 1));
         mob(plugin, "play", (mob, call) -> MobTexture.play(mob, call.args().text(0, "attack")));
         // mob-teleport: 대상의 등 뒤로
         mob(plugin, "teleport", (mob, call) -> {

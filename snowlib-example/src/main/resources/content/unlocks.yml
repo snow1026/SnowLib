@@ -1,0 +1,19 @@
+combat_tree:
+  name: "<dark_red>전투 기술"
+  rows: 4
+  refund: 100
+  nodes:
+    slash: {name: "베기", icon: iron_sword, slot: 10, max: 5, cost: {skill_point: 1}, abilities: {slash: level}, lore: ["<gray>앞을 벱니다"]}
+    finisher: {name: "마무리", icon: diamond_sword, slot: 12, requires: ["slash:3"], cost: {skill_point: 2}, abilities: [finisher]}
+    fireball: {name: "화염구", icon: fire_charge, slot: 19, max: 5, cost: {skill_point: 1}, abilities: {fireball: level}}
+    meteor: {name: "유성", icon: magma_block, slot: 21, requires: ["fireball:2"], cost: {skill_point: 3}, abilities: [meteor]}
+    vitality: {name: "단련", icon: apple, slot: 14, max: 10, cost: {skill_point: level}, stats: {vitality: level * 2}, lore: ["<gray>레벨마다 활력 +2", "<gray>필요한 점수가 1씩 늘어납니다"]}
+    mastery:
+      name: "숙련"
+      icon: nether_star
+      slot: 16
+      requires-any: [finisher, meteor]
+      if: "track combat 10"
+      cost: {skill_point: 5, gold: 500}
+      stats: {power: 25%, crit_chance: 10}
+      run: ["broadcast <gold><player>님이 숙련을 해금했습니다!"]

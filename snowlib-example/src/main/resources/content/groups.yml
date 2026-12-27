@@ -1,0 +1,15 @@
+party:
+  name: "파티"
+  max-members: 4
+  roles:                         # 위가 가장 높은 역할
+    leader: []
+    member: []
+guild:
+  name: "길드"
+  save: true                     # 모두 나가도, 서버를 다시 켜도 남음
+  max-members: 10 + group.level * 5
+  friendly-fire: true
+  roles:
+    master: []
+    officer: [invite, kick]
+    member: []

@@ -1,0 +1,17 @@
+status:
+  type: sidebar
+  auto: false
+  title: "<gradient:#7fd8ff:#ffffff>SnowExample"
+  refresh: 0.5
+  lines:
+    - "<profile:race> <profile:class>"
+    - "<red>전투 <white><track:combat> <gray>(<track_xp:combat>/<track_need:combat>)"
+    - "<gray>채광 <white><track:mining>"
+    - "<gold>전투력 <white><stat:combat_power>"
+    - "<blue>마나 <white><gauge:mana>/<gauge_max:mana>"
+    - "<red>분노 <gauge_bar:rage:10:■:□>"
+    - "<money:gold>  <money:skill_point>"
+    - "<statuses>"
+    - "<objectives:1>"
+    - "<objectives:2>"
+    - "<gray><instance:stage> <white><instance:goal>"

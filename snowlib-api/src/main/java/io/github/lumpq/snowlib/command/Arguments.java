@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.command;
 
+import io.github.lumpq.snowlib.SnowProvider;
+import io.github.lumpq.snowlib.system.SnowEntry;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -258,6 +260,22 @@ public final class Arguments {
                 throw new CommandException("시간이 너무 깁니다: " + in);
             }
         });
+    }
+
+    /**
+     * 능력치, 기술, 재화처럼 정의된 항목을 받는 인자를 만듭니다. ID를 자동완성합니다.
+     *
+     * @param name 인자 이름
+     * @param type 항목의 타입
+     * @param <T> 항목의 타입
+     * @return 항목 인자
+     */
+    public static <T extends SnowEntry> Argument<T> entry(String name, Class<T> type) {
+        return custom(name, (sender, in) -> {
+            T entry = SnowProvider.get().systems().entry(type, in);
+            if (!entry.exists()) throw new CommandException("없는 항목: " + in);
+            return entry;
+        }).suggests(context -> SnowProvider.get().systems().entries(type).stream().map(entry -> entry.id().startsWith("snowlib:") ? entry.id().substring(8) : entry.id()).toList());
     }
 
     private static long number(String value) {

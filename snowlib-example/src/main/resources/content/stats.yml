@@ -1,0 +1,38 @@
+# 능력치. 계산 순서: (base + 더하기) x (1 + 퍼센트의 합) x 곱하기
+power:
+  name: "<red>공격력"
+  base: 5
+vitality:
+  name: "<green>활력"
+  base: 0
+  attribute: max_health          # 바닐라 속성에 연결
+  attribute-value: value * 2     # 활력 1마다 최대 체력 2
+defense:
+  name: "<gray>방어력"
+  base: 0
+fire_resist:
+  name: "<gold>화염 저항"
+  base: 0
+  max: 75
+  suffix: "%"
+crit_chance:
+  name: "<yellow>치명타 확률"
+  base: 5
+  max: 100
+  suffix: "%"
+crit_damage:
+  name: "<yellow>치명타 피해"
+  base: 50
+  suffix: "%"
+haste:
+  name: "<aqua>가속"
+  base: 0
+agility:
+  name: "<white>민첩"
+  base: 0
+  attribute: movement_speed
+  attribute-operation: percent
+  attribute-value: value / 100
+combat_power:                    # 다른 능력치로 계산하는 능력치
+  name: "<gold>전투력"
+  base: stat.power * 10 + stat.vitality * 5 + stat.defense * 3 + track.combat * 20

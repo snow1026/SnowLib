@@ -1,0 +1,8 @@
+ring:
+  name: "<gold>반지"
+  count: 2
+  icon: gold_nugget
+necklace:
+  name: "<aqua>목걸이"
+  icon: string
+  drop-on-death: true

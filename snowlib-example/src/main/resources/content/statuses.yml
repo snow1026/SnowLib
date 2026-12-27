@@ -1,0 +1,42 @@
+burning:
+  name: "<gold>연소"
+  icon: "<gold>연소 <time>"
+  tags: [debuff]
+  duration: 4
+  every: 1s
+  tick:
+    - {type: damage, element: fire, amount: 1 + stat.power * 0.2, knockback: false}
+    - {type: particle, particle: flame, count: 8, height: 1}
+bleeding:
+  name: "<dark_red>출혈"
+  icon: "<dark_red>출혈 x<stacks>"
+  tags: [debuff]
+  duration: 6
+  max-stacks: 5
+  stacking: refresh
+  every: 1s
+  tick:
+    - {type: damage, element: bleed, amount: stacks, knockback: false}
+stunned:
+  name: "<yellow>기절"
+  icon: "<yellow>기절 <time>"
+  tags: [debuff, control]
+  duration: 2
+  prevent: [move, attack, interact, cast]
+  start:
+    - {type: text, text: "<yellow>기절!"}
+berserk:
+  name: "<red>광폭"
+  icon: "<red>광폭 <time>"
+  tags: [buff]
+  duration: 8
+  stats: {power: 50%, agility: 20}
+  potions: [strength]
+blessed:
+  name: "<white>축복"
+  icon: "<white>축복 <time>"
+  tags: [buff]
+  duration: 30
+  stats: {vitality: 5, defense: 20}
+  save: true                     # 나갔다 와도 남은 시간이 유지됨
+  keep-on-death: true

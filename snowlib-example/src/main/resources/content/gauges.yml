@@ -1,0 +1,14 @@
+mana:
+  name: "<blue>마나"
+  max: 100 + track.combat * 5
+  regen: 5                       # 초당
+  regen-delay: 2s                # 쓴 뒤 2초 동안은 차지 않음
+rage:
+  name: "<red>분노"
+  max: 100
+  start: 0
+  regen: -3                      # 가만히 있으면 줄어듦
+  reset-on-death: true
+  on-full:
+    - {type: status, status: berserk}
+    - actionbar <red>분노가 가득 찼습니다!

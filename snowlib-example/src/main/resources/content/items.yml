@@ -1,0 +1,77 @@
+# /snowlib give snowexample:flame_sword
+flame_sword:
+  material: golden_sword
+  name: "<gradient:#ff9900:#ff3300>불꽃 검"
+  rarity: epic
+  lore:
+    - "<gray>우클릭: 화염구 / 웅크리고 우클릭: 유성"
+    - ""
+    - "<stats>"
+    - "<affixes>"
+    - "<sockets>"
+  stats: {power: 8, crit_chance: 5}
+  affixes: {weapon: 1-3}
+  sockets: [red, "*"]
+  damage-type: fire
+  upgrade:
+    max: 10
+    chance: 100 - level * 8
+    cost: {gold: 20 * level}
+    fail: keep
+    stats: {power: level * 2}
+  actions:
+    right-click: [cast fireball]
+    shift-right-click: [cast meteor]
+warrior_axe:
+  material: iron_axe
+  name: "<gray>전사의 도끼"
+  lore: ["<gray>우클릭: 베기 → 웅크리고 우클릭: 마무리"]
+  stats: {power: 12, vitality: 2}
+  require: "track.combat >= 3"
+  require-text: "전투 3레벨 필요"
+  abilities: [thorns]
+  actions:
+    right-click: [cast slash]
+    shift-right-click: [cast finisher]
+storm_staff:
+  material: blaze_rod
+  name: "<aqua>폭풍 지팡이"
+  lore: ["<gray>우클릭: 추적 화살 / 웅크리고 우클릭: 점멸", "<gray>좌클릭: 돌진"]
+  stats: {haste: 20}
+  actions:
+    right-click: [cast arrows]
+    shift-right-click: [cast blink]
+    left-click: {run: [cast dash], cancel: false}
+ruby_helmet:
+  material: iron_helmet
+  name: "<red>루비 투구"
+  stats: {defense: 10}
+  affixes: {armor: 1}
+ruby_chest:
+  material: iron_chestplate
+  name: "<red>루비 갑옷"
+  stats: {defense: 20}
+  affixes: {armor: 1-2}
+ruby_ring:
+  material: gold_nugget
+  name: "<red>루비 반지"
+  equip: ring
+  max-stack-size: 1
+  stats: {power: 5%}
+  abilities: [lifesteal]
+guard_necklace:
+  material: heart_of_the_sea
+  name: "<aqua>수호 목걸이"
+  equip: necklace
+  max-stack-size: 1
+  stats: {vitality: 5, fire_resist: 30}
+  abilities: [second_wind]
+red_gem:
+  material: redstone
+  name: "<red>붉은 보석"
+  lore: ["<gray>왼손에 들고 아이템에 끼웁니다"]
+  gem: {fits: [red], stats: {power: 5}}
+blue_gem:
+  material: lapis_lazuli
+  name: "<blue>푸른 보석"
+  gem: {fits: [blue], stats: {crit_damage: 30}}

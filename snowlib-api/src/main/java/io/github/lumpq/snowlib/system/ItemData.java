@@ -1,0 +1,121 @@
+package io.github.lumpq.snowlib.system;
+
+import io.github.lumpq.snowlib.SnowProvider;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 커스텀 아이템 하나하나가 따로 가진 값입니다. 무작위 옵션, 강화 단계, 끼운 보석, 직접 정한 값이 들어 있습니다. 아이템에 저장되므로 서버를 옮겨도 유지됩니다.
+ *
+ * <pre>{@code
+ * ItemData data = ItemData.of(stack);
+ * if (data != null) player.getInventory().setItemInMainHand(data.level(data.level() + 1).apply(stack));
+ * }</pre>
+ */
+public interface ItemData {
+    /**
+     * 무작위로 붙은 옵션입니다.
+     *
+     * @param id {@code content/affixes}의 ID
+     * @param stats 능력치 ID와 값; {@code 5}, {@code 10%}, {@code x1.5} 형식
+     */
+    record Affix(String id, Map<String, String> stats) {}
+
+    /**
+     * 아이템의 값을 읽습니다.
+     *
+     * @param item 아이템
+     * @return 커스텀 아이템이 아니면 {@code null}
+     */
+    static ItemData of(ItemStack item) { return SnowProvider.get().systems().items().read(item); }
+
+    /** {@return 강화 단계} */
+    int level();
+
+    /** {@return 붙은 옵션} */
+    List<Affix> affixes();
+
+    /** {@return 보석 구멍; 빈 구멍은 {@code null}} */
+    List<String> gems();
+
+    /** {@return 직접 정한 값} */
+    Map<String, String> values();
+
+    /**
+     * 강화 단계를 바꿉니다.
+     *
+     * @param level 새 단계
+     * @return 바뀐 값
+     */
+    ItemData level(int level);
+
+    /**
+     * 옵션을 바꿉니다.
+     *
+     * @param affixes 새 옵션
+     * @return 바뀐 값
+     */
+    ItemData affixes(List<Affix> affixes);
+
+    /**
+     * 옵션을 정의에 따라 다시 뽑습니다.
+     *
+     * @return 바뀐 값
+     */
+    ItemData reroll();
+
+    /**
+     * 구멍에 보석을 끼웁니다.
+     *
+     * @param index 0부터 시작하는 구멍
+     * @param gem 보석의 아이템 ID; {@code null}이면 뺌
+     * @return 바뀐 값
+     */
+    ItemData gem(int index, String gem);
+
+    /**
+     * 직접 정한 값을 저장합니다. 아이템 설명에서 {@code <data:이름>}으로 쓸 수 있습니다.
+     *
+     * @param key 이름
+     * @param value 값; {@code null}이면 지움
+     * @return 바뀐 값
+     */
+    ItemData value(String key, String value);
+
+    /**
+     * 값을 아이템에 적고 이름과 설명을 다시 씁니다.
+     *
+     * @param item 원래 아이템; 바뀌지 않음
+     * @return 새 아이템
+     */
+    ItemStack apply(ItemStack item);
+
+    /**
+     * 아이템 정의의 {@code upgrade}에 따라 손에 든 아이템의 강화를 시도합니다. 재화를 쓰고 아이템을 바꿔 놓습니다.
+     *
+     * @param player 플레이어
+     * @return 결과
+     */
+    static UpgradeResult upgrade(Player player) { return SnowProvider.get().systems().items().upgrade(player); }
+
+    /** 강화 결과입니다. */
+    enum UpgradeResult {
+        /** 한 단계 오름 */
+        SUCCESS,
+        /** 실패했지만 그대로임 */
+        FAILED,
+        /** 실패해서 한 단계 내려감 */
+        DOWNGRADED,
+        /** 실패해서 아이템이 사라짐 */
+        DESTROYED,
+        /** 재화가 모자람 */
+        COST,
+        /** 이미 최대 단계 */
+        MAXED,
+        /** 강화할 수 없는 아이템 */
+        UNSUPPORTED
+    }
+}

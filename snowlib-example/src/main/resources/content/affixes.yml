@@ -1,0 +1,6 @@
+sharp: {name: "날카로운", pools: [weapon], weight: 10, stats: {power: [2, 6]}}
+precise: {name: "정밀한", pools: [weapon], weight: 6, stats: {crit_chance: [3, 10]}}
+brutal: {name: "잔혹한", pools: [weapon], weight: 3, stats: {crit_damage: [20, 50]}}
+swift: {name: "신속한", pools: [weapon, armor], weight: 5, stats: {haste: [5, 15]}}
+sturdy: {name: "단단한", pools: [armor], weight: 10, stats: {defense: [5, 15], vitality: [1, 3]}}
+mighty: {name: "강대한", pools: [weapon, armor], weight: 1, stats: {power: ["5%", "15%"]}}

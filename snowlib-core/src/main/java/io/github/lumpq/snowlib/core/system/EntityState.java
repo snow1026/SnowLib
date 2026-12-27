@@ -1,0 +1,60 @@
+package io.github.lumpq.snowlib.core.system;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** 엔티티 하나의 값. 플레이어는 JSON으로 저장하고, 몹은 살아 있는 동안만 메모리에 둠. 필드 이름이 저장 형식이므로 바꾸지 않음 */
+final class EntityState {
+    static final class TrackState {
+        int level;
+        double xp;
+    }
+
+    static final class ObjectiveState {
+        boolean active;
+        long started; // 밀리초
+        long finished; // 마지막으로 끝낸 때
+        int completed;
+        ConcurrentHashMap<String, Double> goals = new ConcurrentHashMap<>();
+    }
+
+    /** 접속을 끊을 때 남아 있던 상태 */
+    static final class SavedStatus {
+        String id;
+        int stacks;
+        long left; // 밀리초
+    }
+
+    /** 코드나 액션으로 추가한 증감 */
+    static final class SavedModifier {
+        String stat;
+        String source;
+        String operation;
+        double value;
+        long until; // 끝나는 때(밀리초). 0이면 계속
+        boolean temporary; // 접속을 끊으면 지움
+    }
+
+    final ConcurrentHashMap<String, Double> gauges = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, Double> balances = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, TrackState> tracks = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, Integer> unlocks = new ConcurrentHashMap<>(); // 묶음 ID + 공백 + 노드
+    final ConcurrentHashMap<String, String> profiles = new ConcurrentHashMap<>(); // slot → 프로필
+    final ConcurrentHashMap<String, Integer> abilities = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, String> bar = new ConcurrentHashMap<>(); // 칸 → 기술
+    final ConcurrentHashMap<String, ObjectiveState> objectives = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, SavedModifier> modifiers = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, String> equipment = new ConcurrentHashMap<>(); // 칸 ID + # + 번호 → 아이템
+    final ConcurrentHashMap<String, long[]> cooldowns = new ConcurrentHashMap<>(); // 다시 찰 때(밀리초), 빠른 순서
+    volatile List<SavedStatus> statuses = new ArrayList<>();
+    volatile String origin; // 인스턴스에 들어가기 전 위치
+
+    /** 지나간 대기시간과 끝난 증감을 버림 */
+    void clean() {
+        long now = System.currentTimeMillis();
+        cooldowns.values().removeIf(times -> times.length == 0 || times[times.length - 1] <= now);
+        modifiers.values().removeIf(modifier -> modifier.until > 0 && modifier.until <= now);
+    }
+
+}

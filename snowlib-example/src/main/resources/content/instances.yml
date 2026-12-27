@@ -1,0 +1,30 @@
+arena:
+  name: "<red>투기장"
+  platform: {size: 31, block: stone_bricks, wall: 5, wall-block: barrier}
+  spawn: [15.5, 1, 4.5]
+  max-players: 4
+  lives: 2
+  time-limit: 600
+  time: 18000                    # 안에서 보이는 시간
+  start: ["message <gray>전투가 시작됩니다. 나가려면 /example leave"]
+  stages:
+    first:
+      title: "<yellow>1단계"
+      mobs:
+        - {mob: zombie, at: [15.5, 1, 22.5], amount: 2 + players}
+      clear: true
+    second:
+      title: "<gold>2단계|<gray>20초 버티기"
+      mobs:
+        - {mob: skeleton, at: [8.5, 1, 24.5], amount: players}
+        - {mob: skeleton, at: [22.5, 1, 24.5], amount: players}
+      time: 20
+    boss:
+      title: "<red>늑대왕"
+      mobs:
+        - {mob: "snowexample:wolf_king", at: [15.5, 1, 22.5], level: 3 + players * 2}
+      goals:
+        king: {type: kill, match: [wolf_king], text: "늑대왕 처치"}
+      clear: true
+  success: ["title <gold>승리!", "currency gold +100", "xp combat 150"]
+  fail: ["title <red>패배"]

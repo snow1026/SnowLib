@@ -25,6 +25,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 - [광석 생성](#광석-생성)
 - [구역](#구역)
 - [NPC와 대화](#npc와-대화)
+- [게임 구성 요소](#게임-구성-요소)
 - [웹 편집기](#웹-편집기)
 - [홀로그램](#홀로그램)
 - [HUD](#hud)
@@ -52,6 +53,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | 리소스팩 | PNG·모델 JSON·bbmodel을 서버 버전에 맞는 팩으로 자동 변환, 외부 팩 병합, 자동 배포, 아이템·블록·갑옷·몹 모델과 애니메이션, 새 블록 추가, GUI 배경, 글리프, 소리, 언어, 셰이더. 새 블록의 단단함·도구·빛, 몹의 부위별 피해 |
 | 커스텀 콘텐츠 | 동작이 있는 아이템, 커스텀 아이템 제작법, 앉을 수 있는 가구를 YAML이나 코드로 정의 |
 | 월드와 몹 | 기술·보스바·드롭이 있는 커스텀 몹, 드롭 테이블, 광석 생성, 구역, NPC와 선택지 대화 |
+| 게임 구성 요소 | 수식으로 정하는 능력치·게이지·상태·피해 계산·기술, 레벨과 해금, 무작위 옵션과 장비 칸, 목표, 재화, 그룹, 인스턴스, 순위표 |
 | 편집 | 브라우저에서 아이템·제작법·GUI를 미리 보며 고치는 웹 편집기 |
 | 화면과 연출 | 플레이어별 홀로그램, 보스바·액션바·사이드바 HUD, 시점이 움직이는 컷신 |
 | 입력 | 채팅·모루·표지판·Dialog로 글 받기, 여러 값을 받는 폼 |
@@ -101,6 +103,7 @@ SnowLibrary는 Bukkit 계열 서버 플러그인에서 반복되는 명령어, �
 | `snowlib-pack` | 리소스팩 변환 엔진. Bukkit에 의존하지 않아 서버 없이 테스트 가능 |
 | `snowlib-core` | 명령어, 설정, GUI, 아이템, 레지스트리 등 플랫폼 공통 구현 |
 | `snowlib-plugin` | 서버에 설치하는 `SnowLibrary` 플러그인; 공개 API와 플랫폼 구현을 단일 shaded JAR로 묶음 |
+| `snowlib-example` | 공개 API만 써서 만든 모의 플러그인. 배포하지 않음 |
 | `mappings:platform:paper` | Paper 명령·텍스트·스케줄러 어댑터 |
 | `mappings:platform:paper-dialog` | Paper 1.21.7 이상의 Dialog 화면 |
 | `mappings:platform:spigot` | Spigot 명령·텍스트·스케줄러 어댑터 |
@@ -123,7 +126,7 @@ Windows PowerShell에서는 다음 명령을 사용합니다.
 .\gradlew.bat build
 ```
 
-빌드 결과 `build/libs/SnowLibrary-1.0.2.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
+빌드 결과 `build/libs/SnowLibrary-1.1.0.jar`를 서버의 `plugins/` 디렉터리에 넣고 서버를 시작합니다. `snowlib-plugin` 모듈의 `shadowJar`가 API, core, 리소스팩 엔진, 세 플랫폼 어댑터와 모든 버전 모듈을 포함합니다. 이 JAR을 별도로 다시 shading할 필요는 없습니다.
 
 ## 다른 플러그인에서 API 사용
 
@@ -144,7 +147,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:snowlib-api:1.0.2")
+    compileOnly("io.github.snow1026:snowlib-api:1.1.0")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -942,7 +945,22 @@ ruby_golem:
 | `mob-heal 체력`, `mob-effect 효과 초 [단계]` | 자신에게 적용 |
 | `mob-play 움직임`, `mob-sound 소리`, `mob-particle 이름 [수] [퍼짐]`, `mob-remove` | 연출과 제거 |
 
-`/snowlib mob spawn <몹> [개수]`나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터 바뀝니다.
+`level: 3-7`을 적으면 소환할 때 레벨을 고르고, `attributes`와 `stats`의 수식에서 `level`로, 이름에서 `<mob_level>`로 씁니다. 기술의 `cast: 기술`은 [게임 구성 요소](#게임-구성-요소)의 기술을 몹이 쓰게 합니다.
+
+```yaml
+wolf_king:
+  type: ravager
+  name: "<gray>[<mob_level>레벨] <red>늑대왕"
+  level: 3-7
+  attributes: {max_health: 40 + level * 12}
+  stats: {power: level * 2}
+  abilities: [thorns]              # 패시브
+  damage-type: physical
+  skills:
+    howl: {when: timer, every: 10s, cast: howl}
+```
+
+`/snowlib mob spawn <몹> [개수] [레벨]`이나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터 바뀝니다.
 
 ## 광석 생성
 
@@ -976,9 +994,13 @@ boss_room:
   run: [effect slowness 6 1]    # 안에 있는 동안 반복
   huds: [boss_info]             # 안에 있는 동안만 표시
   priority: 0
+  entry: "track.combat >= 10"   # 조건이 맞아야 들어갈 수 있음
+  flags: {build: false, pvp: false, mob-spawn: false, fly: true}
 ```
 
-`RegionEnterEvent`와 `RegionLeaveEvent`를 취소하면 드나들지 못하게 할 수 있습니다. 블록을 보호하지는 않습니다.
+`flags`에는 `build`, `interact`, `pvp`, `damage`, `mob-damage`, `mob-spawn`, `explode`, `hunger`, `drop-items`, `keep-inventory`, `fly`를 적습니다. 겹치면 `priority`가 높은 구역을 따르고, `snowlib.region.bypass`(또는 `bypass`에 적은 권한)가 있으면 막히지 않습니다. OP는 기본으로 이 권한이 있습니다.
+
+`RegionEnterEvent`와 `RegionLeaveEvent`를 취소하면 드나들지 못하게 할 수 있습니다.
 
 ## NPC와 대화
 
@@ -1018,6 +1040,176 @@ merchant:
 ```
 
 파일 이름은 자유이지만 웹 편집기에서 열려면 영문, 숫자, `_`, `-`로 지으세요. 코드에서는 `NpcInteractEvent`, `Dialogue.fromId("merchant").start(player)`를 사용합니다.
+
+## 게임 구성 요소
+
+능력치, 기술, 목표처럼 게임을 이루는 부품을 제공합니다. 완성된 직업이나 던전이 들어 있는 것이 아니라, 부품을 조합해 원하는 게임을 만드는 방식입니다. 하나만 골라 써도 되고, 필요 없으면 config.yml의 `systems.enabled`를 `false`로 두면 모두 꺼집니다.
+
+모든 부품은 같은 방법으로 정의합니다. `plugins/SnowLibrary/content/<종류>/*.yml`에 적거나, 같은 이름의 설정을 Java로 적습니다.
+
+| 종류(폴더) | 타입 | 만들 수 있는 것 |
+| --- | --- | --- |
+| `stats` | `Stat` | 힘, 치명타, 저항. 더하기 → 퍼센트 → 곱하기 순서로 합산하고 바닐라 속성에 연결 |
+| `gauges` | `Gauge` | 마나, 기력, 분노처럼 쓰고 차오르는 값 |
+| `statuses` | `Status` | 출혈, 기절, 축복. 중첩, 주기 효과, 행동 막기 |
+| `damage_types`, `damage_stages` | `DamageType`, `Damage` | 속성과 치명타, 방어, 흡혈 같은 피해 계산 |
+| `abilities` | `Ability` | 조건·대가·대기시간·시전·대상·효과를 묶은 기술과 패시브 |
+| `tracks` | `Track` | 레벨, 숙련도, 평판 |
+| `unlocks` | `UnlockTree` | 기술 나무, 연구, 도감 |
+| `profiles` | `Profile` | 직업, 종족, 진영처럼 하나만 고르는 묶음 |
+| `currencies` | `Currency` | 돈, 점수. Vault 제공과 거래 기록 |
+| `affixes`, `slots`, `sets` | `ItemData`, `EquipSlot`, `ItemSet` | 무작위 옵션, 강화, 보석, 반지 칸, 세트 효과 |
+| `objectives` | `Objective`, `Activity` | 퀘스트, 업적, 일일 임무 |
+| `groups` | `GroupType`, `Group` | 파티, 길드, 팀 |
+| `instances` | `InstanceType`, `Instance` | 던전, 보스전, 미니게임 |
+| `leaderboards` | `Leaderboard` | 접속하지 않은 사람도 남는 순위표 |
+| `schedules` | | 정해진 시각이나 간격마다 실행하는 액션 |
+
+`snowlib-example`은 이 부품을 모두 쓰는 모의 플러그인입니다. 각 종류의 yml 예시는 [snowlib-example/src/main/resources/content](snowlib-example/src/main/resources/content)에 있습니다.
+
+### yml과 Java
+
+```yaml
+# content/abilities/fire.yml
+fire_slash:
+  name: "<gold>화염 베기"
+  cost: {mana: 20 + level * 2}
+  cooldown: 8 / (1 + stat.haste / 100)
+  target: {type: cone, range: 5, angle: 90}
+  run:                                        # 쓸 때 한 번
+    - sound entity.blaze.shoot                # 액션과 효과를 섞어 적을 수 있음
+  effects:                                    # 대상마다
+    - {type: damage, element: fire, amount: stat.power * 1.8}
+    - {type: status, status: burning, chance: 50}
+```
+
+```java
+Ability.builder(plugin, "fire_slash")
+        .set("name", "<gold>화염 베기")
+        .set("cost.mana", "20 + level * 2")
+        .set("target", Targets.cone(5, 90))
+        .effects("effects", Effects.damage("fire", "stat.power * 1.8"),
+                context -> { /* 직접 만든 효과 */ })
+        .register();
+
+Ability.Result result = Ability.fromId("fire_slash").cast(player);
+```
+
+ID는 yml이면 `snowlib:이름`, 코드면 `플러그인이름:이름`입니다. 짧은 이름만 적으면 `snowlib`에서 먼저 찾고, 없으면 하나뿐인 같은 이름을 찾습니다. 플러그인의 yml은 `SnowContent.define(config, "abilities")`로, yml 없이 한 항목만 등록할 때는 `SnowContent.define(plugin, "abilities", "이름", Map.of(...))`로 등록합니다.
+
+### 수식
+
+숫자를 적는 곳에는 대부분 수식을 쓸 수 있습니다.
+
+- 연산: `+ - * / % ^`, 비교 `> >= < <= == !=`, `&& || !`, `조건 ? 참 : 거짓`
+- 함수: `min max clamp floor ceil round abs sqrt pow log exp sin cos random(최소, 최대)`
+- 변수: `health` `max_health` `missing_health` `level` `exp_level` `mob_level` `distance` `x` `y` `z` `time` `stat.이름` `gauge.이름` `gauge.이름.max` `status.이름` `ability.이름` `track.이름` `balance.이름` `profile.이름` `group.종류` `group.종류.저장한값` `var.이름` `attribute.이름`
+- 상대의 값은 앞에 `target.`을 붙입니다: `target.stat.defense`
+- `<placeholder>`도 숫자로 바꿔 씁니다. 이름에 `/`가 있으면 `{stat.example/power}`처럼 감쌉니다.
+
+0으로 나누거나 계산할 수 없는 값, 알 수 없는 변수는 0이 되고, 알 수 없는 변수는 콘솔에 한 번 알립니다.
+
+### 효과와 대상
+
+효과는 기술, 상태, 피해 단계, 보상에서 똑같이 쓰입니다.
+
+| 효과 | 설정 |
+| --- | --- |
+| `damage` | `amount`, `element`(피해 종류), `knockback`, `tags` |
+| `heal` `gauge` `ignite` `potion` | `amount` / `gauge`, `amount` / `duration` / `effect`, `duration`, `level` |
+| `status` `cure` | `status`, `duration`, `stacks` / `status`(이름, 태그, `all`) |
+| `stat` | `stat`, `value`(`5`, `10%`, `x1.5`), `duration`, `source` |
+| `knockback` `dash` `blink` `teleport` | `strength`, `up` / `strength`, `vertical` / `distance` / `swap` |
+| `projectile` | `speed`, `range`, `size`, `amount`, `spread`, `pierce`, `gravity`, `homing`, `item`, `particle`, `hit`, `end` |
+| `zone` | `radius`, `duration`, `every`, `follow`, `filter`, `particle`, `effects`, `end` |
+| `summon` `explosion` | `mob`, `amount`, `level`, `duration` / `power`, `fire`, `break-blocks` |
+| `particle` `sound` `text` `animation` | `particle`, `shape`(point, ring, disc, sphere, line, cone, helix), `size`, `count`, `color` / `sound`, `volume`, `pitch` / `text`, `duration` / `name` |
+| `cast` `cooldown` | `ability`, `level` / `ability`, `seconds`, `reset` |
+| `xp` `currency` `give` `activity` | `track`, `amount` / `currency`, `amount` / `item`, `amount` / `activity`, `subject`, `amount` |
+| `actions` `group` `random` `choose` | `run` / `effects` / `choices`(`weight`, `effects`) / `when`, `then`, `else` |
+
+모든 효과에 `target`, `if`, `chance`, `delay`, `times`, `every`를 함께 적을 수 있습니다.
+
+대상 종류는 `self` `current` `looking` `cursor` `location` `radius` `area` `cone` `line` `nearest` `chain` `group`이고, `filter`(enemies, allies, players, mobs, all), `limit`, `sort`(nearest, farthest, lowest-health, random), `through-walls`를 함께 적을 수 있습니다. 적은 플레이어에게는 같은 편이 아닌 모든 생물, 몹에게는 플레이어와 플레이어가 소환한 몹입니다. NPC와 관전자는 고르지 않습니다.
+
+### 새로운 종류 추가
+
+다른 플러그인이 추가한 종류는 yml에서도 바로 쓸 수 있고, 플러그인이 꺼지면 함께 사라집니다.
+
+```java
+SnowSystems systems = Snow.get().systems();
+systems.effectType(plugin, "chain_spark", settings -> {
+    Formula count = settings.number("count", "12");      // 설정은 한 번만 읽음
+    return context -> draw(context.caster(), context.target(), (int) context.number(count));
+});
+systems.targetType(plugin, "guild_enemies", settings -> context -> ...);
+systems.variable(plugin, "guild", (entity, name) -> ...);          // guild.level
+systems.function(plugin, "soft", args -> args[0] * args[1] / (args[0] + args[1]));
+systems.condition(plugin, "weather", (context, args) -> ...);      // if: weather rain
+systems.damageStage(plugin, "armor_break", 250, damage -> ...);
+systems.statProvider(plugin, "guild", (entity, output) -> output.stat("defense", Operation.ADD, 5));
+```
+
+효과나 대상을 쓰는 yml보다 먼저 등록해야 합니다.
+
+### 피해 계산
+
+피해는 `order`가 작은 단계부터 차례로 계산합니다. 단계와 종류를 하나도 정의하지 않으면 바닐라 피해를 건드리지 않습니다.
+
+```yaml
+# content/damage_stages/combat.yml
+critical:
+  order: 200
+  types: [physical]                 # 종류의 이름이나 태그. 생략하면 모든 피해
+  chance: stat.crit_chance
+  amount: damage * (1 + stat.crit_damage / 100)
+  tag: critical
+defense:
+  order: 300
+  amount: damage * 100 / (100 + target.stat.defense)
+lifesteal:
+  order: 900
+  attacker-effects: [{type: heal, amount: damage * 0.1}]   # 피해를 준 뒤에 실행
+```
+
+무기의 `damage-type`, 커스텀 몹의 `damage-type`, 종류의 `causes` 순서로 종류를 정합니다. `Damage.of(20).type("fire").attacker(player).deal(target)`으로 직접 줄 수도 있습니다. 효과로 준 피해에는 `effect` 태그가 붙습니다.
+
+### 아이템의 능력치
+
+커스텀 아이템 yml에 `stats`, `abilities`, `damage-type`, `require`, `equip`, `affixes`, `upgrade`, `sockets`, `gem`을 적을 수 있습니다. `equip`을 적지 않은 아이템은 갑옷이면 입었을 때, 아니면 주 손에 들었을 때 적용됩니다.
+
+```yaml
+flame_sword:
+  material: golden_sword
+  name: "<gold>불꽃 검"
+  lore: ["<gray>불타는 검", "<stats>", "<affixes>", "<sockets>"]   # 자리를 적지 않으면 맨 아래에 표시
+  stats: {power: 8, crit_chance: 5}
+  affixes: {weapon: 1-3}                    # weapon 묶음에서 1~3개를 무작위로
+  sockets: [red, "*"]
+  upgrade: {max: 10, chance: 100 - level * 8, cost: {gold: 20 * level}, fail: keep, stats: {power: level * 2}}
+```
+
+아이템마다 다른 값은 `ItemData.of(stack)`으로 읽고 `data.level(3).apply(stack)`으로 바꿉니다.
+
+### 목표와 활동
+
+목표와 트랙은 플레이어가 한 일(활동)을 셉니다. `kill break place craft smelt enchant pickup fish breed consume damage damaged death talk region cast level objective currency spend unlock upgrade instance move playtime`은 라이브러리가 알리고, 직접 만든 일은 `Activity.report(player, "이름", "대상", 1)`로 알립니다. `match`에는 바닐라 이름, 커스텀 ID, `#tag`를 적습니다. 플레이어가 놓은 블록을 다시 캔 것은 세지 않으며, `ignore-placed: false`로 바꿀 수 있습니다.
+
+### 인스턴스
+
+빈 월드 하나를 멀리 떨어진 자리로 나누어 전용 공간을 만들고, 끝나면 사라집니다. 건물은 `/snowlib region pos1`, `pos2`로 두 모서리를 정하고 `/snowlib structure 이름`으로 저장한 뒤 `structure: 이름`으로 씁니다. 구조물이 없으면 `platform`으로 평평한 바닥을 만듭니다. 단계는 `mobs`, `goals`, `clear`, `time`을 모두 만족하면 다음으로 넘어가고, 아무것도 적지 않은 단계는 코드나 `instance stage 이름` 액션으로 넘깁니다. Folia에서는 월드를 만들 수 없어 지원하지 않습니다.
+
+### 액션, 조건, 치환자
+
+- 액션: `cast` `learn` `forget` `bind` `ability-bar` `gauge` `stat` `status` `cure` `xp` `track-level` `currency` `unlock` `unlocks` `unlock-reset` `profile` `objective` `objectives` `activity` `equipment` `item-upgrade` `item-reroll` `item-socket` `instance` `teleport` `broadcast`, 몹은 `mob-cast` `mob-status`
+- 조건: `gauge` `stat` `status` `ability` `track` `balance` `profile` `unlocked` `objective` `group` `instance` `worn` `formula`. 비교에 `stat.power >= 10`처럼 변수를 바로 쓸 수 있고, `cost gauge mana 10`, `cost currency gold 100`으로 대가를 받습니다.
+- 치환자: `<stat:이름>` `<gauge:이름>` `<gauge_max:이름>` `<gauge_bar:이름:10:■:□>` `<track:이름>` `<track_xp:이름>` `<track_need:이름>` `<money:이름>` `<balance:이름>` `<profile:slot>` `<statuses>` `<status:이름>` `<ability:이름>` `<cooldown:이름>` `<objectives:1>` `<unlocked:묶음:노드>` `<group:종류:name>` `<instance:goal>` `<top:순위표:1:name>` `<top:순위표:1:value>` `<formula:수식>`
+
+`/snowlib action 플레이어 액션`은 액션 하나를 바로 실행합니다. 예: `/snowlib action Steve currency gold +100`. `/snowlib inspect 플레이어`는 값을 한눈에 보여 줍니다.
+
+### 저장
+
+플레이어의 값은 config.yml의 `storage`에 정한 SQLite나 MySQL에 저장합니다. 몹의 값은 살아 있는 동안만 유지됩니다. 여러 서버가 MySQL을 함께 쓰면 그룹과 순위표는 서버를 다시 켤 때 맞춰지며, 동시에 접속한 서버 사이의 실시간 공유는 지원하지 않습니다.
 
 ## 웹 편집기
 
@@ -1170,6 +1362,16 @@ db.query("SELECT name FROM shops", row -> row.getString(1)).thenAccept(names -> 
 db.transaction(connection -> { ... });   // 예외가 나면 모두 취소
 ```
 
+플레이어에 속하지 않는 값은 `DataMap`으로, 블록 하나에 붙는 값은 `BlockData`로 저장합니다.
+
+```java
+DataMap<Warp> warps = DataMap.of(this, "warps", Warp.class);   // 메모리에 두고 바꿀 때마다 저장
+warps.put("spawn", new Warp("world", 0, 64, 0));
+
+BlockData.set(this, block, "owner", player.getUniqueId().toString());   // 청크와 함께 저장
+String text = SnowItem.save(itemStack);                                  // 아이템 ↔ 글
+```
+
 - 작업은 전용 스레드에서 실행됩니다. 결과로 월드나 플레이어를 바꾸려면 `SnowScheduler`로 넘기세요.
 - 드라이버는 서버에 든 것을 사용하며, 플러그인이 비활성화되면 남은 작업을 마치고 닫힙니다.
 - 여러 서버가 같은 MySQL을 쓰면, 프록시로 서버를 옮길 때 이전 서버가 저장하기 전에 불러올 수 있습니다. 돈처럼 여러 곳에서 바뀌는 값은 `db.update`로 직접 바꾸세요.
@@ -1273,7 +1475,10 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib give <ID> [개수] [대상]` | 커스텀 아이템, 새 블록, 가구 주기 |
 | `/snowlib editor`, `/snowlib editor stop` | 웹 편집기 열기와 닫기 |
-| `/snowlib mob spawn <몹> [개수]`, `remove` | 커스텀 몹 소환, 주변 64블록에서 지우기 |
+| `/snowlib mob spawn <몹> [개수] [레벨]`, `remove` | 커스텀 몹 소환, 주변 64블록에서 지우기 |
+| `/snowlib action <대상> <액션>` | yml의 액션 하나를 바로 실행. 예: `currency gold +100` |
+| `/snowlib inspect [대상]` | 능력치, 게이지, 트랙, 재화, 기술, 상태, 목표 보기 |
+| `/snowlib structure <이름>` | region pos1과 pos2 사이를 인스턴스용 구조물로 저장 |
 | `/snowlib npc create\|move\|delete <이름>` | NPC 만들기, 옮기기, 지우기 |
 | `/snowlib region pos1`, `pos2`, `create\|delete <이름>` | 구역 만들기와 지우기 |
 | `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |
@@ -1335,8 +1540,8 @@ GitHub의 최신 정식 릴리스가 현재 버전보다 높으면 콘솔에 표
 2. 커밋하고 푸시한 뒤 같은 버전의 태그를 푸시합니다. GitHub Actions가 빌드와 테스트를 거쳐 JAR을 릴리스에 올립니다.
 
    ```shell
-   git tag v1.0.2
-   git push origin v1.0.2
+   git tag v1.1.0
+   git push origin v1.1.0
    ```
 
    **릴리스가 만들어지면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** `v1.1.0-beta`처럼 뒤에 이름을 붙이면(`version`도 `1.1.0-beta`) 시험판으로 올라가고 알리지 않습니다. 태그와 `version`이 다르면 릴리스를 만들지 않습니다. 태그 없이 빌드만 확인하려면 GitHub의 Actions 화면에서 Release를 직접 실행하세요.
@@ -1375,4 +1580,4 @@ signingInMemoryKeyPassword=<키 비밀번호>
 
 ### 검증 범위
 
-단위 테스트는 리소스팩 엔진(`snowlib-pack`)에만 있으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.
+단위 테스트는 리소스팩 엔진(`snowlib-pack`)과 수식 계산(`snowlib-core`)에만 있으므로, 빌드 성공만으로 서버 런타임 동작까지 보장하지는 않습니다. 최종 검증은 해당 Paper·Spigot·Folia 버전의 테스트 서버에서 플러그인 로딩, 명령어 등록, GUI 이벤트, 재시작 후 영속 데이터 복구를 확인하세요.

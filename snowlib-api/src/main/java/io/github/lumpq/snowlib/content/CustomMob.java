@@ -52,4 +52,21 @@ public record CustomMob(String id) {
      * @throws IllegalArgumentException 등록되지 않은 몹인 경우
      */
     public LivingEntity spawn(Location location) { return SnowProvider.get().content().spawnMob(this, location); }
+
+    /**
+     * 레벨을 정해 소환합니다.
+     *
+     * @param location 위치
+     * @param level 레벨; 몹의 {@code attributes}와 {@code stats} 수식에서 {@code level}로 쓰임
+     * @return 소환한 몹
+     */
+    public LivingEntity spawn(Location location, int level) { return SnowProvider.get().content().spawnMob(this, location, level); }
+
+    /**
+     * 몹의 레벨을 구합니다.
+     *
+     * @param entity 엔티티
+     * @return 레벨; 커스텀 몹이 아니면 0
+     */
+    public static int levelOf(Entity entity) { return SnowProvider.get().content().mobLevel(entity); }
 }

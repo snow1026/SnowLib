@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -262,10 +263,62 @@ public interface SnowContent {
      *
      * @param config 이미 읽은 설정
      * @param kind {@code items}, {@code furniture}, {@code recipes}, {@code holograms}, {@code huds}, {@code cutscenes}, {@code loot},
-     *             {@code mobs}, {@code ores}, {@code regions}, {@code dialogues}, {@code npcs}, {@code guis}
+     *             {@code mobs}, {@code ores}, {@code regions}, {@code dialogues}, {@code npcs}, {@code guis}와
+     *             {@code stats}, {@code abilities}처럼 content 폴더에 있는 모든 종류
      * @throws IllegalArgumentException 없는 종류인 경우
      */
     void define(SnowConfig config, String kind);
+
+    /**
+     * yml 파일 없이 코드로 항목 하나를 등록합니다. 플러그인이 비활성화되면 사라집니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param kind 종류; {@link #define(SnowConfig, String)}과 같음
+     * @param name 이름; ID는 {@code 플러그인이름:이름}
+     * @param values yml과 같은 이름의 설정; 하위 설정은 맵이나 {@code cost.mana}처럼 점으로 이은 이름으로 적음
+     * @throws IllegalArgumentException 없는 종류이거나 설정이 잘못된 경우
+     * @throws IllegalStateException 다른 플러그인이 같은 ID를 등록한 경우
+     */
+    void define(Plugin plugin, String kind, String name, Map<String, ?> values);
+
+    /**
+     * {@link #define(Plugin, String, String, Map)}으로 등록한 항목을 지웁니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param kind 종류
+     * @param name 이름
+     * @return 등록되어 있었으면 {@code true}
+     */
+    boolean undefine(Plugin plugin, String kind, String name);
+
+    /**
+     * 레벨을 정해 몹을 소환합니다. 레벨은 몹의 {@code attributes}와 {@code stats} 수식에서 {@code level}로 쓰입니다.
+     *
+     * @param mob 몹
+     * @param location 위치
+     * @param level 레벨; 0이면 yml의 {@code level} 범위에서 고름
+     * @return 소환한 몹
+     */
+    LivingEntity spawnMob(CustomMob mob, Location location, int level);
+
+    /**
+     * 커스텀 몹의 레벨을 구합니다.
+     *
+     * @param entity 엔티티
+     * @return 레벨; 커스텀 몹이 아니면 0
+     */
+    int mobLevel(Entity entity);
+
+    /**
+     * 아이템마다 다른 값이나 능력치가 있는 커스텀 아이템을 등록합니다.
+     *
+     * @param plugin 소유 플러그인
+     * @param name 플러그인 안에서 고유한 이름
+     * @param definition 정의
+     * @param traits {@code stats}, {@code affixes}, {@code upgrade}처럼 yml과 같은 이름의 설정
+     * @return 등록된 아이템
+     */
+    CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition, Map<String, ?> traits);
 
     /** {@return 등록된 드롭 테이블} */
     List<LootTable> lootTables();

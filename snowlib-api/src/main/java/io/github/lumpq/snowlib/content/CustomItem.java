@@ -7,6 +7,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -114,6 +115,7 @@ public record CustomItem(String id) {
         private final Plugin plugin;
         private final String name;
         private final Map<ItemTrigger, Use> uses = new EnumMap<>(ItemTrigger.class);
+        private final Map<String, Object> traits = new LinkedHashMap<>();
         private SnowItem item;
         private String permission;
         private boolean vanillaCrafting;
@@ -219,6 +221,20 @@ public record CustomItem(String id) {
         }
 
         /**
+         * 능력치, 무작위 옵션, 강화, 장비 칸처럼 yml에서 쓰는 설정을 정합니다.
+         *
+         * <p>{@code stats}, {@code abilities}, {@code damage-type}, {@code require}, {@code equip}, {@code tags}, {@code affixes}, {@code upgrade}, {@code sockets}, {@code gem}
+         *
+         * @param path yml의 이름; 하위 설정은 {@code stats.strength}처럼 점으로 이음
+         * @param value 값
+         * @return fluent builder
+         */
+        public Builder set(String path, Object value) {
+            traits.put(path, value);
+            return this;
+        }
+
+        /**
          * 아이템을 등록합니다. 같은 플러그인이 같은 이름으로 등록한 것은 대체됩니다.
          *
          * @return 등록된 아이템
@@ -227,7 +243,7 @@ public record CustomItem(String id) {
          */
         public CustomItem build() {
             Objects.requireNonNull(item, "item(...)을 먼저 지정하세요.");
-            return SnowProvider.get().content().registerItem(plugin, name, new Definition(item, permission, vanillaCrafting, Map.copyOf(uses)));
+            return SnowProvider.get().content().registerItem(plugin, name, new Definition(item, permission, vanillaCrafting, Map.copyOf(uses)), traits);
         }
 
         private Use use(ItemTrigger trigger) {

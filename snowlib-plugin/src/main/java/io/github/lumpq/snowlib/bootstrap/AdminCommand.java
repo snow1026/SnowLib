@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.command.Arguments;
 import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.Commands;
@@ -19,6 +20,14 @@ import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.system.Ability;
+import io.github.lumpq.snowlib.system.Currency;
+import io.github.lumpq.snowlib.system.Gauge;
+import io.github.lumpq.snowlib.system.Objective;
+import io.github.lumpq.snowlib.system.Profile;
+import io.github.lumpq.snowlib.system.Stat;
+import io.github.lumpq.snowlib.system.Status;
+import io.github.lumpq.snowlib.system.Track;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
@@ -32,6 +41,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -54,6 +64,7 @@ final class AdminCommand {
         var viewer = Arguments.player("대상").optional();
         var content = Arguments.string("아이템").suggests(ctx -> Snow.get().content().ids());
         var amount = Arguments.integer("개수", 1, 2304).optional(sender -> 1);
+        var structure = Arguments.string("이름");
 
         SnowRegistry.registerCommand(plugin, Commands.of("snowlib")
                 .description("SnowLibrary 관리")
@@ -131,6 +142,37 @@ final class AdminCommand {
                         .sub("stop", stop -> stop
                                 .description("편집기 닫기")
                                 .executes(ctx -> ctx.reply(SnowImpl.get().editor().stop() ? "&a편집기를 닫았습니다." : "&7열려 있지 않습니다."))))
+                .sub("action", sub -> action(plugin, sub))
+                .sub("inspect", sub -> sub
+                        .description("플레이어의 능력치, 게이지, 트랙, 재화, 상태 보기")
+                        .argument(viewer)
+                        .executes(ctx -> {
+                            Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                            if (target == null) ctx.reply("&c대상을 지정하세요.");
+                            else if (!Snow.get().systems().enabled()) ctx.reply("&cconfig.yml에서 systems.enabled가 꺼져 있습니다.");
+                            else SnowScheduler.of(plugin).runOwned(target, () -> inspect(target).forEach(line -> SnowText.of(line).send(ctx.sender())));
+                        }))
+                .sub("structure", sub -> sub
+                        .description("region pos1과 pos2 사이를 인스턴스용 구조물로 저장")
+                        .playerOnly()
+                        .argument(structure)
+                        .executes(ctx -> {
+                            Location[] corner = CORNERS.getOrDefault(ctx.player().getUniqueId(), new Location[2]);
+                            if (corner[0] == null || corner[1] == null || !Objects.equals(corner[0].getWorld(), corner[1].getWorld())) {
+                                ctx.reply("&c같은 월드에서 /snowlib region pos1과 pos2를 먼저 실행하세요.");
+                                return;
+                            }
+                            if (!ctx.get(structure).matches(NAME) || ctx.get(structure).contains("..")) {
+                                ctx.reply("&c이름에는 영문, 숫자, _ . - / 만 쓸 수 있습니다.");
+                                return;
+                            }
+                            try {
+                                SnowImpl.get().systems().saveStructure(ctx.get(structure), corner[0], corner[1]);
+                                ctx.reply("&astructures/" + ctx.get(structure) + ".nbt로 저장했습니다. 인스턴스의 structure에 이 이름을 적으세요.");
+                            } catch (IOException | RuntimeException e) {
+                                ctx.reply("&c저장할 수 없습니다: " + e.getMessage());
+                            }
+                        }))
                 .sub("mob", sub -> mob(plugin, sub))
                 .sub("npc", sub -> npc(plugin, sub))
                 .sub("region", sub -> region(plugin, sub))
@@ -156,22 +198,69 @@ final class AdminCommand {
                         })));
     }
 
+    /** yml의 액션을 그대로 실행함. 재화 주기, 기술 배우기, 목표 시작 등을 명령어 하나로 할 수 있음 */
+    private static void action(Plugin plugin, Commands command) {
+        var target = Arguments.player("대상");
+        var line = Arguments.greedy("액션").suggests(ctx -> SnowRegistry.actions().keys().stream().sorted().toList());
+        command.description("플레이어에게 액션 실행. 예: currency gold +100")
+                .argument(target)
+                .argument(line)
+                .executes(ctx -> SnowScheduler.of(plugin).runOwned(ctx.get(target), () -> {
+                    String name = ctx.get(line).split(" ", 2)[0].toLowerCase(Locale.ROOT);
+                    if (!SnowRegistry.actions().contains(name)) {
+                        ctx.reply("&c없는 액션: " + name);
+                        return;
+                    }
+                    SnowRegistry.actions().run(ctx.get(line), new ActionContext(ctx.get(target), plugin, null));
+                    ctx.reply("&a실행했습니다. &7잘못된 값은 콘솔에 표시됩니다.");
+                }));
+    }
+
+    private static List<String> inspect(Player player) {
+        List<String> lines = new ArrayList<>(List.of("<aqua><bold>" + SnowText.escape(player.getName())));
+        List<String> values = new ArrayList<>();
+        for (Stat stat : Stat.all()) values.add(stat.displayName() + " <white>" + stat.format(stat.value(player)) + "</white>");
+        section(lines, "능력치", values);
+        for (Gauge gauge : Gauge.all()) values.add(gauge.displayName() + " <white>" + Math.round(gauge.value(player)) + "/" + Math.round(gauge.max(player)) + "</white>");
+        section(lines, "게이지", values);
+        for (Track track : Track.all()) values.add(track.displayName() + " <white>" + track.level(player) + "레벨 (" + Math.round(track.xp(player)) + "/" + Math.round(track.required(player)) + ")</white>");
+        section(lines, "트랙", values);
+        for (Currency currency : Currency.all()) values.add(currency.displayName() + " <white>" + currency.format(currency.balance(player)) + "</white>");
+        section(lines, "재화", values);
+        for (Ability ability : Ability.all()) if (ability.level(player) > 0) values.add(ability.displayName() + " <white>" + ability.level(player) + "</white>");
+        section(lines, "기술", values);
+        for (Status status : Status.of(player)) values.add(status.displayName() + " <white>x" + status.stacks(player) + "</white>");
+        section(lines, "상태", values);
+        for (Profile profile : Profile.all()) if (profile.selected(player)) values.add(profile.slot() + ": " + profile.displayName());
+        section(lines, "프로필", values);
+        for (Objective objective : Objective.all()) if (objective.state(player) == Objective.State.ACTIVE || objective.state(player) == Objective.State.READY) values.add(objective.displayName());
+        section(lines, "진행 중인 목표", values);
+        return lines;
+    }
+
+    private static void section(List<String> lines, String title, List<String> values) {
+        if (!values.isEmpty()) lines.add("<gray>" + title + ": <gray>" + String.join("<reset><gray>, ", values));
+        values.clear();
+    }
+
     private static final String NAME = "[A-Za-z0-9_./-]+";
     private static final Map<UUID, Location[]> CORNERS = new ConcurrentHashMap<>(); // region pos1, pos2
 
     private static void mob(Plugin plugin, Commands command) {
         var id = Arguments.string("몹").suggests(ctx -> CustomMob.all().stream().map(CustomMob::id).toList());
         var amount = Arguments.integer("개수", 1, 50).optional(sender -> 1);
+        var level = Arguments.integer("레벨", 0, 100000).optional(sender -> 0);
         command.description("커스텀 몹 소환")
                 .sub("spawn", sub -> sub
                         .description("서 있는 곳에 소환")
                         .playerOnly()
                         .argument(id)
                         .argument(amount)
+                        .argument(level)
                         .executes(ctx -> {
                             CustomMob mob = CustomMob.fromId(ctx.get(id));
                             if (!known(ctx, CustomMob.all().contains(mob), ctx.get(id))) return;
-                            for (int i = 0; i < ctx.get(amount); i++) mob.spawn(ctx.player().getLocation());
+                            for (int i = 0; i < ctx.get(amount); i++) mob.spawn(ctx.player().getLocation(), ctx.get(level));
                             ctx.reply("&a" + mob.id() + " " + ctx.get(amount) + "마리를 소환했습니다.");
                         }))
                 .sub("remove", sub -> sub

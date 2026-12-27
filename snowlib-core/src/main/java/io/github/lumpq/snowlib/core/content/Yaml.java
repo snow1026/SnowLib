@@ -9,12 +9,12 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** 콘텐츠 yml을 읽는 공통 도구. 잘못된 값은 이유를 담은 예외로 알림 */
-final class Yaml {
+public final class Yaml {
     private Yaml() {}
 
     /** 최솟값과 최댓값. 숫자 하나나 "1-3" 형식 */
-    record Range(int min, int max) {
-        static Range of(ConfigurationSection s, String key, int def) {
+    public record Range(int min, int max) {
+        public static Range of(ConfigurationSection s, String key, int def) {
             String text = s.getString(key);
             if (text == null) return new Range(def, def);
             String[] part = text.trim().split("\\s*-\\s*");
@@ -27,24 +27,24 @@ final class Yaml {
             throw new IllegalArgumentException(key + "은(는) 2나 1-3 형식이어야 합니다: " + text);
         }
 
-        int pick() { return min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1); }
+        public int pick() { return min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1); }
 
-        int pick(Random random) { return min == max ? min : min + random.nextInt(max - min + 1); }
+        public int pick(Random random) { return min == max ? min : min + random.nextInt(max - min + 1); }
     }
 
-    static String required(ConfigurationSection s, String key) {
+    public static String required(ConfigurationSection s, String key) {
         String value = s.getString(key);
         if (value == null || value.isBlank()) throw new IllegalArgumentException(key + "을(를) 적으세요.");
         return value;
     }
 
     /** 글 하나나 목록 */
-    static List<String> lines(ConfigurationSection s, String key) {
+    public static List<String> lines(ConfigurationSection s, String key) {
         return s.isList(key) ? s.getStringList(key) : s.contains(key) ? List.of(s.getString(key, "")) : List.of();
     }
 
     /** 맵의 목록이나 이름 붙은 하위 항목을 섹션으로 바꿈. 이름은 목록이면 번호 */
-    static Map<String, ConfigurationSection> children(ConfigurationSection s, String key) {
+    public static Map<String, ConfigurationSection> children(ConfigurationSection s, String key) {
         Map<String, ConfigurationSection> result = new LinkedHashMap<>();
         ConfigurationSection named = s.getConfigurationSection(key);
         if (named != null) {
@@ -67,12 +67,12 @@ final class Yaml {
     }
 
     /** 숫자는 초 단위. 결과는 틱 */
-    static int ticks(ConfigurationSection s, String key, int def) {
+    public static int ticks(ConfigurationSection s, String key, int def) {
         Duration value = ContentLoader.duration(s, key, null);
         return value == null ? def : (int) (value.toMillis() / 50);
     }
 
-    static double percent(ConfigurationSection s, String key, double def) {
+    public static double percent(ConfigurationSection s, String key, double def) {
         String text = s.getString(key);
         if (text == null) return def;
         try {
@@ -84,10 +84,10 @@ final class Yaml {
         throw new IllegalArgumentException(key + "은(는) 0부터 100까지의 확률(%)입니다: " + text);
     }
 
-    static <E extends Enum<E>> E choose(ConfigurationSection s, String key, Class<E> type, E def) { return ContentLoader.choose(s, key, type, def); }
+    public static <E extends Enum<E>> E choose(ConfigurationSection s, String key, Class<E> type, E def) { return ContentLoader.choose(s, key, type, def); }
 
     /** hand, offhand, head, chest, legs, feet */
-    static Map<EquipmentSlot, String> equipment(ConfigurationSection s) {
+    public static Map<EquipmentSlot, String> equipment(ConfigurationSection s) {
         Map<EquipmentSlot, String> result = new EnumMap<>(EquipmentSlot.class);
         ConfigurationSection map = s.getConfigurationSection("equipment");
         if (map == null) return result;
@@ -105,7 +105,7 @@ final class Yaml {
         return result;
     }
 
-    static double[] vector(ConfigurationSection s, String key) {
+    public static double[] vector(ConfigurationSection s, String key) {
         List<Double> list = s.getDoubleList(key);
         if (list.size() != 3) throw new IllegalArgumentException(key + "은(는) [x, y, z] 형식이어야 합니다.");
         return new double[] {list.get(0), list.get(1), list.get(2)};

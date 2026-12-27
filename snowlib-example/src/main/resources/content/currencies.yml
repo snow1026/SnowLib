@@ -1,0 +1,9 @@
+gold:
+  name: "<gold>골드"
+  format: "<gold><amount>골드"
+  start: 100
+  vault: true                    # Vault가 있으면 다른 플러그인의 돈으로도 쓰임
+  log: true                      # currency_log 표에 기록
+skill_point:
+  name: "<aqua>기술 점수"
+  format: "<aqua><amount>점"

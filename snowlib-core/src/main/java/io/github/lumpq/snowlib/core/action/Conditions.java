@@ -4,16 +4,21 @@ import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
+import io.github.lumpq.snowlib.system.Currency;
+import io.github.lumpq.snowlib.system.Gauge;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,8 +47,9 @@ public final class Conditions {
     private static boolean term(String text, ActionContext context) {
         if (text.startsWith("!")) return !term(text.substring(1).trim(), context);
         try {
+            if (text.startsWith("formula ")) return keyword(text.split("\\s+"), context); // 수식 안의 비교는 수식이 처리함
             Matcher compare = COMPARE.matcher(text);
-            if (compare.matches()) return compare(resolve(compare.group(1), context), compare.group(2), resolve(compare.group(3), context));
+            if (compare.matches()) return compare(value(compare.group(1), context), compare.group(2), value(compare.group(3), context));
             String[] part = resolve(text, context).split("\\s+");
             return keyword(part, context);
         } catch (RuntimeException e) {
@@ -54,6 +60,13 @@ public final class Conditions {
 
     private static String resolve(String text, ActionContext context) {
         return SnowImpl.get().placeholders().resolvePlain(text.trim(), context.player()).trim();
+    }
+
+    /** stat.strength * 2처럼 변수를 쓰는 수식은 계산한 값 */
+    private static String value(String text, ActionContext context) {
+        String resolved = resolve(text, context);
+        OptionalDouble number = SnowImpl.get().systems().numeric(resolved, context);
+        return number.isPresent() ? String.valueOf(number.getAsDouble()) : resolved;
     }
 
     /** 둘 다 숫자면 크기로, 아니면 글로 비교 */
@@ -79,6 +92,8 @@ public final class Conditions {
         String word = part[0].toLowerCase(Locale.ROOT);
         if (word.equals("chance")) return ThreadLocalRandom.current().nextDouble(100) < Double.parseDouble(part[1].replace("%", ""));
         if (word.equals("true") || word.equals("false")) return word.equals("true"); // 치환자가 참이나 거짓을 돌려준 경우
+        BiPredicate<ActionContext, List<String>> custom = SnowImpl.get().systems().condition(word);
+        if (custom != null) return custom.test(context, List.of(part).subList(1, part.length));
         Player player = context.player();
         if (player == null) return false;
         return switch (word) {
@@ -131,7 +146,9 @@ public final class Conditions {
                 Variables.set(player, part[2], Variables.format(now - amount));
                 return true;
             }
-            default -> throw new IllegalArgumentException("cost에는 item, level, food, health, var만 쓸 수 있습니다: " + part[1]);
+            case "gauge" -> { return Gauge.fromId(part[2]).take(player, Double.parseDouble(part[3])); }
+            case "currency" -> { return Currency.fromId(part[2]).take(player, Double.parseDouble(part[3]), "cost"); }
+            default -> throw new IllegalArgumentException("cost에는 item, level, food, health, var, gauge, currency만 쓸 수 있습니다: " + part[1]);
         }
     }
 

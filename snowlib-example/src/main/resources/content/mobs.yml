@@ -1,0 +1,24 @@
+wolf_king:
+  type: ravager
+  name: "<gray>[<mob_level>레벨] <red>늑대왕"
+  show-name: true
+  level: 5
+  attributes: {max_health: 40 + level * 12, attack_damage: 3 + level, movement_speed: 0.28}
+  stats: {power: level * 2, defense: level * 5}
+  damage-type: physical
+  drops: ["snowexample:ruby_ring 1", "snowexample:red_gem 2"]
+  experience: 50
+  bossbar: {color: red, style: segmented_10}
+  skills:
+    howl: {when: timer, every: 10s, range: 10, cast: howl}
+    pack: {when: hurt, health-below: 50, cooldown: 60s, mob: ["mob-summon wolf 3"]}
+trainee:                         # 때려 보는 허수아비
+  type: zombie
+  name: "<yellow>훈련 상대"
+  show-name: true
+  ai: false
+  burn: false
+  silent: true
+  persistent: true
+  attributes: {max_health: 500}
+  stats: {defense: 0}

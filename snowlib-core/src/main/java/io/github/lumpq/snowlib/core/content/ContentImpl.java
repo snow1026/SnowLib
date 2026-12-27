@@ -16,6 +16,7 @@ import io.github.lumpq.snowlib.core.display.Huds;
 import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.pack.CustomBlocks;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.core.system.Systems;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
@@ -56,7 +57,11 @@ public final class ContentImpl implements SnowContent {
     record Owned<T>(Plugin owner, T value) {}
 
     /** content 폴더의 종류. 다른 항목을 참조하는 것은 뒤에 둠 */
-    public enum Kind { ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES, LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS, GUIS }
+    public enum Kind {
+        STATS, GAUGES, DAMAGE_TYPES, DAMAGE_STAGES, STATUSES, ABILITIES, CURRENCIES, TRACKS, AFFIXES, SLOTS, SETS,
+        ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES, LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS, GUIS,
+        UNLOCKS, PROFILES, OBJECTIVES, GROUPS, INSTANCES, LEADERBOARDS, SCHEDULES
+    }
 
     private final Plugin plugin;
     private final SnowPackImpl pack;
@@ -78,13 +83,16 @@ public final class ContentImpl implements SnowContent {
     private final Regions regions = new Regions(this);
     private final Dialogues dialogues = new Dialogues(this);
     private final Npcs npcs = new Npcs(this);
-    private final Map<Kind, Store<?>> stores;
+    private final Map<Kind, Store<?>> stores = new EnumMap<>(Kind.class);
+    private final Systems systems;
+    private final Map<String, Runnable> coded = new ConcurrentHashMap<>(); // 코드로 등록한 항목을 지우는 방법: 플러그인/종류/이름
     private final List<String> problems = Collections.synchronizedList(new ArrayList<>()); // 마지막으로 읽을 때 건너뛴 항목
     private final Map<String, List<Runnable>> loaded = new ConcurrentHashMap<>(); // 설정 파일별로 등록한 항목을 지우는 방법
     private SnowConfig config;
 
-    public ContentImpl(Plugin plugin, SnowPackImpl pack) {
+    public ContentImpl(Plugin plugin, SnowPackImpl pack, Systems systems) {
         this.plugin = plugin;
+        this.systems = systems;
         this.pack = pack;
         this.itemUses = new CustomItems(this);
         this.recipeBook = new Recipes(this);
@@ -93,9 +101,13 @@ public final class ContentImpl implements SnowContent {
         this.hudScreens = new Huds(plugin);
         this.scenes = new Cutscenes(plugin);
         this.ores = new Ores(this, pack);
-        this.stores = Map.of(Kind.LOOT, loot.store, Kind.MOBS, mobs.store, Kind.ORES, ores.store, Kind.REGIONS, regions.store,
-                Kind.DIALOGUES, dialogues.store, Kind.NPCS, npcs.store);
+        stores.putAll(Map.of(Kind.LOOT, loot.store, Kind.MOBS, mobs.store, Kind.ORES, ores.store, Kind.REGIONS, regions.store,
+                Kind.DIALOGUES, dialogues.store, Kind.NPCS, npcs.store));
+        systems.stores().forEach((name, store) -> stores.put(Kind.valueOf(name.toUpperCase(Locale.ROOT)), store));
     }
+
+    /** 끈 구성 요소의 yml은 읽지 않음 */
+    private boolean disabled(Kind kind) { return !systems.enabled() && systems.stores().containsKey(kind.name().toLowerCase(Locale.ROOT)); }
 
     /** 설정을 읽기 전에 기본값을 넣음 */
     public static SnowConfig defaults(SnowConfig config) {
@@ -131,6 +143,10 @@ public final class ContentImpl implements SnowContent {
     public void release(Plugin owner) {
         String prefix = owner.getName() + "/";
         loaded.keySet().removeIf(key -> key.startsWith(prefix));
+        coded.keySet().removeIf(key -> key.startsWith(prefix));
+        items.forEach((id, entry) -> {
+            if (entry.owner() == owner) systems.traits().forget(id);
+        });
         items.values().removeIf(entry -> entry.owner() == owner);
         furniture.values().removeIf(entry -> entry.owner() == owner);
         drop(holograms, owner, hologramWorld::remove);
@@ -166,6 +182,7 @@ public final class ContentImpl implements SnowContent {
         recipeBook.forgetWarnings();
         Path root = plugin.getDataFolder().toPath().resolve("content");
         for (Kind kind : Kind.values()) {
+            if (disabled(kind)) continue;
             String name = kind.name().toLowerCase(Locale.ROOT);
             Path folder = root.resolve(name);
             unload(plugin.getName() + "/" + name);
@@ -231,43 +248,103 @@ public final class ContentImpl implements SnowContent {
         entries.forEach((name, section) -> {
             try {
                 if (section == null) throw new IllegalArgumentException("설정이 비어 있습니다.");
-                switch (kind) {
-                    case ITEMS -> undo.add(put(items, owner, name, ContentLoader.item(name, section)));
-                    case FURNITURE -> undo.add(put(furniture, owner, name, ContentLoader.furniture(name, section)));
-                    case HOLOGRAMS -> {
-                        Hologram.Definition definition = ContentLoader.hologram(section);
-                        Runnable forget = put(holograms, owner, name, definition);
-                        String id = id(owner, name).toString();
-                        hologramWorld.put(id, definition);
-                        undo.add(() -> {
-                            forget.run();
-                            if (!holograms.containsKey(id)) hologramWorld.remove(id);
-                        });
-                    }
-                    case HUDS -> {
-                        Hud.Definition definition = ContentLoader.hud(section);
-                        Runnable forget = put(huds, owner, name, definition);
-                        String id = id(owner, name).toString();
-                        hudScreens.put(id, definition);
-                        undo.add(() -> {
-                            forget.run();
-                            if (!huds.containsKey(id)) hudScreens.remove(id);
-                        });
-                    }
-                    case GUIS -> {
-                        SnowRegistry.guis().register(owner, name, GuiConfigLoader.load(owner, name, section));
-                        undo.add(() -> SnowRegistry.guis().unregister(owner.getName().toLowerCase(Locale.ROOT) + ":" + name.toLowerCase(Locale.ROOT)));
-                    }
-                    case LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS -> undo.add(stores.get(kind).load(owner, id(owner, name).toString(), name, section));
-                    case CUTSCENES -> undo.add(put(cutscenes, owner, name, ContentLoader.cutscene(section)));
-                    case RECIPES -> {
-                        for (CustomRecipe recipe : ContentLoader.recipes(name, section)) undo.add(put(recipes, owner, recipe.id(), qualify(owner, recipe)));
-                    }
-                }
+                add(owner, kind, name, section, undo);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 problem(owner, origin + "의 '" + name + "' 항목을 건너뜁니다: " + e.getMessage());
             }
         });
+    }
+
+    /** @param undo 등록을 취소하는 방법을 넣을 목록 */
+    private void add(Plugin owner, Kind kind, String name, ConfigurationSection section, List<Runnable> undo) {
+        switch (kind) {
+            case ITEMS -> {
+                String id = id(owner, name).toString();
+                CustomItem.Definition definition = ContentLoader.item(name, section);
+                systems.traits().define(id, section);
+                Runnable forget = put(items, owner, name, definition);
+                undo.add(() -> {
+                    forget.run();
+                    if (!items.containsKey(id)) systems.traits().forget(id);
+                });
+            }
+            case FURNITURE -> undo.add(put(furniture, owner, name, ContentLoader.furniture(name, section)));
+            case HOLOGRAMS -> {
+                Hologram.Definition definition = ContentLoader.hologram(section);
+                Runnable forget = put(holograms, owner, name, definition);
+                String id = id(owner, name).toString();
+                hologramWorld.put(id, definition);
+                undo.add(() -> {
+                    forget.run();
+                    if (!holograms.containsKey(id)) hologramWorld.remove(id);
+                });
+            }
+            case HUDS -> {
+                Hud.Definition definition = ContentLoader.hud(section);
+                Runnable forget = put(huds, owner, name, definition);
+                String id = id(owner, name).toString();
+                hudScreens.put(id, definition);
+                undo.add(() -> {
+                    forget.run();
+                    if (!huds.containsKey(id)) hudScreens.remove(id);
+                });
+            }
+            case GUIS -> {
+                SnowRegistry.guis().register(owner, name, GuiConfigLoader.load(owner, name, section));
+                undo.add(() -> SnowRegistry.guis().unregister(owner.getName().toLowerCase(Locale.ROOT) + ":" + name.toLowerCase(Locale.ROOT)));
+            }
+            case CUTSCENES -> undo.add(put(cutscenes, owner, name, ContentLoader.cutscene(section)));
+            case RECIPES -> {
+                for (CustomRecipe recipe : ContentLoader.recipes(name, section)) undo.add(put(recipes, owner, recipe.id(), qualify(owner, recipe)));
+            }
+            default -> undo.add(stores.get(kind).load(owner, id(owner, name).toString(), name, section));
+        }
+    }
+
+    private static Kind kind(String name) {
+        for (Kind value : Kind.values()) if (value.name().equalsIgnoreCase(name)) return value;
+        throw new IllegalArgumentException("없는 종류: " + name);
+    }
+
+    @Override
+    public void define(Plugin owner, String kind, String name, Map<String, ?> values) { defineEntry(owner, kind, name, values); }
+
+    /** @return 전체 ID */
+    public synchronized String defineEntry(Plugin owner, String kindName, String name, Map<String, ?> values) {
+        Kind kind = kind(kindName);
+        if (disabled(kind)) throw new IllegalStateException("SnowLibrary의 config.yml에서 systems.enabled가 꺼져 있습니다.");
+        ConfigurationSection section = new YamlConfiguration().createSection("entry");
+        fill(section, values);
+        List<Runnable> undo = new ArrayList<>();
+        try {
+            add(owner, kind, name, section, undo);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(kindName + " '" + name + "': " + e.getMessage(), e);
+        }
+        coded.put(owner.getName() + "/" + kind + "/" + name, () -> undo.forEach(Runnable::run));
+        if (kind == Kind.ITEMS || kind == Kind.RECIPES || kind == Kind.FURNITURE) recipeBook.refresh();
+        return id(owner, name).toString();
+    }
+
+    private static void fill(ConfigurationSection section, Map<?, ?> values) {
+        values.forEach((key, value) -> {
+            if (!(value instanceof Map<?, ?> child)) {
+                section.set(String.valueOf(key), value);
+                return;
+            }
+            ConfigurationSection old = section.getConfigurationSection(String.valueOf(key));
+            fill(old != null ? old : section.createSection(String.valueOf(key)), child);
+        });
+    }
+
+    @Override
+    public synchronized boolean undefine(Plugin owner, String kindName, String name) {
+        Kind kind = kind(kindName);
+        Runnable undo = coded.remove(owner.getName() + "/" + kind + "/" + name);
+        if (undo == null) return false;
+        undo.run();
+        if (kind == Kind.ITEMS || kind == Kind.RECIPES || kind == Kind.FURNITURE) recipeBook.refresh();
+        return true;
     }
 
     @Override
@@ -335,15 +412,7 @@ public final class ContentImpl implements SnowContent {
     }
 
     @Override
-    public void define(SnowConfig config, String kind) {
-        for (Kind value : Kind.values()) {
-            if (value.name().equalsIgnoreCase(kind)) {
-                define(config, value);
-                return;
-            }
-        }
-        throw new IllegalArgumentException("없는 종류: " + kind);
-    }
+    public void define(SnowConfig config, String kind) { define(config, kind(kind)); }
 
     private static YamlConfiguration read(Path file) throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
@@ -357,6 +426,7 @@ public final class ContentImpl implements SnowContent {
     }
 
     private void define(SnowConfig config, Kind kind) {
+        if (disabled(kind)) throw new IllegalStateException("SnowLibrary의 config.yml에서 systems.enabled가 꺼져 있습니다.");
         String source = config.plugin().getName() + "/" + config.name() + "#" + kind;
         boolean first = !loaded.containsKey(source);
         Runnable read = () -> {
@@ -396,10 +466,17 @@ public final class ContentImpl implements SnowContent {
     private static String normal(String item) { return item.trim().toLowerCase(Locale.ROOT); }
 
     @Override
-    public CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition) {
+    public CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition) { return registerItem(plugin, name, definition, Map.of()); }
+
+    @Override
+    public CustomItem registerItem(Plugin plugin, String name, CustomItem.Definition definition, Map<String, ?> traits) {
+        ConfigurationSection section = new YamlConfiguration().createSection("entry");
+        fill(section, traits);
+        String id = id(plugin, name).toString();
+        systems.traits().define(id, section);
         put(items, plugin, name, definition);
         recipeBook.refresh();
-        return new CustomItem(id(plugin, name).toString());
+        return new CustomItem(id);
     }
 
     @Override
@@ -485,6 +562,23 @@ public final class ContentImpl implements SnowContent {
 
     Owned<Furniture.Definition> furnitureDefinition(String id) { return furniture.get(id); }
 
+    /** 콘텐츠 ID와 바닐라 이름을 비교할 수 있는 형태로 맞춤 */
+    public String fullId(String text) { return text.contains(":") ? text.toLowerCase(Locale.ROOT) : id(text); }
+
+    /** 채굴 권한을 확인하려고 부른 가짜 블록 파괴 이벤트인지 */
+    public boolean probing() { return Probe.active(); }
+
+    @Override
+    public LivingEntity spawnMob(CustomMob mob, Location location, int level) { return mobs.spawn(mob.id(), location, level); }
+
+    @Override
+    public int mobLevel(Entity entity) { return mobs.levelOf(entity); }
+
+    /** 커스텀 몹의 stats와 abilities. 없으면 null */
+    public ConfigurationSection mobGrants(Entity entity) { return mobs.grants(entity); }
+
+    public String mobDamageType(Entity entity) { return mobs.damageType(entity); }
+
     /** 짧은 이름을 ID로 바꿈 */
     String id(String text) { return pack.parseId(text).toString(); }
 
@@ -566,7 +660,7 @@ public final class ContentImpl implements SnowContent {
         }
         Owned<CustomItem.Definition> item = items.get(id);
         if (item != null) {
-            return Optional.of(SnowItem.of(item.value().item().build(viewer)).amount(amount).data(SnowItem.ID_KEY, PersistentDataType.STRING, id).build(viewer));
+            return Optional.of(systems.traits().create(id, SnowItem.of(item.value().item().build(viewer)).amount(amount).data(SnowItem.ID_KEY, PersistentDataType.STRING, id).build(viewer)));
         }
         CustomBlock block = new CustomBlock(id);
         if (pack.customBlocks().contains(block)) return Optional.of(block.item(amount));

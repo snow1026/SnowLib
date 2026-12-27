@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.editor.WebEditor;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.PlatformLoader;
+import io.github.lumpq.snowlib.core.system.Systems;
 import io.github.lumpq.snowlib.core.version.VersionBridge;
 import io.github.lumpq.snowlib.core.version.VersionLoader;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -47,10 +48,13 @@ public final class SnowBootstrap {
                 .defaults("update-check.interval-hours", 12);
         ContentImpl.defaults(config);
         WebEditor.defaults(config);
+        Systems.defaults(config);
         UpdateChecker updates = new UpdateChecker(plugin, UpdateChecker.LATEST, plugin.getDescription().getVersion());
         AdminCommand.register(plugin, updates);
         snow.pack().start(config);
+        snow.systems().start(config); // yml을 읽기 전에 켤지 정해야 함
         snow.content().start(config);
+        snow.systems().ready();
         snow.editor().configure(config);
         updates.start(config);
         // 다른 플러그인이 켜지고 첫 리소스팩 빌드가 끝날 시간을 준 뒤 점검

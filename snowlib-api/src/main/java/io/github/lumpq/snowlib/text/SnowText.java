@@ -62,6 +62,20 @@ public interface SnowText extends SnowComponent<SnowText, String> {
     }
 
     /**
+     * 비율만큼 채운 막대를 만듭니다. 예: {@code bar(0.3, 10, "<red>|", "<gray>|")}.
+     *
+     * @param ratio 0부터 1까지의 비율
+     * @param size 전체 칸 수
+     * @param full 채운 칸의 글
+     * @param empty 빈 칸의 글
+     * @return 이어진 글
+     */
+    static String bar(double ratio, int size, String full, String empty) {
+        int filled = Math.clamp(Math.round((Double.isFinite(ratio) ? ratio : 0) * size), 0, size);
+        return full.repeat(filled) + empty.repeat(size - filled);
+    }
+
+    /**
      * 이 builder가 보관하는 치환 전 MiniMessage template을 반환합니다.
      *
      * @return 원본 template 문자열

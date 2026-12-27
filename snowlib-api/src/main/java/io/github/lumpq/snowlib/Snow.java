@@ -15,6 +15,8 @@ import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.registry.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.system.SnowSystems;
+import io.github.lumpq.snowlib.system.SnowSystems;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
 import org.bukkit.Material;
@@ -235,6 +237,13 @@ public interface Snow {
      * @return 콘텐츠 서비스
      */
     SnowContent content();
+
+    /**
+     * 능력치, 기술, 목표, 그룹 같은 게임 구성 요소를 관리하는 서비스를 반환합니다.
+     *
+     * @return 구성 요소 서비스
+     */
+    SnowSystems systems();
 
     /**
      * 플레이어에게 글을 입력받습니다. 보통 {@link SnowInput#ask(Player)}를 사용하세요.

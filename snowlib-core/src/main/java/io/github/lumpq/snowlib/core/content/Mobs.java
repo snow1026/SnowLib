@@ -10,6 +10,8 @@ import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
+import io.github.lumpq.snowlib.system.Ability;
+import io.github.lumpq.snowlib.system.Formula;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -23,6 +25,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -42,6 +45,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** 능력치, 기술, 드롭을 정한 몹. 종류는 엔티티에 적어 두고, 살아 있는 동안 타이머로 기술과 보스바를 처리함 */
 final class Mobs implements Listener {
     private static final NamespacedKey MOB = Objects.requireNonNull(NamespacedKey.fromString("snowlib:mob"));
+    private static final NamespacedKey LEVEL = Objects.requireNonNull(NamespacedKey.fromString("snowlib:mob_level"));
     private static final int PERIOD = 10;
 
     enum Trigger { SPAWN, TIMER, HURT, ATTACK, DEATH }
@@ -49,15 +53,16 @@ final class Mobs implements Listener {
     enum Target { ATTACKER, NEAREST, NEARBY }
 
     record Skill(String name, Trigger on, int every, double range, double chance, int cooldown, double below, String condition, String animation,
-                 int warmup, Target target, List<String> run, List<String> mob) {}
+                 int warmup, Target target, List<String> run, List<String> mob, String cast) {}
 
     record Bar(BarColor color, BarStyle style, double range) {}
 
     record Spawn(Set<EntityType> replace, double chance, Set<String> worlds, Set<String> biomes, int minY, int maxY, String time) {}
 
-    record Definition(EntityType type, String name, boolean showName, String model, Map<String, Double> attributes, Map<EquipmentSlot, String> equipment,
+    /** @param grants stats와 abilities만 옮긴 설정; 없으면 null */
+    record Definition(EntityType type, String name, boolean showName, String model, Map<String, Formula> attributes, Map<EquipmentSlot, String> equipment,
                       List<String> drops, boolean vanillaDrops, int experience, boolean burn, boolean baby, boolean silent, boolean ai, boolean persistent,
-                      Bar bar, List<Skill> skills, Spawn spawn) {}
+                      Bar bar, List<Skill> skills, Spawn spawn, Yaml.Range level, ConfigurationSection grants, String damageType) {}
 
     /** 살아 있는 몹 하나. 몹을 소유한 스레드에서만 바꿈 */
     private static final class Live {
@@ -84,13 +89,23 @@ final class Mobs implements Listener {
 
     // ---- yml ----
     private static Definition parse(String name, ConfigurationSection s) {
-        Map<String, Double> attributes = new LinkedHashMap<>();
+        Map<String, Formula> attributes = new LinkedHashMap<>();
         ConfigurationSection values = s.getConfigurationSection("attributes");
         if (values != null) {
             for (String key : values.getKeys(false)) {
                 if (SnowImpl.get().lookup().attribute(key).isEmpty()) throw new IllegalArgumentException("알 수 없는 속성: " + key);
-                attributes.put(key, values.getDouble(key));
+                attributes.put(key, Formula.of(values.getString(key, "0")));
             }
+        }
+        ConfigurationSection grants = null;
+        if (s.contains("stats") || s.contains("abilities")) {
+            grants = new MemoryConfiguration();
+            for (String key : List.of("stats", "abilities")) {
+                ConfigurationSection map = s.getConfigurationSection(key);
+                if (map != null) grants.createSection(key, map.getValues(false));
+                else if (s.contains(key)) grants.set(key, s.get(key));
+            }
+            SnowImpl.get().systems().checkGrants(grants);
         }
         ConfigurationSection bar = s.getConfigurationSection("bossbar");
         List<Skill> skills = new ArrayList<>();
@@ -100,7 +115,7 @@ final class Mobs implements Listener {
                 s.getBoolean("silent"), s.getBoolean("ai", true), s.getBoolean("persistent"),
                 bar != null ? new Bar(Yaml.choose(bar, "color", BarColor.class, BarColor.RED), Yaml.choose(bar, "style", BarStyle.class, BarStyle.SOLID), bar.getDouble("range", 32))
                         : s.getBoolean("bossbar") ? new Bar(BarColor.RED, BarStyle.SOLID, 32) : null,
-                List.copyOf(skills), spawn(s.getConfigurationSection("spawn")));
+                List.copyOf(skills), spawn(s.getConfigurationSection("spawn")), Yaml.Range.of(s, "level", 1), grants, s.getString("damage-type"));
     }
 
     private static Skill skill(String name, ConfigurationSection s) {
@@ -111,7 +126,7 @@ final class Mobs implements Listener {
         return new Skill(name, on, every, s.getDouble("range", 16), Yaml.percent(s, "chance", 100), on == Trigger.TIMER ? every : Yaml.ticks(s, "cooldown", 0),
                 Yaml.percent(s, "health-below", 100), s.getString("if"), s.getString("animation"), Yaml.ticks(s, "warmup", 0),
                 Yaml.choose(s, "target", Target.class, on == Trigger.HURT || on == Trigger.ATTACK ? Target.ATTACKER : Target.NEAREST),
-                Yaml.lines(s, "run"), Yaml.lines(s, "mob"));
+                Yaml.lines(s, "run"), Yaml.lines(s, "mob"), s.getString("cast"));
     }
 
     private static Spawn spawn(ConfigurationSection s) {
@@ -143,23 +158,29 @@ final class Mobs implements Listener {
     }
 
     // ---- 소환 ----
-    LivingEntity spawn(String id, Location location) {
+    LivingEntity spawn(String id, Location location) { return spawn(id, location, 0); }
+
+    /** @param wanted 레벨; 0이면 정의한 범위에서 고름 */
+    LivingEntity spawn(String id, Location location, int wanted) {
         Definition definition = store.get(id);
         if (definition == null) throw new IllegalArgumentException("등록되지 않은 몹: " + id);
         World world = Objects.requireNonNull(location.getWorld(), "월드가 있는 위치가 필요합니다.");
-        LivingEntity entity = (LivingEntity) world.spawn(location, Objects.requireNonNull(definition.type().getEntityClass()), created -> dress((LivingEntity) created, id, definition));
+        int level = Math.max(1, wanted > 0 ? wanted : definition.level().pick());
+        LivingEntity entity = (LivingEntity) world.spawn(location, Objects.requireNonNull(definition.type().getEntityClass()), created -> dress((LivingEntity) created, id, definition, level));
         awaken(entity, id, definition);
         return entity;
     }
 
     /** 월드에 들어가기 전에 정해야 하는 것 */
-    private void dress(LivingEntity entity, String id, Definition definition) {
+    private void dress(LivingEntity entity, String id, Definition definition, int level) {
         entity.getPersistentDataContainer().set(MOB, PersistentDataType.STRING, id);
+        entity.getPersistentDataContainer().set(LEVEL, PersistentDataType.INTEGER, level);
         if (definition.name() != null) {
-            SnowImpl.get().textAdapter().customName(entity, SnowText.of(definition.name()).build());
+            SnowImpl.get().textAdapter().customName(entity, SnowText.of(definition.name().replace("<mob_level>", String.valueOf(level))).build());
             entity.setCustomNameVisible(definition.showName());
         }
-        definition.attributes().forEach((name, value) -> {
+        definition.attributes().forEach((name, formula) -> {
+            double value = formula.eval(null, Map.of("level", (double) level));
             Attribute attribute = SnowImpl.get().lookup().attribute(name).orElseThrow();
             AttributeInstance instance = entity.getAttribute(attribute);
             if (instance != null) instance.setBaseValue(value);
@@ -215,6 +236,21 @@ final class Mobs implements Listener {
         return id != null && store.get(id) != null ? id : null;
     }
 
+    int levelOf(Entity entity) {
+        Integer level = entity == null ? null : entity.getPersistentDataContainer().get(LEVEL, PersistentDataType.INTEGER);
+        return level != null ? level : idOf(entity) != null ? 1 : 0;
+    }
+
+    ConfigurationSection grants(Entity entity) {
+        String id = idOf(entity);
+        return id == null ? null : store.get(id).grants();
+    }
+
+    String damageType(Entity entity) {
+        String id = idOf(entity);
+        return id == null ? null : store.get(id).damageType();
+    }
+
     // ---- 기술 ----
     private void tick(SnowTask task, Live mob) {
         if (live.get(mob.entity.getUniqueId()) != mob || !mob.entity.isValid()) {
@@ -267,6 +303,7 @@ final class Mobs implements Listener {
     }
 
     private void effects(Live mob, Skill skill, List<Player> targets, Plugin owner) {
+        if (skill.cast() != null) Ability.fromId(skill.cast()).cast(mob.entity, targets.isEmpty() ? null : targets.getFirst(), levelOf(mob.entity));
         if (!skill.mob().isEmpty()) SnowRegistry.actions().run(skill.mob(), new ActionContext(targets.isEmpty() ? null : targets.getFirst(), owner, null, mob.entity));
         if (skill.run().isEmpty()) return;
         for (Player player : targets) {
@@ -298,7 +335,7 @@ final class Mobs implements Listener {
         Bar bar = definition.bar();
         Set<UUID> near = new HashSet<>();
         if (bar != null) {
-            String title = definition.name() == null ? mob.id : definition.name();
+            String title = definition.name() == null ? mob.id : definition.name().replace("<mob_level>", String.valueOf(levelOf(mob.entity)));
             for (Entity entity : mob.entity.getNearbyEntities(bar.range(), bar.range(), bar.range())) {
                 if (!(entity instanceof Player player)) continue;
                 near.add(player.getUniqueId());

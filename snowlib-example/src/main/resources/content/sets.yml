@@ -1,0 +1,6 @@
+ruby:
+  name: "<red>루비 세트"
+  items: [snowexample:ruby_helmet, snowexample:ruby_chest, snowexample:ruby_ring]
+  bonuses:
+    2: {stats: {defense: 15}}
+    3: {stats: {power: 20%}, abilities: [thorns]}

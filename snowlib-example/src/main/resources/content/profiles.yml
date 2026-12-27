@@ -1,0 +1,25 @@
+warrior:
+  name: "<red>전사"
+  slot: class
+  icon: iron_axe
+  stats: {power: 5, vitality: 5, defense: 10}
+  abilities: [slash, finisher, dash]
+  select:
+    - bind 1 slash
+    - bind 2 finisher
+    - bind 3 dash
+    - message <red>전사가 되었습니다. <gray>F키로 기술 칸을 켜고 1~3번 키로 기술을 씁니다
+mage:
+  name: "<blue>마법사"
+  slot: class
+  icon: blaze_rod
+  stats: {crit_chance: 10, haste: 15}
+  abilities: {fireball: 2, meteor: 1, blink: 1, heal: 1}
+  select:
+    - bind 1 fireball
+    - bind 2 meteor
+    - bind 3 blink
+    - bind 4 heal
+    - message <blue>마법사가 되었습니다. <gray>F키로 기술 칸을 켜고 1~4번 키로 기술을 씁니다
+human: {name: "인간", slot: race, icon: player_head, default: true, stats: {haste: 5}}
+dwarf: {name: "드워프", slot: race, icon: iron_pickaxe, if: "track mining 3", stats: {defense: 15, agility: -10}}

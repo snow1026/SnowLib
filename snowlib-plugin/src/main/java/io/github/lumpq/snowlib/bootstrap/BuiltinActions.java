@@ -71,6 +71,11 @@ final class BuiltinActions {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
         });
         actions.register(plugin, "message", (ctx, args) -> SnowText.of(args).send(ctx.player()));
+        // broadcast 글: 접속한 모두에게. schedules처럼 플레이어가 없는 곳에서도 쓸 수 있음
+        actions.register(plugin, "broadcast", (ctx, args) -> {
+            String text = SnowImpl.get().placeholders().resolve(args, ctx.player());
+            for (Player online : Bukkit.getOnlinePlayers()) SnowText.of(text).send(online);
+        });
         actions.register(plugin, "actionbar", (ctx, args) -> SnowText.of(args).actionBar(ctx.player()));
         // title 제목|부제목
         actions.register(plugin, "title", (ctx, args) -> {

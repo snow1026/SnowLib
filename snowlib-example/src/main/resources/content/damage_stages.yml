@@ -1,0 +1,20 @@
+# 작은 order부터 차례로 계산합니다. damage는 지금까지의 피해, target.은 맞는 쪽의 값입니다.
+critical:
+  order: 200
+  types: [physical, magic]
+  chance: stat.crit_chance
+  amount: damage * (1 + stat.crit_damage / 100)
+  tag: critical
+defense:
+  order: 300
+  types: [physical]
+  amount: damage * 100 / (100 + target.stat.defense)
+fire_resist:
+  order: 310
+  types: [fire]
+  amount: damage * (1 - target.stat.fire_resist / 100)
+rage_on_hit:                     # 때리면 분노가 차오름
+  order: 900
+  types: [physical]
+  attacker-effects:
+    - {type: gauge, gauge: rage, amount: 6}

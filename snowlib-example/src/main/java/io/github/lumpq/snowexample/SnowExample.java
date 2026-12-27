@@ -1,0 +1,119 @@
+package io.github.lumpq.snowexample;
+
+import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.content.CustomItem;
+import io.github.lumpq.snowlib.content.ItemTrigger;
+import io.github.lumpq.snowlib.data.DataMap;
+import io.github.lumpq.snowlib.event.SnowEvents;
+import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.system.*;
+import io.github.lumpq.snowlib.text.SnowText;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
+
+/** SnowLibrary의 기능을 yml과 Java 양쪽으로 써 보는 모의 플러그인 */
+public final class SnowExample extends JavaPlugin {
+    /** 참조하는 순서와 관계없이 읽을 수 있음 */
+    private static final List<String> KINDS = List.of("stats", "gauges", "damage_types", "damage_stages", "statuses", "abilities", "currencies", "tracks", "affixes", "slots", "sets", "items",
+            "unlocks", "profiles", "objectives", "groups", "mobs", "instances", "leaderboards", "schedules", "huds", "dialogues");
+
+    record Warp(String world, double x, double y, double z) {}
+
+    private DataMap<Warp> warps;
+
+    @Override
+    public void onEnable() {
+        extend(); // yml이 아래의 효과와 변수를 쓰므로 먼저 등록함
+        for (String kind : KINDS) Snow.get().content().define(SnowConfig.of(this, "content/" + kind + ".yml").load(), kind);
+        code();
+        warps = DataMap.of(this, "warps", Warp.class);
+        events();
+        ExampleCommands.register(this);
+        getLogger().info("/example 로 시험 메뉴를, /example check 로 자동 점검을 실행하세요.");
+    }
+
+    DataMap<Warp> warps() { return warps; }
+
+    /** yml에서 쓸 새로운 종류를 추가함 */
+    private void extend() {
+        SnowSystems systems = Snow.get().systems();
+        // 수식 변수: has_attacker 대신 쓰는 예. guild_bonus는 길드 레벨마다 5
+        systems.variable(this, "guild_bonus", (entity, name) -> {
+            Group guild = entity instanceof Player player ? GroupType.fromId("guild").of(player) : null;
+            return guild == null ? 0 : Double.parseDouble(guild.get("level", "0")) * 5;
+        });
+        // 수식 함수: soft(값, 기준) = 기준을 넘을수록 덜 오르는 값
+        systems.function(this, "soft", args -> args[0] * args[1] / (args[0] + args[1]));
+        // 효과: 시전자나 이전 대상에서 이어지는 전기 줄기
+        systems.effectType(this, "chain_spark", settings -> {
+            Formula count = settings.number("count", "12");
+            return context -> {
+                if (context.caster() == null || context.target() == null) return;
+                var from = context.caster().getEyeLocation().subtract(0, 0.3, 0);
+                var step = context.target().getEyeLocation().subtract(from).toVector();
+                int points = (int) context.number(count);
+                for (int i = 0; i <= points; i++) from.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, from.clone().add(step.clone().multiply((double) i / points)), 1, 0, 0, 0, 0);
+            };
+        });
+        // 조건: if: weather rain
+        systems.condition(this, "weather", (context, args) -> context.player() != null && context.player().getWorld().hasStorm() == args.getFirst().equals("rain"));
+        // 피해 단계: 손에 든 무기로 때린 피해에 공격력을 더함. 기술의 피해는 수식에 이미 들어 있음
+        systems.damageStage(this, "weapon_power", 100, damage -> {
+            if (damage.attacker() instanceof Player player && !damage.has("effect") && damage.type() != null) damage.amount(damage.amount() + Stat.fromId("power").value(player));
+        });
+        // 능력치 제공: 길드 보너스
+        systems.statProvider(this, "guild", (entity, output) -> {
+            if (!(entity instanceof Player player)) return;
+            Group guild = GroupType.fromId("guild").of(player);
+            if (guild != null) output.stat("defense", StatModifier.Operation.ADD, Double.parseDouble(guild.get("level", "0")) * 5);
+        });
+    }
+
+    /** yml 없이 Java만으로 정의함 */
+    private void code() {
+        Ability.builder(this, "shockwave")
+                .set("name", "<yellow>충격파")
+                .set("icon", "yellow_dye")
+                .set("cost.mana", "20")
+                .set("cooldown", 6)
+                .set("target", Targets.radius(5))
+                .effects("run", Effects.sound("entity.warden.sonic_boom"), Effects.particle("cloud", "ring", 5, 60))
+                .effects("effects", Effects.damage("physical", "stat.power * 1.2"), Effects.knockback("1.3"), Effects.status("stunned"),
+                        context -> { // 직접 만든 효과
+                            if (context.target() instanceof Player hit) SnowText.of("<yellow>충격파에 맞았습니다!").send(hit);
+                        })
+                .register();
+        CustomItem.builder(this, "shock_hammer")
+                .item(SnowItem.of(Material.MACE).itemName("<yellow>충격 망치"))
+                .set("stats.power", 10)
+                .set("upgrade.max", 3)
+                .set("upgrade.stats.power", "level * 5")
+                .on(ItemTrigger.RIGHT_CLICK, event -> {
+                    Ability.Result result = Ability.fromId("shockwave").cast(event.getPlayer());
+                    if (result != Ability.Result.SUCCESS) SnowText.of("<red>쓸 수 없습니다: " + result).actionBar(event.getPlayer());
+                })
+                .build();
+        Snow.get().content().define(this, "recipes", "shock_hammer", java.util.Map.of("type", "shapeless", "ingredients", List.of("iron_block", "stick", "lightning_rod"),
+                "result", "snowexample:shock_hammer"));
+        SnowRegistry.actions().register(this, "example-hello", (context, args) -> SnowText.of("<aqua>Java로 추가한 액션입니다: <white>" + SnowText.escape(args)).send(context.player()));
+    }
+
+    /** 이벤트로 끼어드는 예 */
+    private void events() {
+        SnowEvents.on(this, StatusApplyEvent.class).handle(event -> { // 불에 면역인 엔티티는 연소되지 않음
+            if (event.getStatus().id().equals("snowexample:burning") && fireproof(event.getEntity())) event.setCancelled(true);
+        });
+        SnowEvents.on(this, GroupEvent.class).handle(event -> {
+            if (event.getType() == GroupEvent.Type.JOIN) event.getGroup().broadcast("<green>새 사람이 들어왔습니다");
+        });
+    }
+
+    private static boolean fireproof(LivingEntity entity) { return entity instanceof org.bukkit.entity.Blaze || entity.hasPotionEffect(org.bukkit.potion.PotionEffectType.FIRE_RESISTANCE); }
+}

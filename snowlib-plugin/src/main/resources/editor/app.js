@@ -9,6 +9,8 @@ const $ = selector => document.querySelector(selector);
 const KINDS = {
   items: '아이템', recipes: '제작법', guis: 'GUI', furniture: '가구', loot: '드롭 테이블', mobs: '몹', ores: '광석 생성', npcs: 'NPC',
   dialogues: '대화', regions: '구역', holograms: '홀로그램', huds: 'HUD', cutscenes: '컷신',
+  stats: '능력치', gauges: '게이지', statuses: '상태', damage_types: '피해 종류', damage_stages: '피해 단계', abilities: '기술', tracks: '트랙', currencies: '재화', unlocks: '해금', profiles: '프로필',
+  affixes: '무작위 옵션', slots: '장비 칸', sets: '세트', objectives: '목표', groups: '그룹 종류', instances: '인스턴스', leaderboards: '순위표', schedules: '예약',
 };
 const TRIGGERS = { 'right-click': '우클릭', 'shift-right-click': '웅크리고 우클릭', 'left-click': '좌클릭', 'shift-left-click': '웅크리고 좌클릭', hit: '때릴 때', kill: '죽일 때', break: '블록을 부술 때', consume: '먹거나 마실 때' };
 const RECIPES = { shaped: '모양 있는 조합', shapeless: '모양 없는 조합', furnace: '화로', blasting: '용광로', smoking: '훈연기', campfire: '모닥불', smithing: '대장장이', stonecutting: '석재 절단기' };
@@ -27,6 +29,24 @@ const TEMPLATES = {
   holograms: { location: { world: 'world', x: 0, y: 66, z: 0 }, lines: ['<gold>새 홀로그램'] },
   huds: { type: 'sidebar', title: '<gold>내 정보', lines: ['<gray>체력 <red><health>'], refresh: '1s', auto: true },
   cutscenes: { world: 'world', points: [{ at: 0, pos: [0, 80, 0], yaw: 0, pitch: 20 }, { at: 4, pos: [10, 78, 10], yaw: 90, pitch: 10 }], skippable: true },
+  stats: { name: '<red>힘', base: 10, min: 0 },
+  gauges: { name: '<blue>마나', max: '100', regen: '2', 'regen-delay': '1s' },
+  statuses: { name: '<red>출혈', icon: '<red>출혈 <time>초', tags: ['debuff'], duration: 5, 'max-stacks': 3, every: '1s', tick: [{ type: 'damage', amount: '1 * stacks', knockback: false }] },
+  damage_types: { name: '<gold>화염', causes: ['fire', 'fire_tick', 'lava'], indicator: '<gold><damage>' },
+  damage_stages: { order: 100, chance: '10', amount: 'damage * 1.5', tag: 'critical' },
+  abilities: { name: '<gold>새 기술', cooldown: 5, target: { type: 'cone', range: 5, angle: 90 }, run: [{ type: 'sound', sound: 'entity.player.attack.sweep' }], effects: [{ type: 'damage', amount: 5 }] },
+  tracks: { name: '<green>새 트랙', 'max-level': 50, xp: '100 * level', sources: [{ type: 'kill', xp: 10 }], 'level-up': ['message <green><track:new_track>레벨이 되었습니다!'] },
+  currencies: { name: '<gold>골드', format: '<gold><amount>골드', start: 0 },
+  unlocks: { name: '새 해금', rows: 3, nodes: { first: { name: '첫 노드', icon: 'iron_sword', slot: 13, cost: { gold: 10 } } } },
+  profiles: { name: '새 프로필', slot: 'class', icon: 'iron_sword', stats: {} },
+  affixes: { name: '날카로운', pools: ['weapon'], weight: 10, stats: { strength: [1, 5] } },
+  slots: { name: '반지', count: 2, icon: 'gold_nugget' },
+  sets: { name: '새 세트', items: [], bonuses: { 2: { stats: {} } } },
+  objectives: { name: '<yellow>새 목표', description: ['설명을 적으세요'], goals: { zombie: { type: 'kill', match: ['zombie'], amount: 10, text: '좀비 처치' } }, complete: ['give diamond 1'] },
+  groups: { name: '파티', 'max-members': 4, roles: { leader: [], member: [] } },
+  instances: { name: '새 인스턴스', platform: { size: 31, block: 'stone_bricks', wall: 4 }, 'max-players': 4, stages: { fight: { title: '<red>전투', mobs: [{ mob: 'zombie', at: [15, 1, 25], amount: '3 * players' }], clear: true } } },
+  leaderboards: { name: '레벨 순위', value: 'exp_level', size: 10 },
+  schedules: { every: '10m', run: ['broadcast <gray>10분마다 나오는 공지입니다.'] },
 };
 let state = null, kind = 'items', name = null, data = null, tab = 'form', dirty = false, slot = null;
 

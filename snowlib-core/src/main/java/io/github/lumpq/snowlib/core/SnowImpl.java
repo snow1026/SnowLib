@@ -26,6 +26,7 @@ import io.github.lumpq.snowlib.core.registry.ActionRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.ConfigRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.CustomRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.PlaceholderRegistryImpl;
+import io.github.lumpq.snowlib.core.system.Systems;
 import io.github.lumpq.snowlib.core.text.PapiBridge;
 import io.github.lumpq.snowlib.core.text.SnowTextImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
@@ -75,6 +76,7 @@ public final class SnowImpl implements Snow, Listener {
     private final VersionBridge bridge;
     private final SnowPackImpl pack;
     private final Plugin library;
+    private final Systems systems;
     private final ContentImpl content;
     private final Inputs inputs;
     private final WebEditor editor;
@@ -83,7 +85,8 @@ public final class SnowImpl implements Snow, Listener {
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
         this.library = library;
         this.pack = new SnowPackImpl(library);
-        this.content = new ContentImpl(library, pack);
+        this.systems = new Systems(library);
+        this.content = new ContentImpl(library, pack, systems);
         this.inputs = new Inputs(library);
         this.editor = new WebEditor(library);
         this.platform = platform;
@@ -105,6 +108,9 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public ContentImpl content() { return content; }
+
+    @Override
+    public Systems systems() { return systems; }
 
     public Inputs inputs() { return inputs; }
 
@@ -214,6 +220,7 @@ public final class SnowImpl implements Snow, Listener {
 
     public void shutdown() {
         editor.stop();
+        systems.stop(); // 상태와 위치를 되돌려야 하므로 데이터를 저장하기 전에
         content.stop();
         pack.stop();
         Set<Plugin> owners = new HashSet<>(schedulers.keySet());
@@ -241,6 +248,7 @@ public final class SnowImpl implements Snow, Listener {
         actions.releaseAll(owner);
         guis.releaseAll(owner);
         content.release(owner);
+        systems.release(owner);
         pack.release(owner);
     }
 }
