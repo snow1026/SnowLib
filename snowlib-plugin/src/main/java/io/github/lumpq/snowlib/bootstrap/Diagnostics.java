@@ -1,5 +1,8 @@
 package io.github.lumpq.snowlib.bootstrap;
 
+import io.github.lumpq.snowlib.fx.Brush;
+import io.github.lumpq.snowlib.fx.Shape;
+import io.github.lumpq.snowlib.math.Growth;
 import io.github.lumpq.snowlib.MinecraftVersion;
 import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.action.ActionContext;
@@ -159,6 +162,12 @@ final class Diagnostics {
             if (!snow.systems().enabled()) throw new Skip("systems.enabled가 꺼져 있음");
             snow.systems().selfTest();
             return snow.systems().summary();
+        });
+        check("전투와 연출", () -> {
+            require(Math.abs(Growth.power(100, 1.5).at(4) - 800) < 1e-6, "성장 계산이 다릅니다");
+            Brush.dust("#ff0000", 1).to(List.of()).draw(Shape.star(5, 2, 1, 4), new org.bukkit.Location(Bukkit.getWorlds().getFirst(), 0, 0, 0));
+            require(snow.combat() != null && Bukkit.createWorldBorder() != null, "전투 서비스를 사용할 수 없습니다");
+            return "피해 보정, 투사체, 예고 공격, 화면 연출";
         });
         check("액션 조건", () -> {
             List<String> done = new ArrayList<>();

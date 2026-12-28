@@ -5,6 +5,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -32,7 +33,7 @@ public interface GroupType extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<GroupType> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, GroupType.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 높은 순서의 역할} */
     List<String> roles();
@@ -56,4 +57,56 @@ public interface GroupType extends SnowEntry {
 
     /** {@return 이 종류의 모든 그룹} */
     List<Group> groups();
+
+    /** {@link GroupType}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<GroupType, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, GroupType.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 최대 인원을 정합니다.
+         *
+         * @param count 숫자나 수식. {@code "4 + group.level"}처럼 그룹에 저장한 숫자를 쓸 수 있음
+         * @return 이 builder
+         */
+        public Builder maxMembers(Object count) { return set("max-members", count); }
+
+        /**
+         * 역할을 추가합니다. 높은 역할부터 부르세요.
+         *
+         * @param role 역할의 이름
+         * @param permissions 할 수 있는 일
+         * @return 이 builder
+         */
+        public Builder role(String role, String... permissions) { return list("roles." + role, (Object[]) permissions); }
+
+        /**
+         * 서로 공격할 수 있게 합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder friendlyFire() { return set("friendly-fire", true); }
+
+        /**
+         * 모두 나가도 유지하고 저장합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder persistent() { return set("save", true); }
+
+        /**
+         * 초대가 남아 있는 시간을 정합니다.
+         *
+         * @param time 유지할 시간
+         * @return 이 builder
+         */
+        public Builder inviteTime(Duration time) { return set("invite-time", time); }
+    }
 }

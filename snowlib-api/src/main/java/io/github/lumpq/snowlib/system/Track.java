@@ -31,7 +31,7 @@ public interface Track extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Track> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Track.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 최대 레벨} */
     int maxLevel();
@@ -76,4 +76,68 @@ public interface Track extends SnowEntry {
      * @param level 레벨
      */
     void setLevel(Player player, int level);
+
+    /** {@link Track}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends GrantBuilder<Track, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Track.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 처음 레벨과 최고 레벨을 정합니다.
+         *
+         * @param start 처음 레벨
+         * @param max 최고 레벨
+         * @return 이 builder
+         */
+        public Builder levels(int start, int max) { return set("start-level", start).set("max-level", max); }
+
+        /**
+         * 다음 레벨까지 필요한 경험치를 정합니다.
+         *
+         * @param need 숫자나 수식. {@code "100 * level ^ 1.5"}처럼 {@code level}을 씀
+         * @return 이 builder
+         */
+        public Builder xp(Object need) { return set("xp", need); }
+
+        /**
+         * 활동으로 경험치를 얻게 합니다. 여러 번 부를 수 있습니다.
+         *
+         * @param activity {@code kill}, {@code break} 같은 활동
+         * @param match 대상의 이름, 커스텀 ID, {@code #tag}
+         * @param xp 얻을 숫자나 수식
+         * @return 이 builder
+         */
+        public Builder source(String activity, String match, Object xp) { return add("sources", java.util.Map.of("type", activity, "match", java.util.List.of(match), "xp", String.valueOf(xp))); }
+
+        /**
+         * 레벨이 오를 때마다 실행합니다.
+         *
+         * @param effects 실행할 효과. {@code level}은 새 레벨
+         * @return 이 builder
+         */
+        public Builder onLevelUp(Effect... effects) { return effects("level-up", effects); }
+
+        /**
+         * 정한 레벨이 되면 실행합니다.
+         *
+         * @param level 레벨
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder reward(int level, Effect... effects) { return effects("rewards." + level, effects); }
+
+        /**
+         * 바닐라 경험치 막대에 표시합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder vanillaBar() { return set("vanilla-bar", true); }
+    }
 }

@@ -52,9 +52,11 @@ public final class SnowBootstrap {
         UpdateChecker updates = new UpdateChecker(plugin, UpdateChecker.LATEST, plugin.getDescription().getVersion());
         AdminCommand.register(plugin, updates);
         snow.pack().start(config);
+        snow.combat().start(); // 마지막 공격자를 먼저 기록해야 맞았을 때의 기술이 읽을 수 있음
         snow.systems().start(config); // yml을 읽기 전에 켤지 정해야 함
         snow.content().start(config);
         snow.systems().ready();
+
         snow.editor().configure(config);
         updates.start(config);
         // 다른 플러그인이 켜지고 첫 리소스팩 빌드가 끝날 시간을 준 뒤 점검

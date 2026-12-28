@@ -60,6 +60,7 @@ final class HudValues implements HudPainter.Values {
         return switch (space < 0 ? value : value.substring(0, space)) {
             case "health" -> new double[] {player.getHealth(), attribute(player, "max_health", 20)};
             case "absorption" -> new double[] {player.getAbsorptionAmount(), attribute(player, "max_health", 20)};
+            case "shield" -> new double[] {io.github.lumpq.snowlib.combat.Combat.shield(player), attribute(player, "max_health", 20)};
             case "food" -> new double[] {player.getFoodLevel(), 20};
             case "saturation" -> new double[] {player.getSaturation(), 20};
             case "armor" -> new double[] {attribute(player, "armor", 0), 20};

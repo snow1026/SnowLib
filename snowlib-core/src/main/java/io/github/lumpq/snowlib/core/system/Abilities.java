@@ -226,6 +226,12 @@ final class Abilities implements Listener {
         if (ability != null && ability.interrupt().contains(by)) stop(body);
     }
 
+    /** 행동을 빼앗겨 시전이 끊김 */
+    void interrupt(LivingEntity entity) {
+        Systems.Body body = systems.peek(entity);
+        if (body != null && body.casting != null) stop(body);
+    }
+
     // ---- 패시브 ----
     void trigger(LivingEntity entity, String trigger, LivingEntity other, Map<String, Double> values) {
         if (store.isEmpty()) return;

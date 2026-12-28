@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Control;
 import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.system.Ability;
@@ -12,6 +14,8 @@ import io.github.lumpq.snowlib.system.Status;
 import io.github.lumpq.snowlib.system.Track;
 import org.bukkit.entity.Player;
 
+import java.time.Duration;
+
 import static io.github.lumpq.snowlib.core.system.Systems.snow;
 
 /** 수식의 기본 변수 */
@@ -22,6 +26,15 @@ final class SystemFormulas {
         systems.variable(null, "health", (entity, name) -> entity.getHealth());
         systems.variable(null, "max_health", (entity, name) -> Targeting.maxHealth(entity));
         systems.variable(null, "missing_health", (entity, name) -> Targeting.maxHealth(entity) - entity.getHealth());
+        systems.variable(null, "health_ratio", (entity, name) -> Combat.healthRatio(entity));
+        systems.variable(null, "shield", (entity, name) -> Combat.shield(entity));
+        systems.variable(null, "combo", (entity, name) -> Combat.combo(entity, Duration.ofSeconds(3)));
+        systems.variable(null, "fighting", (entity, name) -> Combat.inFight(entity, Duration.ofSeconds(10)) ? 1 : 0);
+        // controlled는 아무거나, controlled.stun은 기절
+        systems.variable(null, "controlled", (entity, name) -> {
+            for (Control control : Control.values()) if ((name.isEmpty() || control.name().equalsIgnoreCase(name)) && Combat.controlled(entity, control)) return 1;
+            return 0;
+        });
         systems.variable(null, "x", (entity, name) -> entity.getLocation().getX());
         systems.variable(null, "y", (entity, name) -> entity.getLocation().getY());
         systems.variable(null, "z", (entity, name) -> entity.getLocation().getZ());

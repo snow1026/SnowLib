@@ -1,8 +1,17 @@
 package io.github.lumpq.snowlib.event;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryInteractEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerEvent;
 
+import java.time.Duration;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -44,6 +53,41 @@ public interface EventBuilder<E extends Event> {
      * @return fluent builder
      */
     EventBuilder<E> once();
+
+    /**
+     * 정한 횟수만 받고 구독을 해제합니다. 조건에 맞지 않아 건너뛴 이벤트는 세지 않습니다.
+     *
+     * @param times 받을 횟수
+     * @return fluent builder
+     */
+    EventBuilder<E> limit(int times);
+
+    /**
+     * 시간이 지나면 구독을 해제합니다.
+     *
+     * @param time {@link #handle}을 부른 뒤의 시간
+     * @return fluent builder
+     */
+    EventBuilder<E> expire(Duration time);
+
+    /**
+     * 정한 엔티티와 관련된 이벤트만 받습니다. 플레이어, 엔티티, 블록을 다룬 플레이어, 인벤토리를 누른 사람을 확인합니다.
+     *
+     * @param entity 엔티티나 플레이어
+     * @return fluent builder
+     */
+    default EventBuilder<E> of(Entity entity) {
+        return filter(event -> switch (event) {
+            case PlayerEvent player -> player.getPlayer().equals(entity);
+            case EntityEvent other -> other.getEntity().equals(entity);
+            case BlockBreakEvent block -> block.getPlayer().equals(entity);
+            case BlockPlaceEvent block -> block.getPlayer().equals(entity);
+            case InventoryInteractEvent click -> click.getWhoClicked().equals(entity);
+            case InventoryCloseEvent close -> close.getPlayer().equals(entity);
+            case InventoryOpenEvent open -> open.getPlayer().equals(entity);
+            default -> false;
+        });
+    }
 
     /**
      * 이벤트 handler를 등록합니다.

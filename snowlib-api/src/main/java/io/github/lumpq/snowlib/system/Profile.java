@@ -31,7 +31,7 @@ public interface Profile extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Profile> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Profile.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /**
      * 플레이어가 고른 프로필을 가져옵니다.
@@ -69,4 +69,56 @@ public interface Profile extends SnowEntry {
      * @return 골랐으면 {@code true}
      */
     boolean selected(Player player);
+
+    /** {@link Profile}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends GrantBuilder<Profile, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Profile.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 하나만 고를 수 있는 묶음을 정합니다.
+         *
+         * @param slot {@code class}, {@code race} 같은 이름
+         * @return 이 builder
+         */
+        public Builder slot(String slot) { return set("slot", slot); }
+
+        /**
+         * 고를 수 있는 조건을 정합니다.
+         *
+         * @param condition yml의 {@code if}와 같은 조건
+         * @return 이 builder
+         */
+        public Builder condition(String condition) { return set("if", condition); }
+
+        /**
+         * 아직 고르지 않은 플레이어가 저절로 고르게 합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder initial() { return set("default", true); }
+
+        /**
+         * 고를 때 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onSelect(Effect... effects) { return effects("select", effects); }
+
+        /**
+         * 그만둘 때 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onDeselect(Effect... effects) { return effects("deselect", effects); }
+    }
 }

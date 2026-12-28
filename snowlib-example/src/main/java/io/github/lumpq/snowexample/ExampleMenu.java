@@ -79,6 +79,7 @@ final class ExampleMenu {
                     else Hud.fromId("snowexample:energy").hide(click.player());
                     click.close();
                 })
+                .set(SnowGui.slot(5, 7), icon(Material.NETHER_STAR, "전투 도구", "투사체, 예고 공격, 보스전, 상점, 거래", "막대기를 들고 우-좌-우, 우-우-좌로도 쓸 수 있습니다"), click -> plugin.tools().open(click.player()))
                 .set(SnowGui.slot(5, 3), icon(Material.SPYGLASS, "내 정보", "/snowlib inspect"), click -> {
                     click.close();
                     click.player().performCommand("snowlib inspect");

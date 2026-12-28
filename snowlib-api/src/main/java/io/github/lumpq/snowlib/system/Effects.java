@@ -1,12 +1,18 @@
 package io.github.lumpq.snowlib.system;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Control;
+import io.github.lumpq.snowlib.combat.Modifier;
+import io.github.lumpq.snowlib.fx.Motion;
+import org.bukkit.entity.LivingEntity;
 
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * 기본으로 들어 있는 효과를 만드는 함수 모음입니다. 여기에 없는 설정은 {@link #of(String, Map)}로 yml과 똑같이 적을 수 있습니다.
@@ -246,5 +252,119 @@ public final class Effects {
         Map<String, Object> values = new LinkedHashMap<>(options);
         values.put("effects", List.of(effects));
         return of("group", values);
+    }
+
+    // ---- 전투와 연출 ----
+    /**
+     * 종류를 정하지 않은 피해입니다.
+     *
+     * @param amount 피해
+     * @return 효과
+     */
+    public static Effect damage(double amount) { return damage(null, String.valueOf(amount)); }
+
+    /**
+     * 행동을 빼앗습니다.
+     *
+     * @param control 효과
+     * @param time 지속 시간
+     * @return 효과
+     */
+    public static Effect control(Control control, Duration time) {
+        return target((context, target) -> Combat.control(target, control, time, context.caster()));
+    }
+
+    /**
+     * 보호막을 줍니다.
+     *
+     * @param amount 막을 피해인 수식
+     * @param time 지속 시간
+     * @return 효과
+     */
+    public static Effect shield(String amount, Duration time) { return of("shield", Map.of("amount", amount, "duration", time.toMillis() / 1000.0)); }
+
+    /**
+     * 전투 수치를 잠시 바꿉니다.
+     *
+     * @param modifier 바꿀 수치
+     * @param percent 더할 퍼센트인 수식
+     * @param time 지속 시간
+     * @return 효과
+     */
+    public static Effect modify(Modifier modifier, String percent, Duration time) {
+        return of("modify", Map.of("modifier", modifier.name().toLowerCase(java.util.Locale.ROOT), "percent", percent, "duration", time.toMillis() / 1000.0));
+    }
+
+    /**
+     * 시전자 쪽으로 끌어당깁니다.
+     *
+     * @param strength 최대 속도
+     * @return 효과
+     */
+    public static Effect pull(double strength) { return of("pull", Map.of("strength", strength)); }
+
+    /**
+     * 위로 띄웁니다.
+     *
+     * @param height 올라갈 높이
+     * @return 효과
+     */
+    public static Effect lift(double height) { return target((context, target) -> Motion.lift(target, height)); }
+
+    /**
+     * 시전자가 효과의 위치로 뜁니다. {@link Targets#cursor}와 함께 {@link #on}으로 씁니다.
+     *
+     * @param height 솟아오를 높이
+     * @return 효과
+     */
+    public static Effect leap(double height) { return of("leap", Map.of("height", height)); }
+
+    /**
+     * 앞으로 광선을 쏘아 맞은 적마다 실행합니다.
+     *
+     * @param particle 파티클 이름
+     * @param range 거리
+     * @param width 굵기
+     * @param hit 맞은 적에게 실행할 효과
+     * @return 효과
+     */
+    public static Effect beam(String particle, double range, double width, Effect... hit) {
+        return of("beam", Map.of("particle", particle, "count", 1, "spread-size", 0, "range", range, "width", width, "effects", List.of(hit)));
+    }
+
+    /**
+     * 효과의 위치에 원 모양으로 예고한 뒤 안의 적에게 실행합니다.
+     *
+     * @param radius 반지름
+     * @param warning 피할 시간
+     * @param hit 안에 있는 적에게 실행할 효과
+     * @return 효과
+     */
+    public static Effect telegraph(double radius, Duration warning, Effect... hit) {
+        return of("telegraph", Map.of("radius", radius, "warning", warning.toMillis() / 1000.0, "effects", List.of(hit)));
+    }
+
+    /**
+     * 대상의 화면을 흔듭니다.
+     *
+     * @param time 흔들 시간
+     * @return 효과
+     */
+    public static Effect shake(Duration time) { return of("shake", Map.of("duration", time.toMillis() / 1000.0)); }
+
+    /**
+     * 대상이 있을 때만 실행하는 효과를 람다로 만듭니다.
+     *
+     * <pre>{@code
+     * .onHit(Effects.target((context, target) -> target.setGlowing(true)))
+     * }</pre>
+     *
+     * @param action 상황과 대상을 받을 작업
+     * @return 효과
+     */
+    public static Effect target(BiConsumer<EffectContext, LivingEntity> action) {
+        return context -> {
+            if (context.target() != null) action.accept(context, context.target());
+        };
     }
 }

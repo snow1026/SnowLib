@@ -47,7 +47,7 @@ public interface UnlockTree extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<UnlockTree> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, UnlockTree.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 정의한 순서의 노드 이름} */
     List<String> nodes();
@@ -92,4 +92,42 @@ public interface UnlockTree extends SnowEntry {
      * @param player 플레이어
      */
     void open(Player player);
+
+    /** {@link UnlockTree}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<UnlockTree, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, UnlockTree.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 메뉴의 줄 수를 정합니다.
+         *
+         * @param rows 1~6
+         * @return 이 builder
+         */
+        public Builder rows(int rows) { return set("rows", rows); }
+
+        /**
+         * 되돌릴 때 돌려주는 비율을 정합니다.
+         *
+         * @param percent 0~100
+         * @return 이 builder
+         */
+        public Builder refund(double percent) { return set("refund", percent); }
+
+        /**
+         * 노드를 추가합니다.
+         *
+         * @param key 노드의 이름
+         * @param settings yml의 노드와 같은 설정
+         * @return 이 builder
+         */
+        public Builder node(String key, java.util.Map<String, ?> settings) { return set("nodes." + key, settings); }
+    }
 }

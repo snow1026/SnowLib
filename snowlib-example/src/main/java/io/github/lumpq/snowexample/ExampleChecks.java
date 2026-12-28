@@ -1,6 +1,16 @@
 package io.github.lumpq.snowexample;
 
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Control;
+import io.github.lumpq.snowlib.combat.Find;
+import io.github.lumpq.snowlib.combat.Modifier;
+import io.github.lumpq.snowlib.math.Growth;
+import io.github.lumpq.snowlib.math.Pity;
+import io.github.lumpq.snowlib.math.Weighted;
+import io.github.lumpq.snowlib.player.Items;
+import io.github.lumpq.snowlib.player.Snapshot;
+import io.github.lumpq.snowlib.trade.Price;
 import io.github.lumpq.snowlib.data.BlockData;
 import io.github.lumpq.snowlib.display.Hud;
 import io.github.lumpq.snowlib.item.SnowItem;
@@ -11,6 +21,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +56,11 @@ final class ExampleChecks {
             failed.add(name + ": " + e);
             plugin.getLogger().log(java.util.logging.Level.WARNING, name, e);
         }
+    }
+
+    private boolean released() {
+        Combat.release(player, Control.SILENCE);
+        return !Combat.controlled(player, Control.SILENCE);
     }
 
     private void all() {
@@ -148,6 +164,26 @@ final class ExampleChecks {
         });
         check("치환자", () -> SnowText.of("<stat:power> <gauge_max:mana> <formula:1 + 1>").plain(player).endsWith(" 2"));
         check("이미지 HUD", () -> Hud.all().contains(Hud.fromId("snowexample:energy")));
+        check("전투 상태", () -> {
+            Combat.modify(player, Modifier.TAKEN, "check", 25, Duration.ofSeconds(5));
+            Combat.shield(player, "check", 3, Duration.ofSeconds(5));
+            boolean applied = Combat.modifier(player, Modifier.TAKEN) >= 25 && Combat.shield(player) >= 3;
+            Combat.modify(player, Modifier.TAKEN, "check", 0, Duration.ZERO);
+            Combat.shield(player, "check", 0, Duration.ZERO);
+            return applied && Combat.control(player, Control.SILENCE, Duration.ofSeconds(1), null) && Ability.fromId("shockwave").cast(player) == Ability.Result.PREVENTED && released();
+        });
+        check("주변 찾기", () -> {
+            LivingEntity cow = player.getWorld().spawn(ExampleMenu.ahead(player, 3), org.bukkit.entity.Cow.class);
+            boolean found = Find.from(player).cone(6, 60).enemies().list().contains(cow) && !Find.from(player).ring(20, 30).list().contains(cow);
+            cow.remove();
+            return found;
+        });
+        check("경험치 곡선과 추첨", () -> Growth.linear(100, 50).levelOf(250, 10) == 3 && Pity.of(0).guaranteed(1).roll(player.getUniqueId()) && Weighted.<String>of().add("a", 1).pick().equals("a"));
+        check("인벤토리 저장", () -> {
+            Snapshot saved = Snapshot.load(Snapshot.of(player).save());
+            return saved.items().size() == java.util.Arrays.stream(player.getInventory().getContents()).filter(item -> !Items.isEmpty(item)).count() && saved.location() != null;
+        });
+        check("값", () -> Price.parse("currency:gold 0, level 0").has(player) && Price.FREE.pay(player));
         check("항목 이름", () -> SnowText.of(gold.displayName()).plain().equals("골드") && Ability.fromId("shockwave").exists() && !Ability.fromId("없는기술").exists());
     }
 }

@@ -15,6 +15,28 @@ import java.util.List;
  * {@code potions}, {@code save}(다시 접속해도 유지), {@code keep-on-death}
  */
 public interface Status extends SnowEntry {
+    /** 이미 걸려 있을 때 다시 걸면 시간을 바꾸는 방법입니다. */
+    enum Stacking {
+        /** 처음부터 다시 셈 */
+        REFRESH,
+        /** 남은 시간에 더함 */
+        EXTEND,
+        /** 남은 시간을 그대로 둠 */
+        KEEP
+    }
+
+    /** 막을 수 있는 행동입니다. */
+    enum Prevent {
+        /** 이동 */
+        MOVE,
+        /** 공격 */
+        ATTACK,
+        /** 블록과 엔티티 사용 */
+        INTERACT,
+        /** 기술 */
+        CAST
+    }
+
     /**
      * ID로 상태를 가리킵니다.
      *
@@ -41,7 +63,7 @@ public interface Status extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Status> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Status.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 정의에 적은 태그} */
     List<String> tags();
@@ -89,4 +111,113 @@ public interface Status extends SnowEntry {
      * @return 걸려 있지 않으면 0
      */
     Duration remaining(LivingEntity target);
+
+    /** {@link Status}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends GrantBuilder<Status, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Status.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * {@code <statuses>}에 표시할 모양을 정합니다.
+         *
+         * @param mini {@code <stacks>}와 {@code <time>}을 쓸 수 있는 글
+         * @return 이 builder
+         */
+        public Builder icon(String mini) { return set("icon", mini); }
+
+        /**
+         * 좋은 효과로 표시합니다. HUD에서 앞에 놓입니다.
+         *
+         * @return 이 builder
+         */
+        public Builder buff() { return list("tags", "buff"); }
+
+        /**
+         * 나쁜 효과로 표시합니다. 해제 효과의 대상이 됩니다.
+         *
+         * @return 이 builder
+         */
+        public Builder debuff() { return list("tags", "debuff"); }
+
+        /**
+         * 태그를 정합니다.
+         *
+         * @param tags 묶어서 다룰 때 쓸 이름
+         * @return 이 builder
+         */
+        public Builder tags(String... tags) { return list("tags", (Object[]) tags); }
+
+        /**
+         * 지속 시간을 정합니다.
+         *
+         * @param time {@link Duration}, 초 단위 수식 또는 {@code "forever"}
+         * @return 이 builder
+         */
+        public Builder duration(Object time) { return set("duration", time); }
+
+        /**
+         * 중첩을 정합니다.
+         *
+         * @param max 최대 중첩
+         * @param stacking 다시 걸렸을 때 시간을 바꾸는 방법
+         * @return 이 builder
+         */
+        public Builder stacks(int max, Stacking stacking) { return set("max-stacks", max).set("stacking", stacking.name().toLowerCase(java.util.Locale.ROOT)); }
+
+        /**
+         * 걸린 동안 할 수 없는 행동을 정합니다.
+         *
+         * @param actions 막을 행동
+         * @return 이 builder
+         */
+        public Builder prevent(Prevent... actions) { return list("prevent", java.util.Arrays.stream(actions).map(action -> (Object) action.name().toLowerCase(java.util.Locale.ROOT)).toArray()); }
+
+        /**
+         * 걸린 동안 바닐라 효과를 함께 줍니다. 여러 번 부를 수 있습니다.
+         *
+         * @param effect {@code slowness} 같은 이름
+         * @param level 1부터 시작하는 단계
+         * @return 이 builder
+         */
+        public Builder potion(String effect, int level) { return add("potions", effect + " " + level); }
+
+        /**
+         * 걸릴 때 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onStart(Effect... effects) { return effects("start", effects); }
+
+        /**
+         * 걸린 동안 되풀이합니다.
+         *
+         * @param every 간격
+         * @param effects 실행할 효과. {@code stacks} 변수로 중첩을 쓸 수 있음
+         * @return 이 builder
+         */
+        public Builder onTick(Duration every, Effect... effects) { return set("every", every).effects("tick", effects); }
+
+        /**
+         * 끝나거나 해제될 때 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onEnd(Effect... effects) { return effects("end", effects); }
+
+        /**
+         * 접속을 끊거나 죽어도 남습니다.
+         *
+         * @return 이 builder
+         */
+        public Builder persistent() { return set("save", true).set("keep-on-death", true); }
+    }
 }

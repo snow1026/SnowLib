@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.SnowProvider;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +37,7 @@ public interface InstanceType extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<InstanceType> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, InstanceType.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /**
      * 공간을 만들고 플레이어를 들여보냅니다.
@@ -45,4 +46,109 @@ public interface InstanceType extends SnowEntry {
      * @return 만든 인스턴스; 인원이 넘거나, 이미 다른 인스턴스에 있거나, 조건이 맞지 않으면 {@link IllegalStateException}으로 실패함
      */
     CompletableFuture<Instance> open(Collection<? extends Player> players);
+
+    /** {@link InstanceType}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<InstanceType, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, InstanceType.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 저장한 구조물로 공간을 만듭니다.
+         *
+         * @param name {@code /snowlib structure}로 저장한 이름
+         * @return 이 builder
+         */
+        public Builder structure(String name) { return set("structure", name); }
+
+        /**
+         * 구조물 대신 평평한 바닥을 만듭니다.
+         *
+         * @param size 한 변의 길이
+         * @param block 바닥 블록
+         * @return 이 builder
+         */
+        public Builder platform(int size, String block) { return set("platform.size", size).set("platform.block", block); }
+
+        /**
+         * 들어오는 자리를 정합니다.
+         *
+         * @param x 공간 안의 X
+         * @param y 공간 안의 Y
+         * @param z 공간 안의 Z
+         * @return 이 builder
+         */
+        public Builder spawn(double x, double y, double z) { return list("spawn", x, y, z); }
+
+        /**
+         * 최대 인원을 정합니다.
+         *
+         * @param count 최대 인원
+         * @return 이 builder
+         */
+        public Builder maxPlayers(int count) { return set("max-players", count); }
+
+        /**
+         * 제한 시간을 정합니다.
+         *
+         * @param time 제한 시간
+         * @return 이 builder
+         */
+        public Builder timeLimit(Duration time) { return set("time-limit", time); }
+
+        /**
+         * 함께 쓰는 목숨을 정합니다.
+         *
+         * @param count 목숨. 정하지 않으면 제한 없음
+         * @return 이 builder
+         */
+        public Builder lives(int count) { return set("lives", count); }
+
+        /**
+         * 들어올 수 있는 조건을 정합니다.
+         *
+         * @param condition yml의 {@code if}와 같은 조건
+         * @return 이 builder
+         */
+        public Builder condition(String condition) { return set("if", condition); }
+
+        /**
+         * 단계를 추가합니다. 부른 순서대로 이어집니다.
+         *
+         * @param key 단계의 이름
+         * @param settings yml의 단계와 같은 설정
+         * @return 이 builder
+         */
+        public Builder stage(String key, java.util.Map<String, ?> settings) { return set("stages." + key, settings); }
+
+        /**
+         * 시작할 때 플레이어마다 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onStart(Effect... effects) { return effects("start", effects); }
+
+        /**
+         * 성공하면 플레이어마다 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onSuccess(Effect... effects) { return effects("success", effects); }
+
+        /**
+         * 실패하면 플레이어마다 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onFail(Effect... effects) { return effects("fail", effects); }
+    }
 }

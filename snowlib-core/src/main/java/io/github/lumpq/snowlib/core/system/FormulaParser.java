@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.math.Maths;
 import io.github.lumpq.snowlib.system.Formula;
 import org.bukkit.entity.LivingEntity;
 
@@ -267,6 +268,9 @@ final class FormulaParser {
             case "exp" -> args -> Math.exp(args[0]);
             case "sin" -> args -> Math.sin(Math.toRadians(args[0]));
             case "cos" -> args -> Math.cos(Math.toRadians(args[0]));
+            case "lerp" -> args -> Maths.lerp(args[0], args[1], args[2]); // 시작, 끝, 0~1
+            case "reduce" -> args -> Maths.reduce(args[0], args[1], args.length > 2 ? args[2] : 100); // 피해, 방어력, 절반이 되는 방어력
+            case "softcap" -> args -> Maths.softCap(args[0], args[1], args.length > 2 ? args[2] : 0.5); // 값, 기준, 넘는 만큼의 비율
             case "random" -> args -> {
                 double low = args.length > 1 ? args[0] : 0;
                 double high = args.length > 1 ? args[1] : args.length > 0 ? args[0] : 1;

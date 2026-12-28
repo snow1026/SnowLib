@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.bootstrap;
 
+import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.pack.FontTexture;
@@ -10,6 +12,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
@@ -31,6 +34,14 @@ final class BuiltinPlaceholders {
         SnowRegistry.registerPlaceholder(plugin, "max_players", (sender, args) -> String.valueOf(Bukkit.getMaxPlayers()));
         SnowRegistry.registerPlaceholder(plugin, "health", (sender, args) -> sender instanceof Player p ? whole(p.getHealth()) : "");
         SnowRegistry.registerPlaceholder(plugin, "max_health", (sender, args) -> sender instanceof Player p ? whole(maxHealth(p)) : "");
+        SnowRegistry.registerPlaceholder(plugin, "shield", (sender, args) -> sender instanceof Player p ? whole(Combat.shield(p)) : "");
+        SnowRegistry.registerPlaceholder(plugin, "combo", (sender, args) -> sender instanceof Player p ? String.valueOf(Combat.combo(p, Duration.ofSeconds(3))) : "");
+        // <fighting> 또는 <fighting:15>: 전투로 볼 시간 중 남은 초
+        SnowRegistry.registerPlaceholder(plugin, "fighting", (sender, args) -> {
+            if (!(sender instanceof Player p)) return "";
+            long left = (args.isEmpty() ? 10 : Long.parseLong(args.getFirst())) * 1000 - Snow.get().combat().sinceFight(p).toMillis();
+            return String.valueOf(Math.max(0, (left + 999) / 1000));
+        });
         SnowRegistry.registerPlaceholder(plugin, "food", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getFoodLevel()) : "");
         SnowRegistry.registerPlaceholder(plugin, "armor", (sender, args) -> sender instanceof Player p ? whole(attribute(p, "armor", 0)) : "");
         SnowRegistry.registerPlaceholder(plugin, "level", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getLevel()) : "");

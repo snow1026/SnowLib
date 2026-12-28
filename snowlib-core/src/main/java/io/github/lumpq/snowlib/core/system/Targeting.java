@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.content.Npc;
 import io.github.lumpq.snowlib.system.EffectContext;
 import io.github.lumpq.snowlib.system.Formula;
@@ -60,6 +61,20 @@ final class Targeting {
             Options options = Options.of(s, Filter.ENEMIES, Sort.NONE, "0", true);
             Formula radius = s.number("radius", "5");
             return ctx -> choose(ctx, options, near(ctx.location(), ctx.number(radius)));
+        });
+        builtin("ring", s -> {
+            Options options = Options.of(s, Filter.ENEMIES, Sort.NONE, "0", true);
+            Formula radius = s.number("radius", "5");
+            Formula inner = s.number("inner", "2");
+            return ctx -> {
+                List<LivingEntity> found = near(ctx.location(), ctx.number(radius));
+                found.removeAll(near(ctx.location(), ctx.number(inner)));
+                return choose(ctx, options, found);
+            };
+        });
+        builtin("attacker", s -> ctx -> { // 시전자를 마지막으로 때린 엔티티
+            LivingEntity found = ctx.caster() == null ? null : Combat.lastAttacker(ctx.caster());
+            return found == null || !found.getWorld().equals(ctx.caster().getWorld()) ? List.of() : List.of(ctx.at(found));
         });
         builtin("area", s -> {
             Options options = Options.of(s, Filter.ENEMIES, Sort.NONE, "0", true);

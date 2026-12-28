@@ -2,8 +2,11 @@ package io.github.lumpq.snowlib.util;
 
 import io.github.lumpq.snowlib.SnowProvider;
 
+import org.bukkit.entity.Player;
+
 import java.time.Duration;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * UUID별 만료 시각을 관리하는 쿨다운 저장소입니다.
@@ -63,6 +66,40 @@ public interface Cooldowns {
      * @param id 초기화할 사용자 UUID
      */
     void reset(UUID id);
+
+    /**
+     * 남은 시간을 정합니다.
+     *
+     * @param id 사용자 식별 UUID
+     * @param duration 지금부터의 시간; 0 이하면 초기화
+     */
+    void set(UUID id, Duration duration);
+
+    /**
+     * 남은 시간을 줄이거나 늘립니다. 준비된 상태에서 늘리면 그만큼 새로 기다립니다.
+     *
+     * @param id 사용자 식별 UUID
+     * @param duration 줄일 시간. 음수면 늘림
+     */
+    default void reduce(UUID id, Duration duration) { set(id, remaining(id).minus(duration)); }
+
+    /**
+     * 쓸 수 있으면 대기시간을 시작하고, 아니면 남은 시간을 알려 줍니다.
+     *
+     * <pre>{@code
+     * if (!heal.use(player, Duration.ofSeconds(30), left -> SnowText.of("<red>" + Numbers.time(left) + " 남았습니다").send(player))) return;
+     * }</pre>
+     *
+     * @param player 플레이어
+     * @param duration 새 대기시간
+     * @param waiting 아직 쓸 수 없을 때 남은 시간을 받을 작업. 1초 미만은 1초로 올림
+     * @return 쓸 수 있으면 {@code true}
+     */
+    default boolean use(Player player, Duration duration, Consumer<Duration> waiting) {
+        if (tryUse(player.getUniqueId(), duration)) return true;
+        waiting.accept(Duration.ofSeconds((remaining(player.getUniqueId()).toMillis() + 999) / 1000));
+        return false;
+    }
 
     /** 이 저장소의 모든 쿨다운을 초기화합니다. */
     void resetAll();

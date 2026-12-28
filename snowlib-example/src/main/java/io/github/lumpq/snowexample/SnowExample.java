@@ -18,6 +18,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -30,6 +31,7 @@ public final class SnowExample extends JavaPlugin {
     record Warp(String world, double x, double y, double z) {}
 
     private DataMap<Warp> warps;
+    private ExampleTools tools;
 
     @Override
     public void onEnable() {
@@ -38,12 +40,15 @@ public final class SnowExample extends JavaPlugin {
         code();
         energy();
         warps = DataMap.of(this, "warps", Warp.class);
+        tools = new ExampleTools(this);
         events();
         ExampleCommands.register(this);
         getLogger().info("/example 로 시험 메뉴를, /example check 로 자동 점검을 실행하세요.");
     }
 
     DataMap<Warp> warps() { return warps; }
+
+    ExampleTools tools() { return tools; }
 
     /** yml에서 쓸 새로운 종류를 추가함 */
     private void extend() {
@@ -83,13 +88,13 @@ public final class SnowExample extends JavaPlugin {
     /** yml 없이 Java만으로 정의함 */
     private void code() {
         Ability.builder(this, "shockwave")
-                .set("name", "<yellow>충격파")
-                .set("icon", "yellow_dye")
-                .set("cost.mana", "20")
-                .set("cooldown", 6)
-                .set("target", Targets.radius(5))
-                .effects("run", Effects.sound("entity.warden.sonic_boom"), Effects.particle("cloud", "ring", 5, 60))
-                .effects("effects", Effects.damage("physical", "stat.power * 1.2"), Effects.knockback("1.3"), Effects.status("stunned"),
+                .name("<yellow>충격파")
+                .icon("yellow_dye")
+                .cost("mana", 20)
+                .cooldown(Duration.ofSeconds(6))
+                .target(Targets.radius(5))
+                .onCast(Effects.sound("entity.warden.sonic_boom"), Effects.particle("cloud", "ring", 5, 60))
+                .onHit(Effects.damage("physical", "stat.power * 1.2"), Effects.knockback("1.3"), Effects.status("stunned"),
                         context -> { // 직접 만든 효과
                             if (context.target() instanceof Player hit) SnowText.of("<yellow>충격파에 맞았습니다!").send(hit);
                         })

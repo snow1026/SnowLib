@@ -30,7 +30,7 @@ public interface ItemSet extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<ItemSet> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, ItemSet.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 세트에 드는 아이템의 ID} */
     List<String> items();
@@ -42,4 +42,35 @@ public interface ItemSet extends SnowEntry {
      * @return 착용한 수
      */
     int worn(Player player);
+
+    /** {@link ItemSet}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<ItemSet, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, ItemSet.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 세트에 속하는 아이템을 정합니다.
+         *
+         * @param ids 커스텀 아이템 ID
+         * @return 이 builder
+         */
+        public Builder items(String... ids) { return list("items", (Object[]) ids); }
+
+        /**
+         * 갖춘 개수마다의 보너스를 정합니다.
+         *
+         * @param count 갖춘 개수
+         * @param stats 능력치의 이름과 값
+         * @param lore 아이템에 표시할 설명
+         * @return 이 builder
+         */
+        public Builder bonus(int count, java.util.Map<String, ?> stats, String... lore) { return set("bonuses." + count + ".stats", stats).list("bonuses." + count + ".lore", (Object[]) lore); }
+    }
 }

@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.event;
 
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.event.EventSubscription;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
@@ -9,6 +10,8 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -18,7 +21,8 @@ public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> 
     private final Class<E> type;
     private EventPriority priority = EventPriority.NORMAL;
     private boolean ignoreCancelled;
-    private boolean once;
+    private int times = Integer.MAX_VALUE;
+    private Duration life;
     private Predicate<E> filter;
 
     public EventBuilderImpl(Plugin plugin, Class<E> type) {
@@ -46,7 +50,19 @@ public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> 
 
     @Override
     public EventBuilder<E> once() {
-        once = true;
+        return limit(1);
+    }
+
+    @Override
+    public EventBuilder<E> limit(int value) {
+        if (value < 1) throw new IllegalArgumentException("횟수는 1 이상이어야 합니다: " + value);
+        times = value;
+        return this;
+    }
+
+    @Override
+    public EventBuilder<E> expire(Duration time) {
+        life = time;
         return this;
     }
 
@@ -54,6 +70,7 @@ public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> 
     public EventSubscription handle(Consumer<E> handler) {
         Listener listener = new Listener() {};
         boolean[] active = {true};
+        AtomicInteger left = new AtomicInteger(times);
         EventSubscription subscription = new EventSubscription() {
             @Override
             public void unsubscribe() {
@@ -70,9 +87,11 @@ public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> 
             if (!active[0] || !type.isInstance(event)) return;
             E typed = type.cast(event);
             if (filter != null && !filter.test(typed)) return;
-            if (once) subscription.unsubscribe();
-            handler.accept(typed);
+            int rest = left.decrementAndGet(); // 여러 스레드에서 동시에 들어와도 정한 횟수만 받음
+            if (rest <= 0) subscription.unsubscribe();
+            if (rest >= 0) handler.accept(typed);
         }, plugin, ignoreCancelled);
+        if (life != null) SnowScheduler.of(plugin).global().after(life, subscription::unsubscribe);
         return subscription;
     }
 }

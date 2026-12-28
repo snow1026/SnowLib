@@ -42,6 +42,12 @@ public final class CooldownsImpl implements Cooldowns {
     }
 
     @Override
+    public synchronized void set(UUID id, Duration duration) {
+        if (duration.isZero() || duration.isNegative()) until.remove(id);
+        else until.put(id, System.currentTimeMillis() + duration.toMillis());
+    }
+
+    @Override
     public synchronized void resetAll() {
         until.clear();
     }

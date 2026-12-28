@@ -1,8 +1,11 @@
 package io.github.lumpq.snowlib.system;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import io.github.lumpq.snowlib.combat.Find;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * 기본으로 들어 있는 대상 고르기를 만드는 함수 모음입니다.
@@ -114,4 +117,34 @@ public final class Targets {
      * @return 대상을 고르는 함수
      */
     public static Targeter group(String group, double range) { return of("group", Map.of("group", group, "range", range)); }
+
+    /**
+     * 안쪽을 비운 고리 안입니다.
+     *
+     * @param inner 안쪽 반지름
+     * @param outer 바깥 반지름
+     * @return 대상
+     */
+    public static Targeter ring(double inner, double outer) { return of("ring", Map.of("inner", inner, "radius", outer)); }
+
+    /**
+     * 시전자를 마지막으로 때린 엔티티입니다.
+     *
+     * @return 대상
+     */
+    public static Targeter attacker() { return of("attacker", Map.of()); }
+
+    /**
+     * {@link Find}로 직접 찾습니다. 시전자가 없으면 아무도 고르지 않습니다.
+     *
+     * <pre>{@code
+     * .target(Targets.find(find -> find.radius(8).enemies().weakest().limit(2)))
+     * }</pre>
+     *
+     * @param setup 시전자를 기준으로 한 검색을 채울 함수
+     * @return 대상
+     */
+    public static Targeter find(UnaryOperator<Find> setup) {
+        return context -> context.caster() == null ? List.of() : setup.apply(Find.from(context.caster())).list().stream().map(context::at).toList();
+    }
 }

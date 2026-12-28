@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.system;
 import io.github.lumpq.snowlib.SnowProvider;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -14,16 +15,18 @@ import java.util.Map;
  *
  * <pre>{@code
  * Ability.builder(plugin, "fire_slash")
- *         .set("cost.mana", "20 + level * 2")
- *         .set("cooldown", "8 - stat.haste * 0.05")
- *         .set("target", Targets.cone(5, 90))
- *         .effects("effects", Effects.damage("fire", "stat.strength * 1.8"), context -> ...)
+ *         .cost("mana", "20 + level * 2")
+ *         .cooldown("8 - stat.haste * 0.05")
+ *         .target(Targets.cone(5, 90))
+ *         .onHit(Effects.damage("fire", "stat.strength * 1.8"), context -> ...)
+ *         .set("if", "stat.strength >= 10")      // yml의 이름으로도 정할 수 있음
  *         .register();
  * }</pre>
  *
  * @param <T> 항목의 타입
+ * @param <B> builder 자신의 타입
  */
-public final class EntryBuilder<T extends SnowEntry> {
+public class EntryBuilder<T extends SnowEntry, B extends EntryBuilder<T, B>> {
     private final Plugin plugin;
     private final Class<T> type;
     private final String name;
@@ -36,22 +39,35 @@ public final class EntryBuilder<T extends SnowEntry> {
      * @param type 항목의 타입
      * @param name 이름; ID는 {@code 플러그인이름:이름}이 됨
      */
-    public EntryBuilder(Plugin plugin, Class<T> type, String name) {
+    protected EntryBuilder(Plugin plugin, Class<T> type, String name) {
         this.plugin = plugin;
         this.type = type;
         this.name = name;
+    }
+
+    @SuppressWarnings("unchecked")
+    final B self() { return (B) this; }
+
+    /** yml에 적었을 때와 같은 값 */
+    private static Object plain(Object value) { return value instanceof Duration time ? (Object) (time.toMillis() / 1000.0) : value instanceof Formula formula ? formula.text() : value; }
+
+    /** 목록 설정에 값을 하나 더함 */
+    @SuppressWarnings("unchecked")
+    final B add(String path, Object value) {
+        ((List<Object>) values.computeIfAbsent(path, key -> new ArrayList<>())).add(value);
+        return self();
     }
 
     /**
      * 설정 하나를 정합니다.
      *
      * @param path yml의 이름; 하위 설정은 {@code cost.mana}처럼 점으로 이음
-     * @param value 숫자, 글, 참거짓, 목록, 맵, {@link Effect}, {@link Targeter}
+     * @param value 숫자, 글, 참거짓, 목록, 맵, {@link Duration}, {@link Formula}, {@link Effect}, {@link Targeter}
      * @return 이 builder
      */
-    public EntryBuilder<T> set(String path, Object value) {
-        values.put(path, value);
-        return this;
+    public B set(String path, Object value) {
+        values.put(path, plain(value));
+        return self();
     }
 
     /**
@@ -61,9 +77,9 @@ public final class EntryBuilder<T extends SnowEntry> {
      * @param items 목록의 값
      * @return 이 builder
      */
-    public EntryBuilder<T> list(String path, Object... items) {
+    public B list(String path, Object... items) {
         values.put(path, List.of(items));
-        return this;
+        return self();
     }
 
     /**
@@ -74,9 +90,9 @@ public final class EntryBuilder<T extends SnowEntry> {
      * @return 이 builder
      */
     @SuppressWarnings("unchecked")
-    public EntryBuilder<T> effects(String path, Effect... effects) {
+    public B effects(String path, Effect... effects) {
         ((List<Object>) values.computeIfAbsent(path, key -> new ArrayList<>())).addAll(Arrays.asList(effects));
-        return this;
+        return self();
     }
 
     /**

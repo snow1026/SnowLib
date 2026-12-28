@@ -1,6 +1,9 @@
 package io.github.lumpq.snowlib.bootstrap;
 
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Control;
+import io.github.lumpq.snowlib.combat.Modifier;
 import io.github.lumpq.snowlib.command.GameArguments;
 import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.content.Dialogue;
@@ -9,6 +12,7 @@ import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hud;
+import io.github.lumpq.snowlib.fx.Screen;
 import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
@@ -18,7 +22,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
-import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -26,6 +29,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.time.Duration;
 import java.util.Locale;
 
 /** yml의 actions에서 쓸 수 있는 기본 액션 */
@@ -146,11 +150,33 @@ final class BuiltinActions {
                 if (entity.getScoreboardTags().contains(parts[0])) SnowScheduler.of(plugin).runOwned(entity, () -> MobTexture.play(entity, parts[1]));
             }
         });
-        // heal 체력
+        // heal 체력. 음수면 줄임
         actions.register(plugin, "heal", (ctx, args) -> {
-            Player player = ctx.player();
-            double max = SnowImpl.get().lookup().attribute("max_health").map(player::getAttribute).map(AttributeInstance::getValue).orElse(20.0);
-            if (!player.isDead()) player.setHealth(Math.clamp(player.getHealth() + Double.parseDouble(args), 0, max));
+            double amount = Double.parseDouble(args);
+            if (amount >= 0) Combat.heal(ctx.player(), amount);
+            else if (!ctx.player().isDead()) ctx.player().setHealth(Math.max(0, ctx.player().getHealth() + amount));
+        });
+        // control 효과 초, cleanse
+        actions.register(plugin, "control", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            Combat.control(ctx.player(), Control.valueOf(parts[0].toUpperCase(Locale.ROOT)), seconds(parts, 1, 1), null);
+        });
+        actions.register(plugin, "cleanse", (ctx, args) -> Combat.cleanse(ctx.player()));
+        // shield 양 초, modify 수치 퍼센트 초, protect 초
+        actions.register(plugin, "shield", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            Combat.shield(ctx.player(), "action", Double.parseDouble(parts[0]), seconds(parts, 1, 10));
+        });
+        actions.register(plugin, "modify", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            Combat.modify(ctx.player(), Modifier.valueOf(parts[0].toUpperCase(Locale.ROOT)), "action", Double.parseDouble(parts[1]), seconds(parts, 2, 10));
+        });
+        actions.register(plugin, "protect", (ctx, args) -> Combat.protect(ctx.player(), seconds(args.split("\\s+"), 0, 1)));
+        // shake 초, vignette 진하기 초
+        actions.register(plugin, "shake", (ctx, args) -> Screen.shake(plugin, ctx.player(), seconds(args.split("\\s+"), 0, 0.4)));
+        actions.register(plugin, "vignette", (ctx, args) -> {
+            String[] parts = args.split("\\s+");
+            Screen.vignette(plugin, ctx.player(), Double.parseDouble(parts[0]), seconds(parts, 1, 1));
         });
         // effect 이름 초 [단계]
         actions.register(plugin, "effect", (ctx, args) -> {
@@ -183,6 +209,10 @@ final class BuiltinActions {
             }
             ctx.player().playSound(ctx.player().getLocation(), sound, volume, pitch);
         });
+    }
+
+    private static Duration seconds(String[] parts, int index, double def) {
+        return Duration.ofMillis((long) ((parts.length > index && !parts[index].isEmpty() ? Double.parseDouble(parts[index]) : def) * 1000));
     }
 
     private static String resolve(String args, Player player) {

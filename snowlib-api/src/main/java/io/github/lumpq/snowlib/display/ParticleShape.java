@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.display;
 
+import io.github.lumpq.snowlib.fx.Shape;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
 
@@ -23,7 +24,19 @@ public enum ParticleShape {
     /** 바라보는 방향의 부채꼴 */
     CONE,
     /** 위로 올라가는 나선 */
-    HELIX;
+    HELIX,
+    /** 앞을 가운데로 한 120도의 둥근 자국. 칼을 휘두른 모양 */
+    ARC,
+    /** 별 */
+    STAR,
+    /** 네모 */
+    SQUARE,
+    /** 안에서 밖으로 풀리는 소용돌이 */
+    SPIRAL,
+    /** 위로 갈수록 넓어지는 회오리 */
+    TORNADO,
+    /** 앞에서 보이는 세워진 하트 */
+    HEART;
 
     /**
      * 이름으로 모양을 찾습니다.
@@ -36,7 +49,7 @@ public enum ParticleShape {
         try {
             return valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("모양은 point, ring, disc, sphere, line, cone, helix 중에서 고르세요: " + name);
+            throw new IllegalArgumentException("모양은 point, ring, disc, sphere, line, cone, helix, arc, star, square, spiral, tornado, heart 중에서 고르세요: " + name);
         }
     }
 
@@ -49,6 +62,16 @@ public enum ParticleShape {
      * @return 점의 위치
      */
     public List<Location> points(Location center, double size, int count) {
+        Shape shape = switch (this) {
+            case ARC -> Shape.arc(size, 120, count);
+            case STAR -> Shape.star(5, size, size * 0.4, Math.max(1, count / 10));
+            case SQUARE -> Shape.polygon(4, size, Math.max(1, count / 4)).rotateY(45);
+            case SPIRAL -> Shape.spiral(size, 2, count);
+            case TORNADO -> Shape.tornado(size, size * 2, 4, count);
+            case HEART -> Shape.heart(size, count);
+            default -> null;
+        };
+        if (shape != null) return shape.flat(center);
         List<Location> result = new ArrayList<>(count);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < count; i++) {
@@ -70,7 +93,7 @@ public enum ParticleShape {
                 }
                 case LINE -> center.getDirection().multiply(size * (count == 1 ? 1 : (double) i / (count - 1)));
                 case CONE -> center.getDirection().rotateAroundY(Math.toRadians(random.nextDouble(-45, 45))).multiply(Math.sqrt(random.nextDouble()) * size);
-                case HELIX -> new Vector(Math.cos(angle * 3) * size, ratio * size * 2, Math.sin(angle * 3) * size);
+                default -> new Vector(Math.cos(angle * 3) * size, ratio * size * 2, Math.sin(angle * 3) * size);
             }));
         }
         return result;

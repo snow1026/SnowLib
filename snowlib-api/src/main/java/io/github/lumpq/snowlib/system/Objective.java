@@ -62,7 +62,7 @@ public interface Objective extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Objective> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Objective.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /** {@return 정의에 적은 분류} */
     String category();
@@ -137,4 +137,139 @@ public interface Objective extends SnowEntry {
      * @return 제한 시간이 없거나 진행 중이 아니면 {@code null}
      */
     Duration remaining(Player player);
+
+    /** {@link Objective}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<Objective, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Objective.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 설명을 정합니다.
+         *
+         * @param lines MiniMessage 줄
+         * @return 이 builder
+         */
+        public Builder description(String... lines) { return list("description", (Object[]) lines); }
+
+        /**
+         * 메뉴에 표시할 아이템을 정합니다.
+         *
+         * @param item 바닐라 이름이나 커스텀 아이템 ID
+         * @return 이 builder
+         */
+        public Builder icon(String item) { return set("icon", item); }
+
+        /**
+         * 분류를 정합니다.
+         *
+         * @param category 분류의 이름
+         * @return 이 builder
+         */
+        public Builder category(String category) { return set("category", category); }
+
+        /**
+         * 시작할 수 있는 조건을 정합니다.
+         *
+         * @param condition yml의 {@code if}와 같은 조건
+         * @return 이 builder
+         */
+        public Builder condition(String condition) { return set("if", condition); }
+
+        /**
+         * 먼저 끝내야 하는 목표를 정합니다.
+         *
+         * @param objectives 목표의 이름
+         * @return 이 builder
+         */
+        public Builder requires(String... objectives) { return list("requires", (Object[]) objectives); }
+
+        /**
+         * 조건이 맞으면 저절로 시작합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder auto() { return set("auto", true); }
+
+        /**
+         * 다시 할 수 있게 합니다.
+         *
+         * @param every {@code always}, {@code daily}, {@code weekly} 또는 {@code 6h} 같은 시간
+         * @return 이 builder
+         */
+        public Builder repeat(String every) { return set("repeat", every); }
+
+        /**
+         * 세부 목표를 위에서부터 하나씩 하게 합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder ordered() { return set("ordered", true); }
+
+        /**
+         * 제한 시간을 정합니다.
+         *
+         * @param time 제한 시간
+         * @return 이 builder
+         */
+        public Builder timeLimit(Duration time) { return set("time-limit", time); }
+
+        /**
+         * 다 채워도 {@link Objective#complete}를 부를 때까지 끝내지 않습니다.
+         *
+         * @return 이 builder
+         */
+        public Builder manual() { return set("auto-complete", false); }
+
+        /**
+         * 가까운 그룹원과 진행도를 함께 올립니다.
+         *
+         * @param group 그룹 종류
+         * @param range 함께 오르는 거리
+         * @return 이 builder
+         */
+        public Builder share(String group, double range) { return set("share", group).set("share-range", range); }
+
+        /**
+         * 활동으로 채우는 세부 목표를 추가합니다.
+         *
+         * @param key 목표의 이름
+         * @param text 표시할 글
+         * @param activity {@code kill}, {@code break} 같은 활동
+         * @param match 대상의 이름, 커스텀 ID, {@code #tag}
+         * @param amount 채울 숫자나 수식
+         * @return 이 builder
+         */
+        public Builder goal(String key, String text, String activity, String match, Object amount) { return set("goals." + key, java.util.Map.of("text", text, "type", activity, "match", java.util.List.of(match), "amount", String.valueOf(amount))); }
+
+        /**
+         * 시작할 때 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onStart(Effect... effects) { return effects("start", effects); }
+
+        /**
+         * 끝내면 실행합니다. 보상을 줄 때 씁니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onComplete(Effect... effects) { return effects("complete", effects); }
+
+        /**
+         * 제한 시간을 넘기면 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onFail(Effect... effects) { return effects("fail", effects); }
+    }
 }

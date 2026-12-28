@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.action;
 
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Control;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.core.SnowImpl;
@@ -108,6 +110,9 @@ public final class Conditions {
             case "gamemode" -> player.getGameMode() == GameMode.valueOf(part[1].toUpperCase(Locale.ROOT));
             case "world" -> player.getWorld().getName().equalsIgnoreCase(part[1]);
             case "region" -> Region.fromId(part[1]).contains(player.getLocation());
+            case "fighting" -> Combat.inFight(player, Duration.ofMillis(part.length > 1 ? ActionScript.ticks(part[1], context) * 50 : 10_000));
+            case "shielded" -> Combat.shield(player) >= (part.length > 1 ? Double.parseDouble(part[1]) : 0.01);
+            case "controlled" -> java.util.Arrays.stream(Control.values()).anyMatch(control -> (part.length < 2 || control.name().equalsIgnoreCase(part[1])) && Combat.controlled(player, control));
             case "day" -> player.getWorld().getTime() < 13000;
             case "night" -> player.getWorld().getTime() >= 13000;
             case "item" -> count(player, id(part[1])) >= (part.length > 2 ? Integer.parseInt(part[2]) : 1);

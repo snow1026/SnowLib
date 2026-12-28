@@ -32,7 +32,7 @@ public interface Currency extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Currency> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Currency.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /**
      * 접속 중인 플레이어의 잔액을 구합니다.
@@ -105,4 +105,56 @@ public interface Currency extends SnowEntry {
      * @return MiniMessage 글
      */
     String format(double amount);
+
+    /** {@link Currency}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<Currency, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Currency.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 표시 형식을 정합니다.
+         *
+         * @param mini {@code <amount>}가 숫자로 바뀌는 글
+         * @param decimals 소수점 자리
+         * @return 이 builder
+         */
+        public Builder format(String mini, int decimals) { return set("format", mini).set("decimals", decimals); }
+
+        /**
+         * 처음 가진 양을 정합니다.
+         *
+         * @param amount 처음 가진 양
+         * @return 이 builder
+         */
+        public Builder start(double amount) { return set("start", amount); }
+
+        /**
+         * 가질 수 있는 최대치를 정합니다.
+         *
+         * @param amount 최대치
+         * @return 이 builder
+         */
+        public Builder max(double amount) { return set("max", amount); }
+
+        /**
+         * Vault를 쓰는 플러그인에 서버의 돈으로 제공합니다.
+         *
+         * @return 이 builder
+         */
+        public Builder vault() { return set("vault", true); }
+
+        /**
+         * 들어오고 나간 기록을 데이터베이스에 남깁니다.
+         *
+         * @return 이 builder
+         */
+        public Builder logged() { return set("log", true); }
+    }
 }

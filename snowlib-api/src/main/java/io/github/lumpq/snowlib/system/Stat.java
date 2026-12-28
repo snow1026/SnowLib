@@ -32,7 +32,7 @@ public interface Stat extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Stat> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Stat.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /**
      * 최종 값을 구합니다.
@@ -73,4 +73,52 @@ public interface Stat extends SnowEntry {
      * @return 표시할 글
      */
     String format(double value);
+
+    /** {@link Stat}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<Stat, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Stat.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 기본값을 정합니다.
+         *
+         * @param value 숫자나 수식. {@code "level * 2"}처럼 다른 값으로 정할 수 있음
+         * @return 이 builder
+         */
+        public Builder base(Object value) { return set("base", value); }
+
+        /**
+         * 최솟값과 최댓값을 정합니다.
+         *
+         * @param min 최솟값
+         * @param max 최댓값
+         * @return 이 builder
+         */
+        public Builder range(double min, double max) { return set("min", min).set("max", max); }
+
+        /**
+         * 표시 형식을 정합니다.
+         *
+         * @param decimals 소수점 자리
+         * @param suffix 뒤에 붙일 단위. 예: {@code %}
+         * @return 이 builder
+         */
+        public Builder format(int decimals, String suffix) { return set("decimals", decimals).set("suffix", suffix); }
+
+        /**
+         * 바닐라 속성에 연결합니다.
+         *
+         * @param attribute {@code max_health} 같은 속성 이름
+         * @param value 속성에 더할 수식. {@code value}가 능력치의 값
+         * @return 이 builder
+         */
+        public Builder attribute(String attribute, Object value) { return set("attribute", attribute).set("attribute-value", value); }
+    }
 }

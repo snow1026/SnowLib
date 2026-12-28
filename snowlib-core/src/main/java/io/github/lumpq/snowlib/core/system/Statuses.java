@@ -160,7 +160,10 @@ final class Statuses implements Listener {
         }
     }
 
-    boolean prevented(LivingEntity entity, String action) {
+    boolean prevented(LivingEntity entity, String action) { return holds(entity, action) || Systems.snow().combat().prevented(entity, action); }
+
+    /** 정의한 상태가 막는지. Combat으로 건 효과는 보지 않음 */
+    boolean holds(LivingEntity entity, String action) {
         Systems.Body body = systems.peek(entity);
         if (body == null) return false;
         for (String id : body.statuses.keySet()) {

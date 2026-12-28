@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib;
 
+import io.github.lumpq.snowlib.combat.SnowCombat;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.content.SnowContent;
@@ -15,7 +16,6 @@ import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.registry.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
-import io.github.lumpq.snowlib.system.SnowSystems;
 import io.github.lumpq.snowlib.system.SnowSystems;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
@@ -244,6 +244,13 @@ public interface Snow {
      * @return 구성 요소 서비스
      */
     SnowSystems systems();
+
+    /**
+     * 행동 제한, 보호막, 적대감 같은 전투 상태를 기억하는 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.combat.Combat}을 사용하세요.
+     *
+     * @return 전투 서비스
+     */
+    SnowCombat combat();
 
     /**
      * 플레이어에게 글을 입력받습니다. 보통 {@link SnowInput#ask(Player)}를 사용하세요.

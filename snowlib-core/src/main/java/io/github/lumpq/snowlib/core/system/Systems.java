@@ -556,6 +556,19 @@ public final class Systems implements SnowSystems, Listener {
     @Override
     public void openObjectives(Player player) { objectives.open(player); }
 
+    /** 기술의 시전을 끊음 */
+    public void interrupt(LivingEntity entity) {
+        if (enabled) abilities.interrupt(entity);
+    }
+
+    /** 정의한 상태가 몹의 이동을 막고 있는지 */
+    public boolean holding(LivingEntity entity) { return enabled && statuses.holds(entity, "move"); }
+
+    /** 효과의 피해를 주는 중인지 */
+    public boolean dealing() { return damages.busy(); }
+
+    public boolean enemies(LivingEntity entity, LivingEntity other) { return targeting.enemies(entity, other); }
+
     @Override
     public AbilityBar abilityBar() { return abilities.bar; }
 

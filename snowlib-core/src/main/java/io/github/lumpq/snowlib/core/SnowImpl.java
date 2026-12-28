@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.core.combat.CombatImpl;
 import io.github.lumpq.snowlib.core.command.CommandRegistryImpl;
 import io.github.lumpq.snowlib.core.command.CommandsImpl;
 import io.github.lumpq.snowlib.core.config.SnowConfigImpl;
@@ -78,6 +79,7 @@ public final class SnowImpl implements Snow, Listener {
     private final Plugin library;
     private final Systems systems;
     private final ContentImpl content;
+    private final CombatImpl combat;
     private final Inputs inputs;
     private final WebEditor editor;
     private final DataStores data = new DataStores();
@@ -87,6 +89,7 @@ public final class SnowImpl implements Snow, Listener {
         this.pack = new SnowPackImpl(library);
         this.systems = new Systems(library);
         this.content = new ContentImpl(library, pack, systems);
+        this.combat = new CombatImpl(library);
         this.inputs = new Inputs(library);
         this.editor = new WebEditor(library);
         this.platform = platform;
@@ -111,6 +114,9 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public Systems systems() { return systems; }
+
+    @Override
+    public CombatImpl combat() { return combat; }
 
     public Inputs inputs() { return inputs; }
 
@@ -220,6 +226,7 @@ public final class SnowImpl implements Snow, Listener {
 
     public void shutdown() {
         editor.stop();
+        combat.stop();
         systems.stop(); // 상태와 위치를 되돌려야 하므로 데이터를 저장하기 전에
         content.stop();
         pack.stop();

@@ -138,7 +138,8 @@ final class Damages implements Listener {
 
     double deal(Damage damage) {
         LivingEntity victim = Objects.requireNonNull(damage.victim(), "피해를 받을 엔티티가 필요합니다.");
-        if (victim.isDead() || !victim.isValid() || damage.base() <= 0) return 0;
+        double amount = damage.amount(); // 단계를 계산하기 전에 Damage의 메서드로 바꾼 값
+        if (victim.isDead() || !victim.isValid() || amount <= 0) return 0;
         Pending before = current.get();
         Pending pending = new Pending(damage, true);
         current.set(pending);
@@ -146,8 +147,8 @@ final class Damages implements Listener {
         int immune = victim.getNoDamageTicks();
         victim.setNoDamageTicks(0);
         try {
-            if (damage.attacker() != null) victim.damage(damage.base(), damage.attacker());
-            else victim.damage(damage.base());
+            if (damage.attacker() != null) victim.damage(amount, damage.attacker());
+            else victim.damage(amount);
         } finally {
             if (before == null) current.remove();
             else current.set(before);

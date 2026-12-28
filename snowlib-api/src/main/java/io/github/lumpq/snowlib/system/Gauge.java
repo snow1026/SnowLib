@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.SnowProvider;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -31,7 +32,7 @@ public interface Gauge extends SnowEntry {
      * @param name 이름
      * @return 새 builder
      */
-    static EntryBuilder<Gauge> builder(Plugin plugin, String name) { return new EntryBuilder<>(plugin, Gauge.class, name); }
+    static Builder builder(Plugin plugin, String name) { return new Builder(plugin, name); }
 
     /**
      * 현재 값을 구합니다.
@@ -73,4 +74,72 @@ public interface Gauge extends SnowEntry {
      * @return 모자라서 빼지 않았으면 {@code false}
      */
     boolean take(LivingEntity entity, double amount);
+
+    /** {@link Gauge}의 설정을 이름 있는 메서드로 정하는 builder입니다. 여기에 없는 설정은 {@link #set}으로 정합니다. */
+    final class Builder extends EntryBuilder<Gauge, Builder> {
+        private Builder(Plugin plugin, String name) { super(plugin, Gauge.class, name); }
+
+        /**
+         * 표시할 이름을 정합니다.
+         *
+         * @param mini MiniMessage 이름
+         * @return 이 builder
+         */
+        public Builder name(String mini) { return set("name", mini); }
+
+        /**
+         * 최댓값을 정합니다.
+         *
+         * @param value 숫자나 수식
+         * @return 이 builder
+         */
+        public Builder max(Object value) { return set("max", value); }
+
+        /**
+         * 처음 값을 정합니다. 정하지 않으면 최댓값에서 시작합니다.
+         *
+         * @param value 숫자나 수식
+         * @return 이 builder
+         */
+        public Builder start(Object value) { return set("start", value); }
+
+        /**
+         * 저절로 차는 양을 정합니다.
+         *
+         * @param perSecond 1초마다 더할 숫자나 수식. 음수면 줄어듦
+         * @return 이 builder
+         */
+        public Builder regen(Object perSecond) { return set("regen", perSecond); }
+
+        /**
+         * 쓴 뒤 다시 차기까지 기다릴 시간을 정합니다.
+         *
+         * @param time 기다릴 시간
+         * @return 이 builder
+         */
+        public Builder regenDelay(Duration time) { return set("regen-delay", time); }
+
+        /**
+         * 죽으면 처음 값으로 되돌립니다.
+         *
+         * @return 이 builder
+         */
+        public Builder resetOnDeath() { return set("reset-on-death", true); }
+
+        /**
+         * 0이 되면 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onEmpty(Effect... effects) { return effects("on-empty", effects); }
+
+        /**
+         * 최댓값이 되면 실행합니다.
+         *
+         * @param effects 실행할 효과
+         * @return 이 builder
+         */
+        public Builder onFull(Effect... effects) { return effects("on-full", effects); }
+    }
 }

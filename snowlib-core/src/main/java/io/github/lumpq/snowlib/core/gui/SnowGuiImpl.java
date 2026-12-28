@@ -477,6 +477,7 @@ public final class SnowGuiImpl implements SnowGui {
     }
 
     private ItemStack itemOf(SnowItem item, Player viewer) {
+        if (item == null) return null; // dynamic이 빈 칸을 원함
         SnowItem copy = item.copy();
         vars.forEach(copy::with);
         raws.forEach(copy::raw);

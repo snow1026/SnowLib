@@ -1,6 +1,8 @@
 package io.github.lumpq.snowlib.core.system;
 
 import io.github.lumpq.snowlib.action.ActionContext;
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.combat.Shot;
 import io.github.lumpq.snowlib.command.GameArguments;
 import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.core.action.Conditions;
@@ -46,9 +48,10 @@ final class EffectTypes {
         movement();
         looks();
         rewards();
+        CombatEffects.register(systems, this);
     }
 
-    private void builtin(String name, EffectType type) { types.put(null, name, type); }
+    void builtin(String name, EffectType type) { types.put(null, name, type); }
 
     // ---- 읽기 ----
     /** 목록의 이어진 글은 한 묶음의 액션으로 봐서 if·else·delay가 함께 동작하게 함 */
@@ -164,9 +167,17 @@ final class EffectTypes {
             Formula amount = s.number("amount", "1");
             boolean knockback = s.flag("knockback", true);
             List<String> tags = s.texts("tags");
+            Formula vary = s.number("vary", "0");
+            Formula critical = s.number("critical-chance", "0");
+            Formula multiplier = s.number("critical-damage", "1.5");
+            Formula behind = s.number("behind", "1"); // 뒤에서 맞혔을 때의 배수
+            Formula lifesteal = s.number("lifesteal", "0");
             return ctx -> {
                 if (ctx.target() == null) return;
-                Damage damage = Damage.of(ctx.number(amount)).type(element).attacker(ctx.caster() == ctx.target() ? null : ctx.caster()).knockback(knockback).tag("effect");
+                LivingEntity attacker = ctx.caster() == ctx.target() ? null : ctx.caster();
+                Damage damage = Damage.of(ctx.number(amount)).type(element).attacker(attacker).knockback(knockback).tag("effect")
+                        .vary(ctx.number(vary)).critical(ctx.number(critical), ctx.number(multiplier))
+                        .bonus(attacker != null && Combat.behind(attacker, ctx.target()), ctx.number(behind)).lifesteal(ctx.number(lifesteal));
                 tags.forEach(damage::tag);
                 damage.values().putAll(ctx.values());
                 damage.deal(ctx.target());
@@ -175,8 +186,10 @@ final class EffectTypes {
         builtin("heal", s -> {
             Formula amount = s.number("amount", "1");
             return ctx -> {
-                LivingEntity target = ctx.target();
-                if (target != null && !target.isDead()) target.setHealth(Math.clamp(target.getHealth() + ctx.number(amount), 0, Targeting.maxHealth(target)));
+                double value = ctx.number(amount);
+                if (ctx.target() == null || ctx.target().isDead()) return;
+                if (value >= 0) Combat.heal(ctx.target(), value);
+                else ctx.target().setHealth(Math.max(0, ctx.target().getHealth() + value)); // 음수면 체력을 직접 줄임
             };
         });
         builtin("gauge", s -> {
@@ -309,115 +322,21 @@ final class EffectTypes {
         Effect end = s.effects("end"); // 벽에 닿거나 끝까지 갔을 때
         Drawing trail = s.has("particle") ? drawing(s) : null;
         String item = s.text("item", null);
+        int bounce = s.has("bounce") ? Integer.parseInt(s.text("bounce", "0")) : 0;
+        boolean ghost = s.flag("through-walls", false);
+        ItemStack shown = item == null ? null : Systems.snow().content().item(item, 1, null).orElse(null);
         return ctx -> {
             if (ctx.caster() == null) return;
-            Location eye = ctx.caster().getEyeLocation().subtract(0, 0.2, 0);
-            Vector aim = ctx.caster() instanceof Mob mob && mob.getTarget() != null && mob.getTarget().getWorld().equals(mob.getWorld())
-                    ? mob.getTarget().getEyeLocation().toVector().subtract(eye.toVector()).normalize() : eye.getDirection();
-            int count = Math.clamp((int) ctx.number(amount), 1, 64);
-            for (int i = 0; i < count; i++) {
-                Vector direction = aim.clone().rotateAroundY(Math.toRadians((i - (count - 1) / 2.0) * ctx.number(spread)));
-                Shot shot = new Shot(ctx, eye.clone(), direction.multiply(ctx.number(speed) / 20), ctx.number(range), ctx.number(size), (int) ctx.number(pierce),
-                        gravity / 400, homing / 20, filter, hit, end, trail, item == null ? null : display(item, eye));
-                SnowScheduler.of(systems.plugin()).region(eye).runLater(1, () -> fly(shot));
-            }
+            Shot shot = Shot.from(ctx.caster()).speed(ctx.number(speed)).range(ctx.number(range)).size(ctx.number(size)).gravity(gravity).homing(homing)
+                    .pierce((int) ctx.number(pierce)).bounce(bounce).spread((int) ctx.number(amount), ctx.number(spread))
+                    .targets(entity -> entity != ctx.caster() && systems.targeting().accepts(filter, ctx.caster(), entity))
+                    .onHit((flight, entity) -> hit.apply(ctx.at(entity)))
+                    .onEnd(flight -> end.apply(ctx.at(flight.at())));
+            if (ghost) shot.ghost();
+            if (trail != null) shot.onTick(flight -> trail.draw(ctx, flight.at()));
+            if (item != null) shot.item(shown != null ? shown : Systems.snow().content().item(item, 1, null).orElseThrow(() -> new IllegalArgumentException("없는 아이템: " + item)));
+            shot.launch(systems.plugin());
         };
-    }
-
-    /** 날아가는 투사체 하나 */
-    private static final class Shot {
-        final EffectContext ctx;
-        final Location at;
-        final Vector velocity;
-        final double size;
-        final double gravity;
-        final double homing;
-        final Targeting.Filter filter;
-        final Effect hit;
-        final Effect end;
-        final Drawing trail;
-        final ItemDisplay display;
-        final Set<UUID> touched = new HashSet<>();
-        double left;
-        int pierce;
-
-        Shot(EffectContext ctx, Location at, Vector velocity, double left, double size, int pierce, double gravity, double homing, Targeting.Filter filter,
-             Effect hit, Effect end, Drawing trail, ItemDisplay display) {
-            this.ctx = ctx;
-            this.at = at;
-            this.velocity = velocity;
-            this.left = left;
-            this.size = size;
-            this.pierce = pierce;
-            this.gravity = gravity;
-            this.homing = homing;
-            this.filter = filter;
-            this.hit = hit;
-            this.end = end;
-            this.trail = trail;
-            this.display = display;
-        }
-    }
-
-    private ItemDisplay display(String item, Location at) {
-        ItemStack stack = Systems.snow().content().item(item, 1, null).orElseThrow(() -> new IllegalArgumentException("없는 아이템: " + item));
-        return Objects.requireNonNull(at.getWorld()).spawn(at, ItemDisplay.class, entity -> {
-            entity.setItemStack(stack);
-            entity.setPersistent(false);
-            entity.setTeleportDuration(1);
-        });
-    }
-
-    /** 한 틱마다 그 위치의 스레드에서 이어감 */
-    private void fly(Shot shot) {
-        World world = Objects.requireNonNull(shot.at.getWorld());
-        if (shot.homing > 0) steer(shot);
-        shot.velocity.setY(shot.velocity.getY() - shot.gravity);
-        double step = Math.min(shot.velocity.length(), shot.left);
-        boolean over = step < 1e-3;
-        if (!over) {
-            Vector direction = shot.velocity.clone().normalize();
-            RayTraceResult wall = world.rayTraceBlocks(shot.at, direction, step, FluidCollisionMode.NEVER, true);
-            double reach = wall == null ? step : wall.getHitPosition().distance(shot.at.toVector());
-            for (double walked = 0; walked < reach && !over; walked += Math.max(0.3, shot.size)) {
-                Location point = shot.at.clone().add(direction.clone().multiply(Math.min(walked + shot.size / 2, reach)));
-                for (LivingEntity entity : Targeting.near(point, shot.size)) {
-                    if (!systems.targeting().accepts(shot.filter, shot.ctx.caster(), entity) || entity == shot.ctx.caster() || !shot.touched.add(entity.getUniqueId())) continue;
-                    shot.hit.apply(shot.ctx.at(entity));
-                    if (shot.pierce-- <= 0) {
-                        shot.at.setX(point.getX());
-                        shot.at.setY(point.getY());
-                        shot.at.setZ(point.getZ());
-                        over = true;
-                        break;
-                    }
-                }
-            }
-            if (!over) {
-                shot.at.add(direction.multiply(Math.max(0, wall == null ? reach : reach - 0.1)));
-                shot.left -= step;
-                over = wall != null || shot.left <= 0;
-            }
-        }
-        if (shot.trail != null) shot.trail.draw(shot.ctx, shot.at);
-        if (shot.display != null) shot.display.teleport(shot.at.clone().setDirection(shot.velocity));
-        if (over) {
-            shot.end.apply(shot.ctx.at(shot.at));
-            if (shot.display != null) shot.display.remove();
-        } else {
-            SnowScheduler.of(systems.plugin()).region(shot.at).runLater(1, () -> fly(shot));
-        }
-    }
-
-    private void steer(Shot shot) {
-        LivingEntity target = Targeting.near(shot.at, 10).stream().filter(entity -> entity != shot.ctx.caster() && !shot.touched.contains(entity.getUniqueId())
-                && systems.targeting().accepts(shot.filter, shot.ctx.caster(), entity)).min(Comparator.comparingDouble(entity -> entity.getLocation().distanceSquared(shot.at))).orElse(null);
-        if (target == null) return;
-        double speed = shot.velocity.length();
-        Vector to = target.getLocation().add(0, target.getHeight() / 2, 0).toVector().subtract(shot.at.toVector());
-        if (to.lengthSquared() < 1e-6) return;
-        Vector next = shot.velocity.clone().normalize().add(to.normalize().multiply(shot.homing)).normalize().multiply(speed);
-        shot.velocity.copy(next);
     }
 
     private Effect zone(Settings s) {
@@ -502,7 +421,7 @@ final class EffectTypes {
 
     // ---- 보이고 들리는 것 ----
     /** 파티클 한 번을 그리는 방법 */
-    private record Drawing(Particle particle, Object data, ParticleShape shape, Formula size, Formula count, double speed, double height, double spread) {
+    record Drawing(Particle particle, Object data, ParticleShape shape, Formula size, Formula count, double speed, double height, double spread) {
         void draw(EffectContext ctx, Location at) {
             World world = Objects.requireNonNull(at.getWorld());
             Location center = at.clone().add(0, height, 0);
@@ -512,7 +431,8 @@ final class EffectTypes {
         }
     }
 
-    private Drawing drawing(Settings s) {
+    /** 색, 추가 값, 모양까지 읽음 */
+    static Drawing drawing(Settings s) {
         String name = s.required("particle").toLowerCase(Locale.ROOT);
         NamespacedKey key = NamespacedKey.fromString(name);
         Particle particle = key == null ? null : Registry.PARTICLE_TYPE.get(key);
@@ -535,7 +455,7 @@ final class EffectTypes {
             Drawing drawing = drawing(s);
             return ctx -> {
                 Location at = ctx.location();
-                if (ctx.caster() != null && (drawing.shape() == ParticleShape.LINE || drawing.shape() == ParticleShape.CONE)) at.setDirection(ctx.caster().getEyeLocation().getDirection());
+                if (ctx.caster() != null && (drawing.shape() == ParticleShape.LINE || drawing.shape() == ParticleShape.CONE || drawing.shape() == ParticleShape.ARC || drawing.shape() == ParticleShape.HEART)) at.setDirection(ctx.caster().getEyeLocation().getDirection());
                 drawing.draw(ctx, at);
             };
         });

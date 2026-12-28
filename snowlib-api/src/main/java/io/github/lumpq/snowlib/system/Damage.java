@@ -1,6 +1,8 @@
 package io.github.lumpq.snowlib.system;
 
 import io.github.lumpq.snowlib.SnowProvider;
+import io.github.lumpq.snowlib.combat.Combat;
+import io.github.lumpq.snowlib.math.Chance;
 import org.bukkit.entity.LivingEntity;
 
 import java.util.HashMap;
@@ -25,6 +27,7 @@ public final class Damage {
     private double amount;
     private boolean cancelled;
     private boolean knockback = true;
+    private double lifesteal;
 
     private Damage(double base) {
         this.base = base;
@@ -137,6 +140,48 @@ public final class Damage {
         return this;
     }
 
+    // ---- 자주 쓰는 계산 ----
+    /**
+     * 피해를 위아래로 조금 흔듭니다.
+     *
+     * @param percent 흔들 폭(퍼센트)
+     * @return 이 피해
+     */
+    public Damage vary(double percent) { return amount(Chance.around(amount, percent)); }
+
+    /**
+     * 확률로 치명타를 냅니다. 치명타면 {@code critical} 태그가 붙어 피해 숫자와 단계에서 구분할 수 있습니다.
+     *
+     * @param chance 확률(퍼센트)
+     * @param multiplier 치명타일 때 곱할 배수
+     * @return 이 피해
+     */
+    public Damage critical(double chance, double multiplier) { return Chance.percent(chance) ? amount(amount * multiplier).tag("critical") : this; }
+
+    /**
+     * 조건이 맞으면 피해를 곱합니다. 뒤에서 공격하거나 상대가 기절했을 때의 추가 피해에 씁니다.
+     *
+     * <pre>{@code
+     * Damage.of(10).attacker(player).bonus(Combat.behind(player, target), 1.5).deal(target);
+     * }</pre>
+     *
+     * @param condition 조건
+     * @param multiplier 곱할 배수
+     * @return 이 피해
+     */
+    public Damage bonus(boolean condition, double multiplier) { return condition ? amount(amount * multiplier) : this; }
+
+    /**
+     * 준 피해의 일부만큼 공격자를 회복합니다.
+     *
+     * @param percent 회복할 퍼센트
+     * @return 이 피해
+     */
+    public Damage lifesteal(double percent) {
+        lifesteal = percent;
+        return this;
+    }
+
     /** 피해를 막습니다. */
     public void cancel() { cancelled = true; }
 
@@ -149,5 +194,9 @@ public final class Damage {
      * @param target 대상
      * @return 실제로 준 피해; 막혔으면 0
      */
-    public double deal(LivingEntity target) { return SnowProvider.get().systems().deal(victim(target)); }
+    public double deal(LivingEntity target) {
+        double dealt = SnowProvider.get().systems().deal(victim(target));
+        if (lifesteal > 0 && attacker != null && dealt > 0) Combat.heal(attacker, dealt * lifesteal / 100);
+        return dealt;
+    }
 }
