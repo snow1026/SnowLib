@@ -21,6 +21,7 @@ import io.github.lumpq.snowlib.core.gui.GuiRegistryImpl;
 import io.github.lumpq.snowlib.core.gui.SnowGuiImpl;
 import io.github.lumpq.snowlib.core.input.Inputs;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
+import io.github.lumpq.snowlib.core.network.NetworkImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
@@ -88,12 +89,15 @@ public final class SnowImpl implements Snow, Listener {
     private final BrainsImpl brains;
     private final Inputs inputs;
     private final WebEditor editor;
-    private final DataStores data = new DataStores();
+    private final NetworkImpl network;
+    private final DataStores data;
     private final Languages languages;
     private final AutoReload reloader;
 
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
         this.library = library;
+        this.network = new NetworkImpl(library, () -> 20);
+        this.data = new DataStores(network.sessions());
         this.pack = new SnowPackImpl(library);
         this.systems = new Systems(library);
         this.content = new ContentImpl(library, pack, systems);
@@ -131,6 +135,9 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public BrainsImpl brains() { return brains; }
+
+    @Override
+    public NetworkImpl network() { return network; }
 
     public Inputs inputs() { return inputs; }
 
@@ -267,6 +274,7 @@ public final class SnowImpl implements Snow, Listener {
         owners.addAll(data.owners());
         customs.values().forEach(registry -> owners.addAll(registry.owners()));
         owners.forEach(this::release);
+        network.stop(); // 모든 데이터를 저장한 뒤 세션을 놓음
     }
 
     private void release(Plugin owner) {
@@ -274,6 +282,7 @@ public final class SnowImpl implements Snow, Listener {
         guiManager.closeAll(owner);
         inputs.release(owner);
         brains.release(owner);
+        network.release(owner);
         // 저장 설정이 있는 custom registry는 releaseAll 안에서 먼저 저장됨
         customs.values().forEach(registry -> registry.releaseAll(owner));
         SnowScheduler scheduler = schedulers.remove(owner);

@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:snowlib-api:1.4.0")
+    compileOnly("io.github.snow1026:snowlib-api:2.0.0-beta")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -216,6 +216,7 @@ PNG와 yml을 `plugins/SnowLibrary/pack`에 넣으면 서버가 리소스팩을 
 | [커스텀 콘텐츠와 월드](docs/content.md) | 커스텀 아이템, 제작법, 가구, 몹, 드롭 테이블, 광석, 구역, NPC와 대화, 액션 조건 |
 | [리소스팩](docs/pack.md) | 아이템·블록·갑옷·몹 모델, 새 블록, 글리프, 소리, 언어, 셰이더, 팩 병합과 배포 |
 | [홀로그램, HUD, 컷신](docs/display.md) | 플레이어별 홀로그램, 사이드바와 이미지 HUD, 시점이 움직이는 장면 |
+| [여러 서버 연동](docs/network.md) | Redis로 잇는 서버 이동, 알림, 함께 보는 값, 안전하게 이어지는 플레이어 데이터 |
 | [Kotlin](docs/kotlin.md) | 콜백 없이 기다리는 `launch`, 프로퍼티, 모든 기능의 DSL |
 | [서버 없이 시험하기](docs/testing.md) | JUnit으로 기술, 피해, GUI, 몹의 행동 확인 |
 | [서버 관리](docs/admin.md) | `/snowlib` 명령어, 자동 리로드, 기능 점검, 새 버전 알림, 웹 편집기 |
@@ -274,6 +275,6 @@ JDK 25와 JDK 21이 필요합니다. 첫 빌드는 Paper 개발 번들을 내려
 ./gradlew build                 # Windows PowerShell은 .\gradlew.bat build
 ```
 
-`build/libs/SnowLibrary-1.4.0.jar`가 서버에 설치하는 파일입니다. 자세한 내용은 [개발 문서](docs/development.md)를 참고하세요.
+`build/libs/SnowLibrary-2.0.0-beta.jar`가 서버에 설치하는 파일입니다. 자세한 내용은 [개발 문서](docs/development.md)를 참고하세요.
 
 문제는 [이슈](https://github.com/snow1026/SnowLib/issues)로 알려 주세요. `/snowlib debug`의 결과를 함께 적어 주시면 빨리 찾을 수 있습니다. 라이선스는 [Apache License 2.0](LICENSE)입니다.

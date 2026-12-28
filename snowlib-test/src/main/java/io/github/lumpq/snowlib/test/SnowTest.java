@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -106,7 +107,16 @@ public final class SnowTest implements AutoCloseable {
      *
      * @return 시험 환경
      */
-    public static SnowTest start() {
+    public static SnowTest start() { return start(Map.of()); }
+
+    /**
+     * SnowLibrary의 config.yml을 바꿔 가짜 서버를 켭니다.
+     *
+     * @param config 설정의 경로와 값. 예: {@code Map.of("network.enabled", true)}
+     * @return 켜진 서버
+     */
+    public static SnowTest start(Map<String, ?> config) {
+        TestLibrary.extra = Map.copyOf(config);
         try {
             return new SnowTest();
         } catch (RuntimeException | Error e) {

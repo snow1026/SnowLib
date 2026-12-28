@@ -3,6 +3,11 @@ package io.github.lumpq.snowlib.core.system;
 import com.google.gson.Gson;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
+import io.github.lumpq.snowlib.network.NetChannel;
+import io.github.lumpq.snowlib.network.Network;
+import io.github.lumpq.snowlib.network.NetworkPlayer;
+import io.github.lumpq.snowlib.network.NetworkPlayerEvent;
+import io.github.lumpq.snowlib.network.SharedMap;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.SnowTime;
@@ -42,10 +47,18 @@ final class Groups implements GroupAccess, Listener {
 
     private record Invite(GroupImpl group, long until) {}
 
+    /** 저장하지 않는 그룹을 다른 서버와 나누는 형식 */
+    private record Shared(String type, Saved saved) {}
+
+    /** 다른 서버에 알리는 변화. 전체를 보내면 동시에 바뀐 것을 잃으므로 바뀐 것만 보냄 */
+    private record Change(String id, String type, String what, String key, String value, Saved saved) {}
+
     private final Systems systems;
     final Store<Definition> store = new Store<>((name, section) -> parse(section));
     private final Map<UUID, GroupImpl> groups = new ConcurrentHashMap<>();
     private final Map<UUID, List<Invite>> invites = new ConcurrentHashMap<>();
+    private NetChannel<Change> changes;
+    private SharedMap<Shared> shared;
 
     Groups(Systems systems) {
         this.systems = systems;
@@ -68,15 +81,65 @@ final class Groups implements GroupAccess, Listener {
         systems.database().update("CREATE TABLE IF NOT EXISTS player_groups (id VARCHAR(36) PRIMARY KEY, type VARCHAR(100) NOT NULL, data " + (systems.database().isMysql() ? "MEDIUMTEXT" : "TEXT") + " NOT NULL)")
                 .thenCompose(ignored -> systems.database().query("SELECT id, type, data FROM player_groups", row -> new String[] {row.getString(1), row.getString(2), row.getString(3)}))
                 .thenAccept(rows -> rows.forEach(row -> {
-                    Saved saved = GSON.fromJson(row[2], Saved.class);
-                    GroupImpl group = new GroupImpl(UUID.fromString(row[0]), row[1], saved.name);
-                    saved.members.forEach((member, role) -> group.members.put(UUID.fromString(member), role));
-                    group.values.putAll(saved.values);
-                    groups.putIfAbsent(group.id, group);
+                    read(row[0], row[1], GSON.fromJson(row[2], Saved.class), true);
                 })).exceptionally(error -> {
                     systems.plugin().getLogger().log(Level.SEVERE, "그룹을 불러오지 못했습니다.", error);
                     return null;
                 });
+        if (!Network.enabled()) return;
+        changes = NetChannel.of(systems.plugin(), "groups", Change.class).listen((change, server) -> receive(change));
+        shared = SharedMap.of(systems.plugin(), "groups", Shared.class);
+        shared.ready().thenRun(() -> shared.all().forEach((id, group) -> read(id, group.type(), group.saved(), false)));
+    }
+
+    private void read(String id, String type, Saved saved, boolean kept) {
+        GroupImpl group = new GroupImpl(UUID.fromString(id), type, saved.name, kept);
+        saved.members.forEach((member, role) -> group.members.put(UUID.fromString(member), role));
+        group.values.putAll(saved.values);
+        groups.putIfAbsent(group.id, group);
+    }
+
+    /** 다른 서버에서 바뀐 것. 저장과 이벤트는 바꾼 서버가 했음 */
+    private void receive(Change change) {
+        UUID id = UUID.fromString(change.id());
+        if (change.what().equals("create")) {
+            Definition definition = store.get(change.type());
+            read(change.id(), change.type(), change.saved(), definition != null && definition.save());
+        }
+        GroupImpl group = groups.get(id);
+        if (group == null) return;
+        List<Player> before = group.online();
+        switch (change.what()) {
+            case "member" -> {
+                if (change.value() == null) group.members.remove(UUID.fromString(change.key()));
+                else group.members.put(UUID.fromString(change.key()), change.value());
+            }
+            case "value" -> {
+                if (change.value() == null) group.values.remove(change.key());
+                else group.values.put(change.key(), change.value());
+            }
+            case "name" -> group.name = change.value();
+            case "disband" -> groups.remove(id, group);
+            case "say" -> before.forEach(player -> SnowText.of(change.value()).send(player));
+            case "invite" -> {
+                Player player = Bukkit.getPlayer(UUID.fromString(change.key()));
+                if (player != null) group.invite(player);
+            }
+            default -> {}
+        }
+        if (!change.what().equals("say")) {
+            before.forEach(systems::refresh);
+            group.online().forEach(systems::refresh);
+        }
+    }
+
+    /** 저장하지 않는 그룹은 네트워크에 아무도 남지 않으면 사라짐 */
+    @EventHandler
+    public void onNetworkQuit(NetworkPlayerEvent event) {
+        if (event.getType() != NetworkPlayerEvent.Type.QUIT || !Network.enabled()) return;
+        for (GroupImpl group : List.copyOf(groups.values())) {
+            if (!group.kept && group.members.containsKey(event.getPlayer().id()) && group.connected().isEmpty()) group.disband();
+        }
     }
 
     /** 저장하지 않는 그룹의 종류를 만든 플러그인이 꺼지면 그룹도 없앰 */
@@ -142,6 +205,7 @@ final class Groups implements GroupAccess, Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         invites.remove(event.getPlayer().getUniqueId());
+        if (Network.enabled()) return; // 다른 서버로 옮기는 중일 수 있음
         for (GroupImpl group : List.copyOf(groups.values())) {
             if (!group.kept && group.members.containsKey(event.getPlayer().getUniqueId())
                     && group.members.keySet().stream().allMatch(id -> id.equals(event.getPlayer().getUniqueId()) || Bukkit.getPlayer(id) == null)) group.disband();
@@ -157,23 +221,33 @@ final class Groups implements GroupAccess, Listener {
         private final Map<UUID, String> members = Collections.synchronizedMap(new LinkedHashMap<>());
         private final Map<String, String> values = new ConcurrentHashMap<>();
 
-        GroupImpl(UUID id, String type, String name) {
+        /** @param kept 데이터베이스에 저장하는지. 불러온 그룹은 정의를 아직 읽기 전일 수 있어 따로 받음 */
+        GroupImpl(UUID id, String type, String name, boolean kept) {
             this.id = id;
             this.type = type;
             this.name = name;
-            Definition definition = store.get(type);
-            this.kept = definition == null || definition.save(); // 불러온 그룹은 정의를 아직 읽기 전일 수 있음
+            this.kept = kept;
+        }
+
+        /** 다른 서버에 알림 */
+        private void tell(String what, String key, String value) {
+            if (changes != null) changes.send(new Change(id.toString(), type, what, key, value, what.equals("create") ? saved() : null));
+        }
+
+        private Saved saved() {
+            Saved saved = new Saved();
+            saved.name = name;
+            members().forEach((member, role) -> saved.members.put(member.toString(), role));
+            saved.values.putAll(values);
+            return saved;
         }
 
         private Definition definition() { return Systems.need(store, type); }
 
         private void save() {
-            if (!kept || !exists()) return;
-            Saved saved = new Saved();
-            saved.name = name;
-            members().forEach((member, role) -> saved.members.put(member.toString(), role));
-            saved.values.putAll(values);
-            systems.database().update("REPLACE INTO player_groups (id, type, data) VALUES (?, ?, ?)", id.toString(), type, GSON.toJson(saved));
+            if (!exists()) return;
+            if (kept) systems.database().update("REPLACE INTO player_groups (id, type, data) VALUES (?, ?, ?)", id.toString(), type, GSON.toJson(saved()));
+            else if (shared != null) shared.put(id.toString(), new Shared(type, saved())).exceptionally(error -> null); // 연결이 돌아오면 다음 변화 때 다시 적음
         }
 
         private boolean call(UUID member, GroupEvent.Type what) { return !Systems.call(new GroupEvent(this, member, what)).isCancelled(); }
@@ -196,8 +270,12 @@ final class Groups implements GroupAccess, Listener {
         @Override
         public void name(String next) {
             name = next;
+            tell("name", null, next);
             save();
         }
+
+        @Override
+        public List<NetworkPlayer> connected() { return members().keySet().stream().map(member -> Network.player(member).orElse(null)).filter(Objects::nonNull).toList(); }
 
         @Override
         public boolean exists() { return groups.get(id) == this; }
@@ -235,8 +313,14 @@ final class Groups implements GroupAccess, Listener {
             String old = members.get(player.getUniqueId());
             if (old == null || old.equals(role)) return;
             if (old.equals(definition.first())) throw new IllegalArgumentException("먼저 다른 사람에게 " + role(leader()) + " 역할을 넘기세요.");
-            if (role.equals(definition.first())) members.put(leader(), List.copyOf(definition.roles().keySet()).get(1));
+            if (role.equals(definition.first())) {
+                UUID leader = leader();
+                String second = List.copyOf(definition.roles().keySet()).get(1);
+                members.put(leader, second);
+                tell("member", leader.toString(), second);
+            }
             members.put(player.getUniqueId(), role);
+            tell("member", player.getUniqueId().toString(), role);
             call(player.getUniqueId(), GroupEvent.Type.ROLE);
             save();
         }
@@ -250,7 +334,17 @@ final class Groups implements GroupAccess, Listener {
         }
 
         @Override
+        public boolean invite(UUID player) {
+            Player here = Bukkit.getPlayer(player);
+            if (here != null) invite(here);
+            else if (changes == null || Network.player(player).isEmpty()) return false;
+            else tell("invite", player.toString(), null);
+            return true;
+        }
+
+        @Override
         public void invite(Player player) {
+            if (!call(player.getUniqueId(), GroupEvent.Type.INVITE)) return;
             List<Invite> list = valid(player);
             list.removeIf(invite -> invite.group() == this);
             list.add(new Invite(this, SnowTime.now() + definition().inviteTime() * 50L));
@@ -260,6 +354,7 @@ final class Groups implements GroupAccess, Listener {
         public boolean add(Player player) {
             if (!exists() || members.size() >= maxMembers() || find(type, player.getUniqueId()) != null || !call(player.getUniqueId(), GroupEvent.Type.JOIN)) return false;
             members.put(player.getUniqueId(), definition().last());
+            tell("member", player.getUniqueId().toString(), definition().last());
             changed(player.getUniqueId());
             return true;
         }
@@ -273,10 +368,12 @@ final class Groups implements GroupAccess, Listener {
                 return;
             }
             boolean led = definition().first().equals(members.remove(member));
+            tell("member", member.toString(), null);
             if (led) { // 역할이 높은 순서, 같으면 먼저 들어온 사람
                 List<String> order = List.copyOf(definition().roles().keySet());
                 UUID next = members().entrySet().stream().min(Comparator.comparingInt(entry -> order.indexOf(entry.getValue()))).orElseThrow().getKey();
                 members.put(next, definition().first());
+                tell("member", next.toString(), definition().first());
                 call(next, GroupEvent.Type.ROLE);
             }
             call(member, GroupEvent.Type.LEAVE);
@@ -288,11 +385,16 @@ final class Groups implements GroupAccess, Listener {
             if (!groups.remove(id, this)) return;
             call(null, GroupEvent.Type.DISBAND);
             online().forEach(systems::refresh);
+            tell("disband", null, null);
             if (kept) systems.database().update("DELETE FROM player_groups WHERE id = ?", id.toString());
+            else if (shared != null) shared.remove(id.toString()).exceptionally(error -> null);
         }
 
         @Override
-        public void broadcast(String mini) { online().forEach(player -> SnowText.of(mini).send(player)); }
+        public void broadcast(String mini) {
+            online().forEach(player -> SnowText.of(mini).send(player));
+            tell("say", null, mini);
+        }
 
         @Override
         public String get(String key, String def) { return values.getOrDefault(key, def); }
@@ -301,6 +403,7 @@ final class Groups implements GroupAccess, Listener {
         public void set(String key, String value) {
             if (value == null) values.remove(key);
             else values.put(key, value);
+            tell("value", key, value);
             save();
         }
     }
@@ -321,10 +424,11 @@ final class Groups implements GroupAccess, Listener {
         public Group create(Player leader, String name) {
             Definition definition = Systems.need(store, id());
             if (find(id(), leader.getUniqueId()) != null) return null;
-            GroupImpl group = new GroupImpl(UUID.randomUUID(), id(), name);
+            GroupImpl group = new GroupImpl(UUID.randomUUID(), id(), name, definition.save());
             group.members.put(leader.getUniqueId(), definition.first());
             if (!group.call(leader.getUniqueId(), GroupEvent.Type.CREATE)) return null;
             groups.put(group.id, group);
+            group.tell("create", null, null);
             group.changed(leader.getUniqueId());
             return group;
         }

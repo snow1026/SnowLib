@@ -21,6 +21,7 @@ final class Currencies {
     private final Systems systems;
     final Store<Definition> store = new Store<>((name, section) -> parse(section), (id, currency) -> vault(id, currency), id -> {});
     private VaultBridge vault;
+    private io.github.lumpq.snowlib.network.NetChannel<Remote> remote;
 
     Currencies(Systems systems) {
         this.systems = systems;
@@ -34,8 +35,28 @@ final class Currencies {
     }
 
     void start() {
+        remote = io.github.lumpq.snowlib.network.NetChannel.of(systems.plugin(), "currency", Remote.class).answer(Boolean.class, this::receive);
         if (systems.database() == null) return;
         systems.database().update("CREATE TABLE IF NOT EXISTS currency_log (time BIGINT NOT NULL, uuid VARCHAR(36) NOT NULL, currency VARCHAR(100) NOT NULL, amount DOUBLE NOT NULL, balance DOUBLE NOT NULL, reason VARCHAR(200))");
+    }
+
+    /** 다른 서버에 접속한 플레이어의 재화를 바꿔 달라는 요청 */
+    private record Remote(String player, String currency, double amount, String reason) {}
+
+    /** 다른 서버가 맡긴 변화. 접속해 있으면 이벤트와 목표까지 보통 때처럼 처리함 */
+    private CompletableFuture<Boolean> receive(Remote request) {
+        Handle handle = new Handle(request.currency());
+        Player player = org.bukkit.Bukkit.getPlayer(UUID.fromString(request.player()));
+        if (player == null) return handle.addHere(UUID.fromString(request.player()), request.amount(), request.reason());
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        io.github.lumpq.snowlib.scheduler.SnowScheduler.of(systems.plugin()).entity(player, () -> result.complete(false)).run(() -> {
+            try {
+                result.complete(request.amount() >= 0 ? handle.give(player, request.amount(), request.reason()) : handle.take(player, -request.amount(), request.reason()));
+            } catch (RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
     }
 
     void stop() {
@@ -76,6 +97,7 @@ final class Currencies {
         double from = balance(player, id);
         double to = Math.clamp(round(currency, next), 0, currency.max());
         if (from == to) return true;
+        if (Systems.snow().network().sessions().frozen(player.getUniqueId())) return false; // 다른 서버로 옮겨 가는 중
         CurrencyChangeEvent event = Systems.call(new CurrencyChangeEvent(player, new Handle(id), from, to, reason));
         if (event.isCancelled()) return false;
         to = Math.clamp(round(currency, event.getTo()), 0, currency.max());
@@ -139,6 +161,11 @@ final class Currencies {
         @Override
         public CompletableFuture<Boolean> add(UUID player, double amount, String reason) {
             if (!Double.isFinite(amount)) throw new IllegalArgumentException("재화의 양이 숫자가 아닙니다: " + amount);
+            String server = Systems.snow().network().elsewhere(player);
+            return server == null ? addHere(player, amount, reason) : remote.ask(server, new Remote(player.toString(), id(), amount, reason), Boolean.class);
+        }
+
+        CompletableFuture<Boolean> addHere(UUID player, double amount, String reason) {
             Definition currency = Systems.need(store, id());
             boolean[] done = {false};
             double[] after = {0};

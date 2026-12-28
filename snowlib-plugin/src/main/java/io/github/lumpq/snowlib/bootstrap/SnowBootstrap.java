@@ -6,6 +6,8 @@ import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.ContentImpl;
 import io.github.lumpq.snowlib.core.editor.WebEditor;
+import io.github.lumpq.snowlib.core.network.NetworkImpl;
+import io.github.lumpq.snowlib.core.network.PlayerSync;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.PlatformLoader;
 import io.github.lumpq.snowlib.core.reload.AutoReload;
@@ -53,13 +55,17 @@ public final class SnowBootstrap {
         AutoReload.defaults(config);
         WebEditor.defaults(config);
         Systems.defaults(config);
+        NetworkImpl.defaults(config);
+        config.load(); // 리소스팩 설정은 아래의 pack().start가 더해 다시 저장함
         UpdateChecker updates = new UpdateChecker(plugin, UpdateChecker.LATEST, plugin.getDescription().getVersion());
         AdminCommand.register(plugin, updates);
+        snow.network().start(config); // 플레이어 데이터를 열기 전에
         snow.languages().start(config); // 아래에서 읽는 yml이 번역을 쓸 수 있음
         snow.pack().start(config);
         snow.combat().start(); // 마지막 공격자를 먼저 기록해야 맞았을 때의 기술이 읽을 수 있음
         snow.brains().start();
         snow.systems().start(config); // yml을 읽기 전에 켤지 정해야 함
+        PlayerSync.start(plugin, snow.network(), config);
         snow.content().start(config);
         snow.systems().ready();
 

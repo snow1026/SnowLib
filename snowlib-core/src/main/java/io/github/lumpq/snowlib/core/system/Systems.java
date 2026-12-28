@@ -331,6 +331,15 @@ public final class Systems implements SnowSystems, Listener {
         database = SnowDatabase.of(target, "storage");
         data = PlayerData.builder(plugin, "systems", EntityState.class, EntityState::new).database(database).build();
         for (Listener listener : List.of(this, statuses, damages, abilities, equipment, enchants, pets, objectives, groups, instances, leaderboards, itemTraits, gauges)) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        // 다른 서버로 넘기기 전의 마지막 저장. 나갈 때와 같은 정리를 함
+        snow().network().sessions().beforeSave(player -> {
+            Body body = bodies.get(player.getUniqueId());
+            if (body == null) return;
+            abilities.interrupt(player);
+            statuses.keep(body);
+            body.state.clean();
+        });
+        snow().network().sessions().stayed(player -> statuses.restore(body(player)));
         SystemActions.register(this);
         groups.start();
         leaderboards.start();

@@ -6,7 +6,7 @@
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.snow1026:snowlib-test:1.4.0")
+    testImplementation("io.github.snow1026:snowlib-test:2.0.0-beta")
     testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
 }

@@ -1,15 +1,20 @@
 package io.github.lumpq.snowlib.data;
 
 import com.google.gson.Gson;
+import io.github.lumpq.snowlib.network.NetChannel;
+import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.plugin.Plugin;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 
@@ -23,7 +28,7 @@ import java.util.logging.Level;
  * warps.put("spawn", new Warp("world", 0, 64, 0));
  * }</pre>
  *
- * <p>여러 서버가 같은 MySQL을 쓰는 경우 다른 서버가 바꾼 값은 다시 켤 때 반영됩니다.
+ * <p>여러 서버가 같은 MySQL을 쓰는 경우 다른 서버가 바꾼 값은 다시 켤 때 반영됩니다. {@link #synced()}를 부르면 바로 반영됩니다.
  *
  * @param <T> 값의 타입; JSON으로 저장할 수 있어야 함
  */
@@ -36,6 +41,8 @@ public final class DataMap<T> {
     private final Map<String, T> values = new ConcurrentHashMap<>();
     private final java.util.Set<String> removed = ConcurrentHashMap.newKeySet();
     private final CompletableFuture<Void> ready;
+    private final List<BiConsumer<String, T>> listeners = new CopyOnWriteArrayList<>();
+    private volatile NetChannel<String> channel; // 다른 서버에 바뀐 이름을 알림
     private CompletableFuture<?> last;
 
     private DataMap(Plugin plugin, SnowDatabase database, String name, Class<T> type) {
@@ -79,6 +86,41 @@ public final class DataMap<T> {
      */
     public static <T> DataMap<T> of(Plugin plugin, SnowDatabase database, String name, Class<T> type) { return new DataMap<>(plugin, database, name, type); }
 
+    /**
+     * 다른 서버가 바꾼 값을 바로 다시 읽습니다. config.yml의 {@code network}를 켜고 모든 서버가 같은 MySQL을 쓸 때만 뜻이 있습니다.
+     * 두 서버가 같은 이름을 동시에 바꾸면 나중에 저장한 값이 남으므로, 함께 세는 숫자는 {@link io.github.lumpq.snowlib.network.SharedMap#update}를 쓰세요.
+     *
+     * @return 이 맵
+     */
+    public synchronized DataMap<T> synced() {
+        if (channel == null) channel = NetChannel.of(plugin, "datamap " + table, String.class).listen((key, server) -> reload(key));
+        return this;
+    }
+
+    /**
+     * {@link #synced()}를 쓰는 동안 다른 서버가 값을 바꾸면 실행합니다. 전역 스레드에서 실행합니다.
+     *
+     * @param listener 이름과 새 값을 받을 작업; 지워졌으면 값이 {@code null}
+     * @return 이 맵
+     */
+    public DataMap<T> onChange(BiConsumer<String, T> listener) {
+        listeners.add(listener);
+        return this;
+    }
+
+    private void reload(String key) {
+        ready.thenCompose(ignored -> database.first("SELECT data FROM " + table + " WHERE name = ?", row -> row.getString(1), key)).whenComplete((found, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.WARNING, table + "에서 다른 서버가 바꾼 값을 읽지 못했습니다: " + key, error);
+                return;
+            }
+            T value = found.map(text -> gson.fromJson(text, type)).orElse(null);
+            if (value == null) values.remove(key);
+            else values.put(key, value);
+            if (!listeners.isEmpty() && plugin.isEnabled()) SnowScheduler.of(plugin).global().run(() -> listeners.forEach(listener -> listener.accept(key, value)));
+        });
+    }
+
     /** {@return 저장된 값을 모두 불러오면 완료되는 결과} */
     public CompletableFuture<Void> ready() { return ready; }
 
@@ -113,7 +155,7 @@ public final class DataMap<T> {
     public void put(String key, T value) {
         values.put(key, Objects.requireNonNull(value));
         String text = gson.toJson(value, type);
-        write("REPLACE INTO " + table + " (name, data) VALUES (?, ?)", key, text);
+        write(key, "REPLACE INTO " + table + " (name, data) VALUES (?, ?)", key, text);
     }
 
     /**
@@ -138,14 +180,15 @@ public final class DataMap<T> {
     public Optional<T> remove(String key) {
         T old = values.remove(key);
         if (!ready.isDone()) removed.add(key); // 아직 불러오는 중이면 뒤늦게 되살아나지 않게 함
-        if (old != null || !ready.isDone()) write("DELETE FROM " + table + " WHERE name = ?", key);
+        if (old != null || !ready.isDone()) write(key, "DELETE FROM " + table + " WHERE name = ?", key);
         return Optional.ofNullable(old);
     }
 
     /** 같은 이름을 연달아 바꿔도 순서가 지켜지게 하나씩 저장함 */
-    private synchronized void write(String sql, Object... args) {
+    private synchronized void write(String key, String sql, Object... args) {
         last = last.handle((value, error) -> null).thenCompose(ignored -> database.update(sql, args)).whenComplete((value, error) -> {
             if (error != null) plugin.getLogger().log(Level.SEVERE, table + "에 저장하지 못했습니다.", error);
+            else if (channel != null) channel.send(key);
         });
     }
 }

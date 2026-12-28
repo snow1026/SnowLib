@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.data;
 
+import io.github.lumpq.snowlib.core.network.Sessions;
 import io.github.lumpq.snowlib.data.PlayerData;
 import io.github.lumpq.snowlib.data.SnowDatabase;
 import org.bukkit.plugin.Plugin;
@@ -20,6 +21,12 @@ import java.util.function.Supplier;
 /** 플러그인이 연 저장소를 기억했다가 비활성화될 때 저장하고 닫음 */
 public final class DataStores {
     private record Owned<T>(Plugin owner, T value) {}
+
+    private final Sessions sessions;
+
+    public DataStores(Sessions sessions) {
+        this.sessions = sessions;
+    }
 
     private final Map<String, Owned<SqlDatabase>> databases = new ConcurrentHashMap<>();
     private final List<Owned<PlayerDataImpl<?>>> players = new CopyOnWriteArrayList<>();
@@ -45,7 +52,7 @@ public final class DataStores {
 
     public <T> PlayerData<T> players(Plugin plugin, String name, Class<T> type, Supplier<T> defaults, SnowDatabase database, Duration autoSave,
                                      Function<T, String> writer, Function<String, T> reader) {
-        PlayerDataImpl<T> data = new PlayerDataImpl<>(plugin, name, type, defaults, database, autoSave, writer, reader);
+        PlayerDataImpl<T> data = new PlayerDataImpl<>(sessions, plugin, name, type, defaults, database, autoSave, writer, reader);
         players.add(new Owned<>(plugin, data));
         return data;
     }

@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.core.data;
 
 import com.google.gson.Gson;
+import io.github.lumpq.snowlib.core.network.Sessions;
 import io.github.lumpq.snowlib.data.PlayerData;
 import io.github.lumpq.snowlib.data.SnowDatabase;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -55,10 +56,16 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
     /** 플레이어별로 저장과 불러오기의 순서를 지킴. MySQL은 여러 연결을 써서 순서가 바뀔 수 있음 */
     private final Map<UUID, CompletableFuture<?>> order = new ConcurrentHashMap<>();
     private final CompletableFuture<Integer> ready;
+    private final Sessions sessions;
+    private final Function<UUID, CompletableFuture<?>> saver = id -> {
+        Entry<T> entry = entries().get(id);
+        return entry == null ? CompletableFuture.completedFuture(null) : save(id, entry);
+    };
 
-    PlayerDataImpl(Plugin plugin, String name, Class<T> type, Supplier<T> defaults, SnowDatabase database, Duration autoSave,
+    PlayerDataImpl(Sessions sessions, Plugin plugin, String name, Class<T> type, Supplier<T> defaults, SnowDatabase database, Duration autoSave,
                    Function<T, String> writer, Function<String, T> reader) {
         if (!name.matches("[A-Za-z0-9_]{1,32}")) throw new IllegalArgumentException("데이터 이름에는 영문, 숫자, _만 32자까지 쓸 수 있습니다: " + name);
+        this.sessions = sessions;
         this.plugin = plugin;
         this.database = database;
         this.defaults = defaults;
@@ -71,6 +78,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
                 : "ON CONFLICT(uuid) DO UPDATE SET data = excluded.data, updated = excluded.updated");
         this.ready = database.update("CREATE TABLE IF NOT EXISTS " + table + " (uuid VARCHAR(36) PRIMARY KEY, data "
                 + (database.isMysql() ? "MEDIUMTEXT" : "TEXT") + " NOT NULL, updated BIGINT NOT NULL)");
+        sessions.saver(saver);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         // 서버가 켜진 채 플러그인을 다시 켠 경우
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -86,6 +94,8 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
             saveAll();
         });
     }
+
+    private Map<UUID, Entry<T>> entries() { return entries; }
 
     // ---- 읽기 ----
     private <R> CompletableFuture<R> ordered(UUID id, Supplier<CompletableFuture<R>> work) {
@@ -145,26 +155,28 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
     @Override
     public CompletableFuture<T> load(UUID player) {
         Entry<T> entry = entries.get(player);
-        return entry != null ? CompletableFuture.completedFuture(entry.value) : fetch(player).thenApply(found -> found.value);
+        if (entry != null && sessions.writable(player)) return CompletableFuture.completedFuture(entry.value);
+        return sessions.fresh(player).thenCompose(ignored -> fetch(player)).thenApply(found -> found.value);
     }
 
     @Override
     public CompletableFuture<T> edit(UUID player, UnaryOperator<T> change) {
         Entry<T> entry = entries.get(player);
-        if (entry != null) {
+        if (entry != null && sessions.writable(player)) {
             T value = change(entry, change);
             return save(player, entry).thenApply(ignored -> value);
         }
-        return ordered(player, () -> database.first("SELECT data FROM " + table + " WHERE uuid = ?", row -> row.getString(1), player).thenCompose(found -> {
+        return sessions.borrow(player, () -> ordered(player, () -> database.first("SELECT data FROM " + table + " WHERE uuid = ?", row -> row.getString(1), player).thenCompose(found -> {
             T value = change(new Entry<>(found.isEmpty() ? defaults.get() : reader.apply(found.get()), null), change);
             Entry<T> joined = entries.get(player);
-            if (joined != null) return CompletableFuture.failedFuture(new IllegalStateException("그 사이 플레이어가 접속했습니다. 다시 시도하세요: " + player));
+            if (joined != null && !sessions.guarded()) return CompletableFuture.failedFuture(new IllegalStateException("그 사이 플레이어가 접속했습니다. 다시 시도하세요: " + player));
             return database.update(upsert, player, writer.apply(value), SnowTime.now()).thenApply(ignored -> value);
-        }));
+        })));
     }
 
     /** 바뀌지 않았으면 저장하지 않음 */
     private CompletableFuture<?> save(UUID id, Entry<T> entry) {
+        if (!sessions.writable(id)) return CompletableFuture.completedFuture(null); // 다른 서버로 넘긴 값
         String text;
         synchronized (entry) {
             text = writer.apply(entry.value);
@@ -192,6 +204,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
     public void onLogin(AsyncPlayerPreLoginEvent event) {
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
         try {
+            sessions.enter(event.getUniqueId()); // 이전 서버가 저장을 마칠 때까지 기다림
             Entry<T> loaded = fetch(event.getUniqueId()).get(15, TimeUnit.SECONDS);
             entries.compute(event.getUniqueId(), (id, old) -> old != null && old.online ? old : loaded); // 같은 계정이 이미 접속 중이면 그 값이 최신임
         } catch (InterruptedException | ExecutionException | TimeoutException e) {
@@ -235,5 +248,6 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
         } catch (ExecutionException | TimeoutException e) {
             plugin.getLogger().log(Level.SEVERE, "플레이어 데이터를 모두 저장하지 못했습니다.", e);
         }
+        sessions.removeSaver(saver);
     }
 }

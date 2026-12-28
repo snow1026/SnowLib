@@ -4,12 +4,14 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 
-/** 그룹이 바뀔 때 호출됩니다. {@link Type#CREATE}와 {@link Type#JOIN}만 취소할 수 있습니다. */
+/** 그룹이 바뀔 때 호출됩니다. {@link Type#CREATE}, {@link Type#INVITE}, {@link Type#JOIN}만 취소할 수 있습니다. 여러 서버를 이은 경우 일이 일어난 서버에서만 호출됩니다. */
 public final class GroupEvent extends Event implements Cancellable {
     /** 무슨 일이 일어났는지 나타냅니다. */
     public enum Type {
         /** 만듦 */
         CREATE,
+        /** 초대받음. 초대받은 플레이어가 있는 서버에서 호출됨 */
+        INVITE,
         /** 들어옴 */
         JOIN,
         /** 나가거나 내보내짐 */

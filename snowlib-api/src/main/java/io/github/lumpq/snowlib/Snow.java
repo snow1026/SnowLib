@@ -264,6 +264,13 @@ public interface Snow {
     SnowBrains brains();
 
     /**
+     * 여러 서버를 잇는 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.network.Network}를 쓰세요.
+     *
+     * @return 네트워크 서비스
+     */
+    io.github.lumpq.snowlib.network.SnowNetwork network();
+
+    /**
      * 번역 파일을 읽습니다. 보통 {@link io.github.lumpq.snowlib.text.SnowLang#load(Plugin, String, String...)}를 사용하세요.
      *
      * @param plugin 플러그인

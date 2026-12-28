@@ -10,8 +10,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 플레이어의 인벤토리, 체력, 경험치, 위치를 담아 두었다가 되돌립니다. 미니게임에 들어갈 때 씁니다.
@@ -26,6 +28,24 @@ import java.util.Map;
  * <p>서버가 갑자기 꺼져도 잃지 않으려면 {@link #save()}한 글을 데이터베이스에 저장하고, 다시 접속했을 때 {@link #load(String)}로 되돌리세요.
  */
 public final class Snapshot {
+    /** 골라서 되돌릴 수 있는 부분입니다. */
+    public enum Part {
+        /** 인벤토리와 갑옷, 손에 든 칸 */
+        INVENTORY,
+        /** 엔더 상자 */
+        ENDER_CHEST,
+        /** 체력과 흡수 */
+        HEALTH,
+        /** 배고픔 */
+        FOOD,
+        /** 경험치 */
+        EXPERIENCE,
+        /** 포션 효과와 불 */
+        EFFECTS,
+        /** 게임 모드와 비행 */
+        GAME_MODE
+    }
+
     private final YamlConfiguration data;
 
     private Snapshot(YamlConfiguration data) {
@@ -42,6 +62,9 @@ public final class Snapshot {
         YamlConfiguration data = new YamlConfiguration();
         ItemStack[] items = player.getInventory().getContents();
         for (int i = 0; i < items.length; i++) if (!Items.isEmpty(items[i])) data.set("items." + i, items[i].clone());
+        data.set("has-ender", true); // 예전에 저장한 글로 엔더 상자를 비우지 않게 함
+        ItemStack[] ender = player.getEnderChest().getContents();
+        for (int i = 0; i < ender.length; i++) if (!Items.isEmpty(ender[i])) data.set("ender." + i, ender[i].clone());
         data.set("held", player.getInventory().getHeldItemSlot());
         data.set("health", player.getHealth());
         data.set("absorption", player.getAbsorptionAmount());
@@ -87,30 +110,57 @@ public final class Snapshot {
      */
     public void restore(Player player) {
         clear(player);
-        ItemStack[] items = new ItemStack[player.getInventory().getContents().length];
-        var saved = data.getConfigurationSection("items");
-        if (saved != null) {
-            for (String key : saved.getKeys(false)) {
-                int slot = Integer.parseInt(key);
-                ItemStack item = saved.getItemStack(key);
-                if (item != null && slot < items.length) items[slot] = item.clone();
-            }
+        restore(player, EnumSet.complementOf(EnumSet.of(Part.ENDER_CHEST)));
+    }
+
+    /**
+     * 정한 부분만 담을 때의 상태로 되돌리고 나머지는 그대로 둡니다.
+     *
+     * @param player 플레이어
+     * @param parts 되돌릴 부분
+     */
+    public void restore(Player player, Set<Part> parts) {
+        if (parts.contains(Part.INVENTORY)) {
+            player.getInventory().setContents(items("items", player.getInventory().getContents().length));
+            player.getInventory().setHeldItemSlot(data.getInt("held"));
         }
-        player.getInventory().setContents(items);
-        player.getInventory().setHeldItemSlot(data.getInt("held"));
-        for (Object effect : data.getList("effects", List.of())) if (effect instanceof PotionEffect potion) player.addPotionEffect(potion);
-        player.setGameMode(GameMode.valueOf(data.getString("mode", "SURVIVAL")));
-        player.setAllowFlight(data.getBoolean("fly"));
-        player.setFlying(data.getBoolean("fly") && data.getBoolean("flying"));
-        player.setFoodLevel(data.getInt("food"));
-        player.setSaturation((float) data.getDouble("saturation"));
-        player.setExhaustion((float) data.getDouble("exhaustion"));
-        player.setLevel(data.getInt("level"));
-        player.setExp((float) Math.clamp(data.getDouble("exp"), 0, 1));
-        player.setFireTicks(data.getInt("fire"));
-        if (!player.isDead()) player.setHealth(Math.clamp(data.getDouble("health"), 0.5, Combat.maxHealth(player)));
-        player.setAbsorptionAmount(Math.max(0, data.getDouble("absorption"))); // 흡수 효과가 최대치를 정하므로 효과 뒤에
+        if (parts.contains(Part.ENDER_CHEST) && data.getBoolean("has-ender")) player.getEnderChest().setContents(items("ender", player.getEnderChest().getSize()));
+        if (parts.contains(Part.EFFECTS)) {
+            for (PotionEffect effect : List.copyOf(player.getActivePotionEffects())) player.removePotionEffect(effect.getType());
+            for (Object effect : data.getList("effects", List.of())) if (effect instanceof PotionEffect potion) player.addPotionEffect(potion);
+            player.setFireTicks(data.getInt("fire"));
+        }
+        if (parts.contains(Part.GAME_MODE)) {
+            player.setGameMode(GameMode.valueOf(data.getString("mode", "SURVIVAL")));
+            player.setAllowFlight(data.getBoolean("fly"));
+            player.setFlying(data.getBoolean("fly") && data.getBoolean("flying"));
+        }
+        if (parts.contains(Part.FOOD)) {
+            player.setFoodLevel(data.getInt("food"));
+            player.setSaturation((float) data.getDouble("saturation"));
+            player.setExhaustion((float) data.getDouble("exhaustion"));
+        }
+        if (parts.contains(Part.EXPERIENCE)) {
+            player.setLevel(data.getInt("level"));
+            player.setExp((float) Math.clamp(data.getDouble("exp"), 0, 1));
+        }
+        if (parts.contains(Part.HEALTH)) {
+            if (!player.isDead()) player.setHealth(Math.clamp(data.getDouble("health"), 0.5, Combat.maxHealth(player)));
+            player.setAbsorptionAmount(Math.max(0, data.getDouble("absorption"))); // 흡수 효과가 최대치를 정하므로 효과 뒤에
+        }
         player.updateInventory();
+    }
+
+    private ItemStack[] items(String path, int size) {
+        ItemStack[] items = new ItemStack[size];
+        var saved = data.getConfigurationSection(path);
+        if (saved == null) return items;
+        for (String key : saved.getKeys(false)) {
+            int slot = Integer.parseInt(key);
+            ItemStack item = saved.getItemStack(key);
+            if (item != null && slot < size) items[slot] = item.clone();
+        }
+        return items;
     }
 
     /** {@return 담을 때의 위치; 월드가 없어졌으면 {@code null}} */

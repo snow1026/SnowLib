@@ -31,8 +31,11 @@ public interface Group {
     /** {@return 구성원의 UUID와 역할} */
     Map<UUID, String> members();
 
-    /** {@return 접속 중인 구성원} */
+    /** {@return 이 서버에 접속 중인 구성원} */
     List<Player> online();
+
+    /** {@return 어느 서버에든 접속 중인 구성원} */
+    List<io.github.lumpq.snowlib.network.NetworkPlayer> connected();
 
     /** {@return 가장 높은 역할을 가진 구성원} */
     UUID leader();
@@ -71,6 +74,14 @@ public interface Group {
      * @param player 초대할 플레이어
      */
     void invite(Player player);
+
+    /**
+     * 다른 서버에 있는 플레이어도 초대합니다. 초대받은 플레이어의 서버에서 {@link GroupEvent.Type#INVITE}가 호출되므로 거기서 안내를 보내세요.
+     *
+     * @param player 초대할 플레이어
+     * @return 어느 서버에든 접속해 있으면 {@code true}
+     */
+    boolean invite(UUID player);
 
     /**
      * 바로 넣습니다.
