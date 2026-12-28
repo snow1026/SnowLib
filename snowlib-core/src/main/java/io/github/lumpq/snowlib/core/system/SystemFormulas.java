@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.system.Pet;
 import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.combat.Control;
 import io.github.lumpq.snowlib.content.CustomMob;
@@ -52,6 +53,8 @@ final class SystemFormulas {
         systems.variable(null, "track", (entity, name) -> entity instanceof Player player ? systems.entry(Track.class, name).level(player) : 0);
         systems.variable(null, "balance", (entity, name) -> entity instanceof Player player ? systems.entry(Currency.class, name).balance(player) : 0);
         systems.variable(null, "profile", (entity, name) -> entity instanceof Player player && systems.entry(Profile.class, name).selected(player) ? 1 : 0);
+        systems.variable(null, "pet", (entity, name) -> entity instanceof Player player ? systems.entry(Pet.class, name).entity(player) != null ? systems.entry(Pet.class, name).level(player) : 0 : 0); // 데리고 있을 때만
+        systems.variable(null, "enchant", (entity, name) -> systems.enchants().worn(entity, name));
         systems.variable(null, "var", (entity, name) -> entity instanceof Player player ? Variables.number(player, name) : 0);
         systems.variable(null, "attribute", (entity, name) -> snow().lookup().attribute(name).map(entity::getAttribute).map(instance -> instance.getValue()).orElse(0.0));
         // group.party는 인원, group.party.level은 그룹에 저장한 숫자

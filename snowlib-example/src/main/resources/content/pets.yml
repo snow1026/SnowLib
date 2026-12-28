@@ -1,0 +1,26 @@
+# 펫. /example → 성장과 구조물에서 받을 수 있음
+fox:
+  name: "<gold>아기 여우"
+  type: fox
+  icon: sweet_berries
+  baby: true
+  lore: ["데리고 다니면 치명타 확률이 오릅니다"]
+  stats: {crit_chance: 5 + level}
+  max-level: 10
+  xp: 20 * level
+  sources: [{type: kill, xp: 10}]
+bear:
+  name: "<white>흰곰"
+  type: polar_bear
+  icon: snow_block
+  lore: ["적과 함께 싸우고 탈 수도 있습니다"]
+  attributes: {max_health: 30 + level * 5}
+  attack: {damage: 3 + level, every: 1s}
+  invulnerable: false
+  respawn: 30s
+  stats: {defense: 5 + level * 2}
+  max-level: 20
+  xp: 50 * level
+  sources: [{type: kill, xp: 20}]
+  mount: {speed: 0.35, sprint: 1.5, jump: 1.2}
+  level-up: ["message <green>흰곰이 자랐습니다"]

@@ -1,0 +1,17 @@
+# 매번 모양이 달라지는 인스턴스. at에 표지판으로 적은 표식의 이름을 씀
+ruins:
+  name: "<gold>무너진 유적"
+  layout: ruins
+  max-players: 4
+  lives: 3
+  time: 18000
+  start: ["message <gray>유적의 끝에 있는 방을 찾으세요. 나가려면 /example leave"]
+  stages:
+    explore:
+      title: "<gold>무너진 유적"
+      mobs:
+        - {mob: skeleton, at: mob}          # @mob 표지판마다 한 마리
+        - {mob: "snowexample:wolf_king", at: boss, level: 1 + players}
+      goals:
+        king: {type: kill, match: [wolf_king], text: "늑대왕 처치"}
+  success: ["title <gold>유적을 정복했습니다!", "currency gold +200", "pet give snowexample:fox"]

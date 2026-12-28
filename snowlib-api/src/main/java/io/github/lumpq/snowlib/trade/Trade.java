@@ -181,6 +181,13 @@ public final class Trade {
     private void finish() {
         List<ItemStack> one = first.items();
         List<ItemStack> two = second.items();
+        TradeEvent event = new TradeEvent(first.player, second.player, one.stream().filter(item -> !Items.isEmpty(item)).toList(), two.stream().filter(item -> !Items.isEmpty(item)).toList());
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        if (over) return; // 이벤트에서 창을 닫음
+        if (event.isCancelled()) {
+            cancel();
+            return;
+        }
         first.clear();
         second.clear();
         end(true);

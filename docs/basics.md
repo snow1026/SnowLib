@@ -118,7 +118,7 @@ Commands.of("announce")
 - `async()`: 실행 함수를 비동기 executor에서 실행합니다. Bukkit API를 호출해야 한다면 해당 API에 적합한 scheduler로 다시 전환해야 합니다.
 - `suggests`, `onError`, `broadcastToOps`, `noHelp`: 자동완성, 예외 처리, 명령 방송, 자동 도움말 동작을 제어합니다.
 
-`Arguments`에는 문자열, greedy 문자열, 정수·실수 범위, 선택지, boolean, enum, 온라인 플레이어, 엔티티 선택자, 월드, 재료, 위치, 기간 parser가 있습니다. `GameArguments`는 registry 기반 게임 타입·아이템 스택·블록 데이터·오프라인 플레이어 인자를 제공합니다. 사용자 정의 인자는 `Arguments.custom(name, parser)`로 만듭니다. 인자 `width`는 읽을 토큰 수이며 `0`은 남은 토큰 전체를 소비합니다. 위치 인자는 `x y z` 세 토큰을 사용하고 `~` 상대 좌표를 지원합니다.
+`Arguments`에는 문자열, greedy 문자열, 정수·실수 범위, 선택지, boolean, enum, 온라인 플레이어, 엔티티 선택자, 월드, 재료, 위치, 기간 parser가 있습니다. `GameArguments`는 registry 기반 게임 타입·아이템 스택·블록 데이터·오프라인 플레이어 인자를 제공합니다. `Arguments.players`는 `*`나 선택자로 여러 명을, `Arguments.pick(name, 목록, 이름)`은 내 목록에서 하나를, `Arguments.entry`와 `Arguments.content`는 정의한 항목을 고릅니다. 사용자 정의 인자는 `Arguments.custom(name, parser)`로 만듭니다. 인자 `width`는 읽을 토큰 수이며 `0`은 남은 토큰 전체를 소비합니다. 위치 인자는 `x y z` 세 토큰을 사용하고 `~` 상대 좌표를 지원합니다.
 
 ## 설정 파일
 
@@ -135,7 +135,16 @@ boolean enabled = config.getBoolean("features.shop", true);
 SnowText message = config.text("messages.welcome");
 ```
 
-`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getStringList`, `getEnum`, `getDuration`, `section`, `keys`, `contains`, `set`으로 접근할 수 있습니다. 기간은 초 단위 숫자 또는 `1d2h30m10s` 형태의 문자열을 읽습니다. `text(path)`와 `texts(path)`는 설정 최상위의 `prefix`가 있으면 메시지에 자동으로 `<prefix>` 치환값을 넣습니다. `reload()`는 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. 변경 내용을 직접 저장하려면 `save()`를 호출하세요. YAML 문법 오류로 읽기에 실패하면 사용자의 파일을 보호하기 위해 다시 읽기에 성공할 때까지 저장하지 않습니다.
+값이 여러 개면 record로 한 번에 읽는 것이 편합니다. 없는 값은 기본값으로 채워 파일에도 적고, 틀린 값은 `arena.reward.gold은(는) 숫자여야 합니다`처럼 알려 줍니다.
+
+```java
+record Arena(int maxPlayers, Duration time, List<String> maps, Reward reward) {}
+record Reward(double gold, Material item) {}
+
+Arena arena = config.record("arena", new Arena(8, Duration.ofMinutes(5), List.of("desert"), new Reward(100, Material.DIAMOND)));
+```
+
+`getLocation`과 `setLocation`은 위치를 다룹니다. `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getStringList`, `getEnum`, `getDuration`, `section`, `keys`, `contains`, `set`으로 접근할 수 있습니다. 기간은 초 단위 숫자 또는 `1d2h30m10s` 형태의 문자열을 읽습니다. `text(path)`와 `texts(path)`는 설정 최상위의 `prefix`가 있으면 메시지에 자동으로 `<prefix>` 치환값을 넣습니다. `reload()`는 파일을 다시 읽고 성공하면 기본값을 적용한 뒤 reload listener를 실행합니다. 변경 내용을 직접 저장하려면 `save()`를 호출하세요. YAML 문법 오류로 읽기에 실패하면 사용자의 파일을 보호하기 위해 다시 읽기에 성공할 때까지 저장하지 않습니다.
 
 ## 아이템
 
@@ -315,6 +324,15 @@ db.query("SELECT name FROM shops", row -> row.getString(1)).thenAccept(names -> 
 db.transaction(connection -> { ... });   // 예외가 나면 모두 취소
 ```
 
+표의 구조를 바꿀 때는 `migrate`에 단계를 뒤로 더해 갑니다. 아직 실행하지 않은 단계만 차례로 실행합니다. 같은 일을 여러 번 할 때는 `batch`가 빠릅니다.
+
+```java
+db.migrate("shop",
+        "CREATE TABLE shops (id VARCHAR(36) PRIMARY KEY, price INT)",
+        "ALTER TABLE shops ADD COLUMN name VARCHAR(40)");           // 다음 버전에서 추가
+db.batch("INSERT INTO shops (id, price) VALUES (?, ?)", rows);
+```
+
 플레이어에 속하지 않는 값은 `DataMap`으로, 블록 하나에 붙는 값은 `BlockData`로 저장합니다.
 
 ```java
@@ -404,7 +422,7 @@ executor.during(Duration.ofSeconds(1), 1, progress -> move(progress), this::end)
 if (!heal.use(player, Duration.ofSeconds(30), left -> SnowText.of("<red>" + Numbers.time(left) + " 남았습니다").send(player))) return;
 ```
 
-ID는 모든 플러그인이 공유하므로 `myplugin:heal`처럼 플러그인 이름을 접두사로 붙이세요. 상태는 메모리에만 있어 서버를 재시작하면 초기화됩니다.
+ID는 모든 플러그인이 공유하므로 `myplugin:heal`처럼 플러그인 이름을 접두사로 붙이세요. 상태는 메모리에만 있어 서버를 재시작하면 초기화됩니다. 하루에 한 번처럼 긴 대기시간은 `Cooldowns.saved(plugin, "daily")`로 만들면 이어집니다.
 
 ## 서버 버전과 게임 데이터 조회
 
@@ -426,7 +444,7 @@ Snow.get().lookup().attribute("attack_damage")
 
 ## Kotlin DSL
 
-`snowlib-api`에는 Kotlin 확장 DSL이 포함되어 있습니다. 아래 import를 추가하면 명령어 등록을 DSL 스타일로 쓸 수 있습니다.
+`snowlib-api`에는 Kotlin 확장이 포함되어 있습니다. 콜백 없이 기다리는 `launch`를 비롯한 모든 확장은 [Kotlin 문서](kotlin.md)에 있습니다.
 
 ```kotlin
 import io.github.lumpq.snowlib.kotlin.*

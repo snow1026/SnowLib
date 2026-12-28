@@ -50,6 +50,25 @@ public interface Instance {
     List<LivingEntity> mobs();
 
     /**
+     * 구조물이나 방 배치에 표지판으로 적은 표식의 위치를 구합니다.
+     *
+     * @param name {@code @}를 뺀 표식 이름
+     * @return 위치; 없으면 빈 목록
+     */
+    List<Location> markers(String name);
+
+    /**
+     * 표식 하나의 위치를 구합니다.
+     *
+     * @param name 표식 이름
+     * @return 첫 번째 위치; 없으면 {@code null}
+     */
+    default Location marker(String name) {
+        List<Location> all = markers(name);
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    /**
      * 몹을 이 인스턴스의 몹으로 셉니다. {@code clear} 단계에서 함께 잡아야 하고, 끝나면 지워집니다.
      *
      * @param mob 몹

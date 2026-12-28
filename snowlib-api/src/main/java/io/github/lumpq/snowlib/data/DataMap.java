@@ -34,6 +34,7 @@ public final class DataMap<T> {
     private final String table;
     private final Gson gson = new Gson();
     private final Map<String, T> values = new ConcurrentHashMap<>();
+    private final java.util.Set<String> removed = ConcurrentHashMap.newKeySet();
     private final CompletableFuture<Void> ready;
     private CompletableFuture<?> last;
 
@@ -45,7 +46,9 @@ public final class DataMap<T> {
         this.table = "map_" + name.toLowerCase(Locale.ROOT);
         this.ready = database.update("CREATE TABLE IF NOT EXISTS " + table + " (name VARCHAR(190) PRIMARY KEY, data " + (database.isMysql() ? "MEDIUMTEXT" : "TEXT") + " NOT NULL)")
                 .thenCompose(ignored -> database.query("SELECT name, data FROM " + table, row -> Map.entry(row.getString(1), row.getString(2))))
-                .thenAccept(rows -> rows.forEach(row -> values.putIfAbsent(row.getKey(), gson.fromJson(row.getValue(), type))));
+                .thenAccept(rows -> rows.forEach(row -> {
+                    if (!removed.contains(row.getKey())) values.putIfAbsent(row.getKey(), gson.fromJson(row.getValue(), type));
+                }));
         this.last = ready;
         ready.exceptionally(error -> {
             plugin.getLogger().log(Level.SEVERE, table + "을(를) 불러오지 못했습니다.", error);
@@ -87,6 +90,17 @@ public final class DataMap<T> {
      */
     public Optional<T> get(String key) { return Optional.ofNullable(values.get(key)); }
 
+    /**
+     * 값이 있는지 확인합니다.
+     *
+     * @param key 이름
+     * @return 있으면 {@code true}
+     */
+    public boolean contains(String key) { return values.containsKey(key); }
+
+    /** {@return 값의 수} */
+    public int size() { return values.size(); }
+
     /** {@return 모든 값; 바꿀 수 없음} */
     public Map<String, T> all() { return Collections.unmodifiableMap(values); }
 
@@ -123,7 +137,8 @@ public final class DataMap<T> {
      */
     public Optional<T> remove(String key) {
         T old = values.remove(key);
-        if (old != null) write("DELETE FROM " + table + " WHERE name = ?", key);
+        if (!ready.isDone()) removed.add(key); // 아직 불러오는 중이면 뒤늦게 되살아나지 않게 함
+        if (old != null || !ready.isDone()) write("DELETE FROM " + table + " WHERE name = ?", key);
         return Optional.ofNullable(old);
     }
 

@@ -1,0 +1,22 @@
+rune_sword:                      # 천장과 보호가 있는 강화
+  material: diamond_sword
+  name: "<light_purple>룬 검"
+  stats: {power: 10}
+  enchantments: {sharpness: 2, "snowexample:vampire": 2}   # 커스텀 인챈트도 같은 자리에
+  sockets: [red, blue]
+  upgrade:
+    max: 15
+    cost: {gold: 20 * level}
+    items: {amethyst_shard: level}
+    chance: 100 - level * 8
+    bonus: 5                     # 실패할 때마다 5%씩 오름
+    guaranteed: 10               # 열 번째 도전은 반드시 성공
+    fail: {6: down, 11: destroy} # 6강 도전부터 내려가고, 11강 도전부터 부서짐
+    safe: 5                      # 5강 밑으로는 내려가지 않음
+    protect: "snowexample:protect_scroll"
+    stats: {power: level * 3}
+protect_scroll:
+  material: paper
+  name: "<aqua>보호 두루마리"
+  lore: ["<gray>강화에 실패해도 단계와 아이템을 지킵니다"]
+  glow: true

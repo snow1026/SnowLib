@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.platform;
 
+import io.github.lumpq.snowlib.ai.RiderInput;
 import io.github.lumpq.snowlib.core.ai.SteerWalker;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import org.bukkit.Material;
@@ -38,8 +39,14 @@ public interface PlatformAdapter {
         else target.damage(amount, source);
     }
 
+    /** 탈것에 탄 플레이어가 누르고 있는 이동 키 */
+    default RiderInput input(Player player) { return RiderKeys.read(player); }
+
     /** 몹의 생각을 멈춤. setAware(true)로 되돌림 */
     default void freeze(Mob mob) { mob.setAware(false); }
+
+    /** 떨어진 아이템을 줍는지 */
+    default void pickup(LivingEntity entity, boolean value) { entity.setCanPickupItems(value); }
 
     /** 플레이어가 멀어져도 사라지지 않게 함 */
     default void keep(LivingEntity entity) { entity.setRemoveWhenFarAway(false); }

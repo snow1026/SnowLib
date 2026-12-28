@@ -12,9 +12,11 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 들어간 사람들만의 공간에서 단계를 진행하는 콘텐츠입니다. 던전, 보스전, 미니게임, 튜토리얼에 씁니다. yml에서는 {@code content/instances}에 정의합니다.
  *
+ * <p>구조물과 방 배치에서는 {@code spawn}을 생략하면 {@code @spawn} 표지판에서 시작하고, 몹의 {@code at}에 좌표 대신 표식 이름을 적을 수 있습니다.
+ *
  * <p>공간은 빈 월드 하나를 멀리 떨어진 자리로 나누어 만들며, 끝나면 사라집니다. Folia는 월드를 만들 수 없어 지원하지 않습니다.
  *
- * <p>설정: {@code name}, {@code structure}({@code structures/이름.nbt}) 또는 {@code platform}(size, block), {@code spawn}, {@code max-players}, {@code time-limit}, {@code lives},
+ * <p>설정: {@code name}, {@code structure}({@code structures/이름.nbt}), {@code layout}({@code content/layouts}의 방 배치) 또는 {@code platform}(size, block), {@code spawn}, {@code max-players}, {@code time-limit}, {@code lives},
  * {@code if}, {@code end-delay}, {@code start}, {@code success}, {@code fail}(플레이어마다 실행하는 효과), {@code stages}. 단계마다 {@code title}, {@code start}, {@code mobs}(mob, at, amount), {@code goals}, {@code clear}(나온 몹을 모두 잡기), {@code time}(버티기),
  * {@code end}, {@code next}
  */
@@ -66,6 +68,14 @@ public interface InstanceType extends SnowEntry {
          * @return 이 builder
          */
         public Builder structure(String name) { return set("structure", name); }
+
+        /**
+         * 방을 이어 매번 다른 공간을 만듭니다.
+         *
+         * @param id {@code content/layouts}의 ID
+         * @return 이 builder
+         */
+        public Builder layout(String id) { return set("layout", id); }
 
         /**
          * 구조물 대신 평평한 바닥을 만듭니다.

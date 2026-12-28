@@ -278,6 +278,69 @@ public final class Arguments {
         }).suggests(context -> SnowProvider.get().systems().entries(type).stream().map(entry -> entry.id().startsWith("snowlib:") ? entry.id().substring(8) : entry.id()).toList());
     }
 
+    /**
+     * 목록에서 하나를 고르는 인자를 만듭니다. 목록은 입력할 때마다 다시 구합니다.
+     *
+     * <pre>{@code
+     * var home = Arguments.pick("집", ctx -> homes.of(ctx.player()), Home::name);
+     * }</pre>
+     *
+     * @param name 인자 이름
+     * @param choices 고를 수 있는 것
+     * @param label 입력할 이름; 대소문자를 구분하지 않음
+     * @param <T> 고르는 것의 타입
+     * @return 인자
+     */
+    public static <T> Argument<T> pick(String name, java.util.function.Function<CommandSender, ? extends java.util.Collection<T>> choices, java.util.function.Function<T, String> label) {
+        return custom(name, (CommandSender sender, String in) -> {
+            for (T choice : choices.apply(sender)) if (label.apply(choice).equalsIgnoreCase(in)) return choice;
+            throw new CommandException("찾을 수 없습니다: " + in);
+        }).suggests(ctx -> choices.apply(ctx.sender()).stream().map(label).toList());
+    }
+
+    /**
+     * 플레이어 여러 명을 받는 인자를 만듭니다. 이름을 쉼표로 잇거나, {@code *}로 모두를, {@code @a[distance=..10]} 같은 선택자로 고를 수 있습니다.
+     *
+     * @param name 인자 이름
+     * @return 한 명 이상의 플레이어
+     */
+    public static Argument<List<Player>> players(String name) {
+        return custom(name, (CommandSender sender, String in) -> {
+            List<Player> result = new java.util.ArrayList<>();
+            if (in.equals("*")) result.addAll(Bukkit.getOnlinePlayers());
+            else if (in.startsWith("@")) {
+                for (Entity entity : entities(name).parser().apply(sender, in)) if (entity instanceof Player player) result.add(player);
+            } else for (String each : in.split(",")) result.add(player(name).parser().apply(sender, each));
+            if (result.isEmpty()) throw new CommandException("해당하는 플레이어가 없습니다: " + in);
+            return List.copyOf(result);
+        }).suggests(ctx -> {
+            List<String> names = new java.util.ArrayList<>(player(name).suggester().apply(ctx));
+            names.add("*");
+            return names;
+        });
+    }
+
+    /**
+     * 커스텀 아이템, 몹, 구역처럼 {@code content}에 정의된 것의 ID를 받는 인자를 만듭니다.
+     *
+     * <pre>{@code
+     * var mob = Arguments.content("몹", "mobs", CustomMob::new);
+     * }</pre>
+     *
+     * @param name 인자 이름
+     * @param kind {@code items}, {@code mobs}, {@code regions}처럼 폴더 이름
+     * @param handle ID로 만들 객체
+     * @param <T> 객체의 타입
+     * @return 인자
+     */
+    public static <T> Argument<T> content(String name, String kind, java.util.function.Function<String, T> handle) {
+        return custom(name, (CommandSender sender, String in) -> {
+            String id = SnowProvider.get().content().resolve(kind, in);
+            if (!SnowProvider.get().content().exists(kind, id)) throw new CommandException("없는 항목: " + in);
+            return handle.apply(id);
+        }).suggests(ctx -> SnowProvider.get().content().ids(kind).stream().map(id -> id.startsWith("snowlib:") ? id.substring(8) : id).toList());
+    }
+
     private static long number(String value) {
         return value == null ? 0 : Long.parseLong(value);
     }

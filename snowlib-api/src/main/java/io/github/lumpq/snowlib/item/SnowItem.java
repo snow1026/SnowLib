@@ -331,6 +331,15 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem enchant(Enchantment enchantment, int level);
 
     /**
+     * 이름으로 인챈트를 추가합니다. 바닐라와 {@link io.github.lumpq.snowlib.system.CustomEnchant 커스텀 인챈트}를 모두 쓸 수 있습니다.
+     *
+     * @param enchant {@code sharpness}나 {@code myplugin:vampire}; 없는 이름이면 콘솔에 알리고 건너뜀
+     * @param level 인챈트 레벨
+     * @return fluent item builder
+     */
+    SnowItem enchant(String enchant, int level);
+
+    /**
      * 지정 인챈트를 제거합니다.
      *
      * @param enchantment 제거할 인챈트

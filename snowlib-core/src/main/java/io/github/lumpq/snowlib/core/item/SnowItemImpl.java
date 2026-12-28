@@ -1,9 +1,11 @@
 package io.github.lumpq.snowlib.core.item;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.util.Suggest;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.ArmorTexture;
 import io.github.lumpq.snowlib.pack.ItemTexture;
+import io.github.lumpq.snowlib.system.CustomEnchant;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -57,6 +59,7 @@ public final class SnowItemImpl implements SnowItem {
     private final List<SnowText> lore = new ArrayList<>();
     private SnowText name;
     private SnowText itemName;
+    private final Map<String, Integer> customEnchants = new LinkedHashMap<>();
     private boolean loreSet;
     private int modifiers;
 
@@ -76,6 +79,7 @@ public final class SnowItemImpl implements SnowItem {
         copy.transforms.addAll(transforms);
         copy.steps.addAll(steps);
         copy.lore.addAll(lore);
+        copy.customEnchants.putAll(customEnchants);
         copy.name = name;
         copy.itemName = itemName;
         copy.loreSet = loreSet;
@@ -464,6 +468,12 @@ public final class SnowItemImpl implements SnowItem {
         if (loreSet) adapter.lore(meta, lore.stream().map(ctx::mini).flatMap(SnowItemImpl::lines).toList());
         for (Step step : steps) step.apply(meta, ctx);
         stack.setItemMeta(meta);
+        for (Map.Entry<String, Integer> entry : customEnchants.entrySet()) {
+            CustomEnchant enchant = SnowImpl.get().systems().enabled() ? CustomEnchant.fromId(entry.getKey()) : null;
+            if (enchant != null && enchant.exists()) stack = enchant.apply(stack, entry.getValue());
+            else warn("enchantments", entry.getKey(), java.util.stream.Stream.concat(java.util.stream.StreamSupport.stream(Registry.ENCHANTMENT.spliterator(), false).map(value -> value.getKey().getKey()),
+                    SnowImpl.get().systems().enabled() ? CustomEnchant.all().stream().map(CustomEnchant::id) : java.util.stream.Stream.of()).toList());
+        }
         return stack;
     }
 
@@ -513,12 +523,14 @@ public final class SnowItemImpl implements SnowItem {
                 NamespacedKey id = NamespacedKey.fromString(key.toLowerCase(Locale.ROOT));
                 Enchantment enchantment = id == null ? null : Registry.ENCHANTMENT.get(id);
                 if (enchantment != null) item.enchant(enchantment, enchants.getInt(key, 1));
+                else item.customEnchants.put(key.toLowerCase(Locale.ROOT), enchants.getInt(key, 1)); // 커스텀 인챈트일 수 있으므로 만들 때 확인함
             }
         }
         for (String flag : s.getStringList("flags")) {
             try {
                 item.flags(ItemFlag.valueOf(flag.toUpperCase(Locale.ROOT)));
-            } catch (IllegalArgumentException ignored) {
+            } catch (IllegalArgumentException e) {
+                warn("flags", flag, Arrays.stream(ItemFlag.values()).map(value -> value.name().toLowerCase(Locale.ROOT)).toList());
             }
         }
         if (s.getBoolean("hide-all")) item.hideAll();
@@ -532,7 +544,8 @@ public final class SnowItemImpl implements SnowItem {
         if (s.contains("rarity")) {
             try {
                 item.rarity(ItemRarity.valueOf(s.getString("rarity", "").toUpperCase(Locale.ROOT)));
-            } catch (IllegalArgumentException ignored) {
+            } catch (IllegalArgumentException e) {
+                warn("rarity", s.getString("rarity"), List.of("common", "uncommon", "rare", "epic"));
             }
         }
         if (s.contains("damage")) item.damage(s.getInt("damage"));
@@ -543,6 +556,7 @@ public final class SnowItemImpl implements SnowItem {
             NamespacedKey id = NamespacedKey.fromString(s.getString("potion", "").toLowerCase(Locale.ROOT));
             PotionType type = id == null ? null : Registry.POTION.get(id);
             if (type != null) item.potion(type);
+            else warn("potion", s.getString("potion"), List.of());
         }
         for (Map<?, ?> map : s.getMapList("attributes")) {
             item.attributeFrom(map);
@@ -553,6 +567,7 @@ public final class SnowItemImpl implements SnowItem {
     private void attributeFrom(Map<?, ?> map) {
         Attribute attribute = SnowImpl.get().bridge().registries()
                 .attribute(String.valueOf(map.get("attribute"))).orElse(null);
+        if (attribute == null) warn("attributes", String.valueOf(map.get("attribute")), SnowImpl.get().bridge().registries().attributeKeys().stream().map(key -> key.substring(key.indexOf(':') + 1)).toList());
         if (attribute == null || !(map.get("amount") instanceof Number amount)) return;
         AttributeModifier.Operation operation = AttributeModifier.Operation.ADD_NUMBER;
         if (map.get("operation") != null) {
@@ -565,6 +580,22 @@ public final class SnowItemImpl implements SnowItem {
         EquipmentSlotGroup slot = map.get("slot") == null ? null
                 : EquipmentSlotGroup.getByName(String.valueOf(map.get("slot")).toLowerCase(Locale.ROOT));
         attribute(attribute, amount.doubleValue(), operation, slot == null ? EquipmentSlotGroup.ANY : slot);
+    }
+
+    private static final Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 틀린 값 때문에 아이템 전체를 못 쓰게 하지는 않되, 조용히 넘어가지도 않음 */
+    private static void warn(String key, String value, List<String> allowed) {
+        if (WARNED.size() < 500 && WARNED.add(key + value)) Bukkit.getLogger().warning("[SnowLibrary] 아이템의 " + key + "에 쓸 수 없는 값 '" + value + "'을(를) 건너뜁니다." + Suggest.hint(String.valueOf(value), allowed));
+    }
+
+    @Override
+    public SnowItemImpl enchant(String enchant, int level) {
+        NamespacedKey id = NamespacedKey.fromString(enchant.toLowerCase(Locale.ROOT));
+        Enchantment vanilla = id == null ? null : Registry.ENCHANTMENT.get(id);
+        if (vanilla != null) return enchant(vanilla, level);
+        customEnchants.put(enchant.toLowerCase(Locale.ROOT), level);
+        return this;
     }
 
     // ---- 내부 ----

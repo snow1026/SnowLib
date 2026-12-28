@@ -22,4 +22,23 @@ public interface SnowBrains {
      * @return 생각; 없으면 {@code null}
      */
     Mind of(Mob mob);
+
+    /**
+     * 생물에 태우고 이동 키로 몰게 합니다. {@link Mount}를 쓰세요.
+     *
+     * @param plugin 소유 플러그인
+     * @param entity 탈 생물
+     * @param player 플레이어
+     * @param settings 모는 방법
+     * @return 탔으면 {@code true}
+     */
+    boolean ride(Plugin plugin, org.bukkit.entity.LivingEntity entity, org.bukkit.entity.Player player, Mount.Settings settings);
+
+    /**
+     * 누가 몰고 있는지 확인합니다.
+     *
+     * @param entity 생물
+     * @return 몰고 있으면 {@code true}
+     */
+    boolean ridden(org.bukkit.entity.LivingEntity entity);
 }

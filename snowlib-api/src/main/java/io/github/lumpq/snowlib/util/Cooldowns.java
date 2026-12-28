@@ -36,6 +36,15 @@ public interface Cooldowns {
     }
 
     /**
+     * 서버를 다시 켜도 이어지는 쿨다운을 만듭니다. 하루에 한 번처럼 긴 대기시간에 씁니다. 한 번만 만들어 계속 쓰세요.
+     *
+     * @param plugin 소유 플러그인; 데이터 폴더의 {@code data.db}에 저장
+     * @param name 영문, 숫자, _로 적은 이름
+     * @return 저장되는 쿨다운
+     */
+    static Cooldowns saved(org.bukkit.plugin.Plugin plugin, String name) { return new SavedCooldowns(plugin, name); }
+
+    /**
      * 아직 준비된 UUID에 쿨다운을 즉시 설정합니다.
      *
      * @param id 사용자 식별 UUID

@@ -30,10 +30,17 @@ public record Hologram(String id) {
     /**
      * ID로 홀로그램을 가리킵니다. 등록하지 않으며 존재 여부도 확인하지 않습니다.
      *
-     * @param id {@code namespace:path}; namespace를 생략하면 SnowLibrary 폴더의 홀로그램을 뜻함
+     * @param id {@code namespace:path}; namespace를 생략하면 SnowLibrary 폴더에서 먼저 찾고, 없으면 하나뿐인 같은 이름을 씀
      * @return 해당 ID의 홀로그램
      */
-    public static Hologram fromId(String id) { return new Hologram(SnowProvider.get().pack().resolveId(id)); }
+    public static Hologram fromId(String id) { return new Hologram(SnowProvider.get().content().resolve("holograms", id)); }
+
+    /**
+     * 정의되어 있는지 확인합니다.
+     *
+     * @return 지금 정의되어 있으면 {@code true}
+     */
+    public boolean exists() { return SnowProvider.get().content().exists("holograms", id); }
 
     /**
      * 등록된 모든 홀로그램을 반환합니다.
@@ -59,6 +66,14 @@ public record Hologram(String id) {
      * @return 바꿨으면 {@code true}; 등록되지 않았으면 {@code false}
      */
     public boolean lines(String... lines) { return SnowProvider.get().content().updateHologram(this, List.of(lines)); }
+
+    /**
+     * 옮깁니다. yml로 만든 홀로그램은 설정을 다시 읽으면 원래 자리로 돌아갑니다.
+     *
+     * @param to 새 위치
+     * @return 옮겼으면 {@code true}; 등록되지 않았으면 {@code false}
+     */
+    public boolean move(Location to) { return SnowProvider.get().content().moveHologram(this, to); }
 
     /**
      * 홀로그램을 없앱니다.
@@ -101,6 +116,17 @@ public record Hologram(String id) {
             if (!(scale > 0 && scale <= 32)) throw new IllegalArgumentException("scale은 0보다 크고 32 이하여야 합니다: " + scale);
             if (!(range > 0 && range <= 512)) throw new IllegalArgumentException("range는 0보다 크고 512 이하여야 합니다: " + range);
             if (refresh < 0 || lineWidth < 1) throw new IllegalArgumentException("refresh와 line-width는 음수일 수 없습니다.");
+        }
+
+        /**
+         * 위치만 바꾼 정의를 만듭니다.
+         *
+         * @param to 새 위치
+         * @return 새 정의
+         */
+        public Definition at(Location to) {
+            return new Definition(java.util.Objects.requireNonNull(to.getWorld()).getName(), to.getX(), to.getY(), to.getZ(), to.getYaw(), to.getPitch(), lines, perPlayer, refresh, billboard, scale, background, shadow,
+                    seeThrough, lineWidth, range, permission);
         }
 
         /**

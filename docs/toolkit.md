@@ -68,6 +68,7 @@ box.pick();                                     // 뽑기
 box.chance("전설");                             // 표시할 확률 1.0
 
 Pity legendary = Pity.of(0.6).rising(74, 6).guaranteed(90);   // 74번째부터 확률 상승, 90번째 확정
+// .saved(plugin, "legendary")를 붙이면 실패한 횟수가 서버를 다시 켜도 이어짐
 legendary.roll(player.getUniqueId());
 
 Growth xp = Growth.power(100, 1.5);             // 100 * 레벨^1.5
@@ -168,6 +169,8 @@ Mailbox mail = Mailbox.of(plugin, SnowDatabase.sqlite(plugin, "data.db"), "main"
 mail.send(uuid, "<gold>이벤트 보상", "감사합니다", Duration.ofDays(30), new ItemStack(Material.DIAMOND, 5));
 mail.open(player);                                             // 접속하지 않은 사람에게도 보낼 수 있음
 ```
+
+한정 상품은 `limit("bread", 3, Duration.ofDays(1))`(한 사람), `stock("excalibur", 1, null)`(모두 함께)로 정하고 `saved("smith")`를 부르면 서버를 다시 켜도 이어집니다. 인챈트하거나 이름을 지은 아이템은 실수로 팔리지 않게 상점이 받지 않습니다. `ShopEvent`와 `TradeEvent`로 거래를 막거나 기록할 수 있습니다.
 
 `Price.parse("currency:gold 100, item:diamond 2, level 5")`로 설정 파일의 값을 읽습니다. 재화는 [게임 구성 요소](systems.md)의 `Currency`로 정의합니다.
 

@@ -23,6 +23,8 @@ import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.Ability;
 import io.github.lumpq.snowlib.system.Currency;
+import io.github.lumpq.snowlib.system.CustomEnchant;
+import io.github.lumpq.snowlib.system.Pet;
 import io.github.lumpq.snowlib.system.Gauge;
 import io.github.lumpq.snowlib.system.Objective;
 import io.github.lumpq.snowlib.system.Profile;
@@ -31,6 +33,9 @@ import io.github.lumpq.snowlib.system.Status;
 import io.github.lumpq.snowlib.system.Track;
 import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.world.Blueprint;
+import io.github.lumpq.snowlib.world.Box;
+import io.github.lumpq.snowlib.world.RoomLayout;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -40,6 +45,11 @@ import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -189,6 +199,9 @@ final class AdminCommand {
                                 ctx.reply("&c저장할 수 없습니다: " + e.getMessage());
                             }
                         }))
+                .sub("blueprint", sub -> blueprint(plugin, sub))
+                .sub("enchant", sub -> enchant(plugin, sub))
+                .sub("pet", sub -> pet(plugin, sub))
                 .sub("mob", sub -> mob(plugin, sub))
                 .sub("npc", sub -> npc(plugin, sub))
                 .sub("region", sub -> region(plugin, sub))
@@ -262,6 +275,139 @@ final class AdminCommand {
 
     private static final String NAME = "[A-Za-z0-9_./-]+";
     private static final Map<UUID, Location[]> CORNERS = new ConcurrentHashMap<>(); // region pos1, pos2
+
+    private static final Map<UUID, Supplier<CompletableFuture<Void>>> UNDO = new ConcurrentHashMap<>(); // 마지막으로 붙인 것
+
+    private static void blueprint(Plugin plugin, Commands command) {
+        var name = Arguments.string("이름").suggests(ctx -> structures(plugin));
+        var layout = Arguments.string("배치").suggests(ctx -> Snow.get().content().layouts());
+        var angle = Arguments.choice("회전", "0", "90", "180", "270").optional(sender -> "0");
+        command.description("건물 저장, 붙이기, 방 배치 시험")
+                .sub("save", sub -> sub
+                        .description("region pos1과 pos2 사이를 저장. @이름을 적은 표지판은 표식이 됨")
+                        .playerOnly()
+                        .argument(name)
+                        .executes(ctx -> {
+                            Location[] corner = CORNERS.getOrDefault(ctx.player().getUniqueId(), new Location[2]);
+                            if (corner[0] == null || corner[1] == null || !Objects.equals(corner[0].getWorld(), corner[1].getWorld())) {
+                                ctx.reply("&c같은 월드에서 /snowlib region pos1과 pos2를 먼저 실행하세요.");
+                                return;
+                            }
+                            try {
+                                Blueprint saved = Blueprint.capture(Box.of(corner[0], corner[1]), true);
+                                saved.save(ctx.get(name));
+                                ctx.reply("&a" + ctx.get(name) + " 저장 완료 &7(" + saved.width() + "x" + saved.height() + "x" + saved.length() + ", 표식 " + saved.markers().stream().map(Blueprint.Marker::name).toList() + ")");
+                            } catch (IOException | RuntimeException e) {
+                                ctx.reply("&c저장할 수 없습니다: " + e.getMessage());
+                            }
+                        }))
+                .sub("paste", sub -> sub
+                        .description("서 있는 칸을 북서쪽 아래 모서리로 붙이기")
+                        .playerOnly()
+                        .argument(name)
+                        .argument(angle)
+                        .executes(ctx -> {
+                            try {
+                                Blueprint.named(ctx.get(name)).paste(plugin).rotate(Integer.parseInt(ctx.get(angle))).at(ctx.player().getLocation()).whenComplete((placed, error) -> {
+                                    if (error == null) UNDO.put(ctx.player().getUniqueId(), placed::undo);
+                                    ctx.reply(error == null ? "&a붙였습니다. &7/snowlib blueprint undo로 되돌릴 수 있습니다." : "&c붙일 수 없습니다: " + error.getMessage());
+                                });
+                            } catch (RuntimeException e) {
+                                ctx.reply("&c" + e.getMessage());
+                            }
+                        }))
+                .sub("layout", sub -> sub
+                        .description("content/layouts의 방 배치를 서 있는 곳에 만들기")
+                        .playerOnly()
+                        .argument(layout)
+                        .executes(ctx -> {
+                            try {
+                                RoomLayout.fromId(ctx.get(layout)).build(ctx.player().getLocation()).whenComplete((built, error) -> {
+                                    if (error == null) UNDO.put(ctx.player().getUniqueId(), built::undo);
+                                    ctx.reply(error == null ? "&a방 " + built.rooms().size() + "개를 이었습니다. &7/snowlib blueprint undo로 되돌릴 수 있습니다." : "&c만들 수 없습니다: " + error.getMessage());
+                                });
+                            } catch (RuntimeException e) {
+                                ctx.reply("&c" + e.getMessage());
+                            }
+                        }))
+                .sub("undo", sub -> sub
+                        .description("마지막으로 붙인 것 되돌리기")
+                        .playerOnly()
+                        .executes(ctx -> {
+                            Supplier<CompletableFuture<Void>> undo = UNDO.remove(ctx.player().getUniqueId());
+                            if (undo == null) ctx.reply("&7되돌릴 것이 없습니다.");
+                            else undo.get().whenComplete((done, error) -> ctx.reply(error == null ? "&a되돌렸습니다." : "&c되돌리지 못했습니다: " + error.getMessage()));
+                        }))
+                .sub("list", sub -> sub
+                        .description("저장한 건물 보기")
+                        .executes(ctx -> {
+                            List<String> all = structures(plugin);
+                            ctx.reply(all.isEmpty() ? "&7저장한 건물이 없습니다." : "&b건물 &f" + String.join("&7, &f", all));
+                        }));
+    }
+
+    private static List<String> structures(Plugin plugin) {
+        Path root = plugin.getDataFolder().toPath().resolve("structures");
+        if (!Files.isDirectory(root)) return List.of();
+        try (Stream<Path> files = Files.walk(root)) {
+            return files.filter(file -> file.toString().endsWith(".nbt")).map(file -> root.relativize(file).toString().replace('\\', '/').replaceFirst("\\.nbt$", "")).sorted().toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    private static void enchant(Plugin plugin, Commands command) {
+        var enchant = Arguments.entry("인챈트", CustomEnchant.class);
+        var level = Arguments.integer("레벨", 0, 255).optional(sender -> 1);
+        command.description("커스텀 인챈트")
+                .sub("item", sub -> sub
+                        .description("손에 든 아이템에 붙이기. 0이면 지우기")
+                        .playerOnly()
+                        .argument(enchant)
+                        .argument(level)
+                        .executes(ctx -> {
+                            ItemStack item = ctx.player().getInventory().getItemInMainHand();
+                            if (item.getType().isAir()) ctx.reply("&c아이템을 손에 드세요.");
+                            else {
+                                ctx.player().getInventory().setItemInMainHand(ctx.get(enchant).apply(item, ctx.get(level)));
+                                ctx.reply(ctx.get(level) == 0 ? "&a지웠습니다." : ctx.get(enchant).fits(item) ? "&a붙였습니다." : "&e붙였지만 원래는 이 아이템에 붙일 수 없는 인챈트입니다.");
+                            }
+                        }))
+                .sub("book", sub -> sub
+                        .description("인챈트 책 받기")
+                        .playerOnly()
+                        .argument(enchant)
+                        .argument(level)
+                        .executes(ctx -> give(ctx.player(), ctx.get(enchant).book(Math.max(1, ctx.get(level))))));
+    }
+
+    private static void pet(Plugin plugin, Commands command) {
+        var pet = Arguments.entry("펫", Pet.class);
+        var target = Arguments.player("대상").optional();
+        command.description("펫 주기와 뺏기");
+        for (boolean give : new boolean[] {true, false}) {
+            command.sub(give ? "give" : "take", sub -> sub
+                    .description(give ? "플레이어에게 펫 주기" : "플레이어의 펫 뺏기")
+                    .argument(pet)
+                    .argument(target)
+                    .executes(ctx -> {
+                        Player who = ctx.get(target) != null ? ctx.get(target) : ctx.player();
+                        if (who == null) {
+                            ctx.reply("&c대상을 지정하세요.");
+                            return;
+                        }
+                        SnowScheduler.of(plugin).runOwned(who, () -> {
+                            boolean done = give ? ctx.get(pet).give(who) : ctx.get(pet).has(who);
+                            if (!give) ctx.get(pet).take(who);
+                            ctx.reply(done ? "&a" + who.getName() + ": " + ctx.get(pet).id() + (give ? " 주기 완료" : " 뺏기 완료") : give ? "&7이미 가지고 있습니다." : "&7가지고 있지 않습니다.");
+                        });
+                    }));
+        }
+        command.sub("menu", sub -> sub
+                .description("펫 창 열기")
+                .playerOnly()
+                .executes(ctx -> Pet.openMenu(ctx.player())));
+    }
 
     private static void mob(Plugin plugin, Commands command) {
         var id = Arguments.string("몹").suggests(ctx -> CustomMob.all().stream().map(CustomMob::id).toList());

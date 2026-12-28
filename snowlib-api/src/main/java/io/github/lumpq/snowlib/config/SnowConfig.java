@@ -258,4 +258,75 @@ public interface SnowConfig {
      * @throws IllegalArgumentException 지정 경로가 존재하지 않는 경우
      */
     SnowGui gui(String path);
+
+    /**
+     * 설정의 한 부분을 record로 읽습니다. 파일에 없는 값은 기본값으로 채우고 파일에도 적어 둡니다.
+     *
+     * <pre>{@code
+     * record Arena(int maxPlayers, Duration time, List<String> maps, Reward reward) {}
+     * record Reward(double gold, Material item) {}
+     *
+     * Arena arena = config.record("arena", new Arena(8, Duration.ofMinutes(5), List.of("desert"), new Reward(100, Material.DIAMOND)));
+     * }</pre>
+     *
+     * <p>{@code maxPlayers}는 파일에서 {@code max-players}입니다. 숫자, 글, 참거짓, enum, {@link Duration}, 다른 record와 그 {@link List},
+     * {@link java.util.Map}을 쓸 수 있습니다. 값이 바뀌면 {@link #onReload(Runnable)}에서 다시 읽으세요.
+     *
+     * @param path 경로; 파일 전체면 빈 글
+     * @param defaults 기본값
+     * @param <R> record 타입
+     * @return 읽은 값
+     * @throws IllegalArgumentException 형식이 틀린 경우; 어느 값인지 알려 줌
+     */
+    @SuppressWarnings("unchecked")
+    default <R extends Record> R record(String path, R defaults) {
+        java.util.Map<String, Object> now = RecordMapper.values(path.isEmpty() ? yaml() : section(path));
+        boolean changed = false;
+        for (java.util.Map.Entry<?, ?> entry : ((java.util.Map<?, ?>) RecordMapper.write(defaults)).entrySet()) {
+            if (now.containsKey(String.valueOf(entry.getKey()))) continue;
+            String key = path.isEmpty() ? String.valueOf(entry.getKey()) : path + "." + entry.getKey();
+            if (entry.getValue() instanceof java.util.Map<?, ?> child) yaml().createSection(key, child);
+            else set(key, entry.getValue());
+            changed = true;
+        }
+        if (changed) save();
+        return RecordMapper.read(now, (Class<R>) defaults.getClass(), defaults, path.isEmpty() ? name() : path);
+    }
+
+    /**
+     * record를 설정에 적습니다. 파일에 남기려면 {@link #save()}를 부르세요.
+     *
+     * @param path 경로
+     * @param value 값
+     */
+    default void setRecord(String path, Record value) { yaml().createSection(path, (java.util.Map<?, ?>) RecordMapper.write(value)); }
+
+    /**
+     * 위치를 읽습니다.
+     *
+     * @param path {@code world}, {@code x}, {@code y}, {@code z}, {@code yaw}, {@code pitch}가 있는 경로
+     * @return 위치; 없거나 월드를 찾을 수 없으면 {@code null}
+     */
+    default org.bukkit.Location getLocation(String path) {
+        ConfigurationSection at = section(path);
+        org.bukkit.World world = at == null ? null : org.bukkit.Bukkit.getWorld(at.getString("world", ""));
+        return world == null ? null : new org.bukkit.Location(world, at.getDouble("x"), at.getDouble("y"), at.getDouble("z"), (float) at.getDouble("yaw"), (float) at.getDouble("pitch"));
+    }
+
+    /**
+     * 위치를 적습니다. 파일에 남기려면 {@link #save()}를 부르세요.
+     *
+     * @param path 경로
+     * @param at 위치; {@code null}이면 지움
+     */
+    default void setLocation(String path, org.bukkit.Location at) {
+        set(path, null);
+        if (at == null) return;
+        set(path + ".world", java.util.Objects.requireNonNull(at.getWorld()).getName());
+        set(path + ".x", at.getX());
+        set(path + ".y", at.getY());
+        set(path + ".z", at.getZ());
+        set(path + ".yaw", (double) at.getYaw());
+        set(path + ".pitch", (double) at.getPitch());
+    }
 }

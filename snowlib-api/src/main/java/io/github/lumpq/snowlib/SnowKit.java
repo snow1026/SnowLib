@@ -1,5 +1,9 @@
 package io.github.lumpq.snowlib;
 
+import io.github.lumpq.snowlib.content.CustomMob;
+import io.github.lumpq.snowlib.system.CustomEnchant;
+import io.github.lumpq.snowlib.system.Pet;
+import io.github.lumpq.snowlib.world.RoomLayout;
 import io.github.lumpq.snowlib.action.SnowAction;
 import io.github.lumpq.snowlib.combat.BossFight;
 import io.github.lumpq.snowlib.combat.KeyCombo;
@@ -392,6 +396,34 @@ public record SnowKit(Plugin plugin) {
      * @return 번역
      */
     public SnowLang lang(String standard, String... more) { return SnowLang.load(plugin, standard, more); }
+
+    /**
+     * 커스텀 인챈트를 만듭니다.
+     *
+     * @param name 이름
+     * @return 새 builder
+     */
+    public CustomEnchant.Builder enchant(String name) { return CustomEnchant.builder(plugin, name); }
+
+    /**
+     * 펫을 만듭니다.
+     *
+     * @param name 이름
+     * @return 새 builder
+     */
+    public Pet.Builder pet(String name) { return Pet.builder(plugin, name); }
+
+    /**
+     * 커스텀 몹을 만듭니다.
+     *
+     * @param name 이름
+     * @param type 바탕이 되는 바닐라 몹
+     * @return 새 builder
+     */
+    public CustomMob.Builder mob(String name, String type) { return CustomMob.builder(plugin, name, type); }
+
+    /** {@return 방을 이어 만드는 새 배치} */
+    public RoomLayout rooms() { return RoomLayout.of(plugin); }
 
     /** {@return 클릭 순서로 기술을 쓰는 조합 묶음} */
     public KeyCombo combo() { return KeyCombo.of(plugin); }

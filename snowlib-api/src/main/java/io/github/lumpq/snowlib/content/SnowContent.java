@@ -177,6 +177,15 @@ public interface SnowContent {
     boolean updateHologram(Hologram hologram, List<String> lines);
 
     /**
+     * 홀로그램을 옮깁니다.
+     *
+     * @param hologram 대상
+     * @param to 새 위치
+     * @return 옮겼으면 {@code true}
+     */
+    boolean moveHologram(Hologram hologram, org.bukkit.Location to);
+
+    /**
      * 홀로그램을 없앱니다.
      *
      * @param hologram 대상
@@ -396,4 +405,50 @@ public interface SnowContent {
      * @return 시작했으면 {@code true}
      */
     boolean startDialogue(Dialogue dialogue, Player player, Entity speaker);
+
+    /**
+     * yml에 정의한 방 배치를 가져옵니다. {@link io.github.lumpq.snowlib.world.RoomLayout#fromId(String)}를 쓰세요.
+     *
+     * @param id ID 또는 짧은 이름
+     * @return 배치의 복사본
+     */
+    io.github.lumpq.snowlib.world.RoomLayout layout(String id);
+
+    /** {@return 정의된 방 배치의 ID} */
+    List<String> layouts();
+
+    /**
+     * 이름으로 저장하는 구조물의 파일을 구합니다.
+     *
+     * @param name 이름
+     * @return {@code plugins/SnowLibrary/structures}의 파일; 없을 수도 있음
+     * @throws IllegalArgumentException 쓸 수 없는 이름인 경우
+     */
+    java.io.File structureFile(String name);
+
+    /**
+     * 짧은 이름을 ID로 바꿉니다. SnowLibrary 폴더에서 먼저 찾고, 없으면 다른 플러그인이 정의한 하나뿐인 같은 이름을 씁니다.
+     *
+     * @param kind {@code items}, {@code mobs}처럼 {@code content} 폴더의 종류
+     * @param id ID 또는 짧은 이름
+     * @return ID; 찾지 못하면 SnowLibrary의 ID로 봄
+     */
+    String resolve(String kind, String id);
+
+    /**
+     * 정의된 항목인지 확인합니다.
+     *
+     * @param kind {@code content} 폴더의 종류
+     * @param id 전체 ID
+     * @return 정의되어 있으면 {@code true}
+     */
+    boolean exists(String kind, String id);
+
+    /**
+     * 한 종류에 정의된 모든 ID를 구합니다.
+     *
+     * @param kind {@code content} 폴더의 종류
+     * @return 순서대로 정렬된 ID
+     */
+    List<String> ids(String kind);
 }

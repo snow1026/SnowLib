@@ -6,7 +6,7 @@
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.snow1026:snowlib-test:1.3.0")
+    testImplementation("io.github.snow1026:snowlib-test:1.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
 }
@@ -74,7 +74,7 @@ SnowLibrary의 스케줄러로 예약한 작업에서 오류가 나면 시험도
 
 - **움직임과 화면:** 밀려나기, 낙하, 파티클, 리소스팩의 모습은 없습니다. 블록은 모두 꽉 찬 정육면체로 봅니다. 몹은 찾은 길을 따라 정해진 빠르기로 움직입니다.
 - **바닐라 피해:** `entity.damage()`를 직접 부르면 이벤트 없이 체력만 줄어듭니다. `test.hit`이나 `Combat.damage`를 쓰세요.
-- **MockBukkit에 없는 기능:** 이런 메서드를 부르면 JUnit이 실패가 아니라 **건너뜀(skipped)** 으로 표시합니다. 결과에서 건너뛴 시험이 없는지 확인하세요. `SnowItem.save`로 저장한 커스텀 아이템을 다시 읽는 것도 아직 되지 않습니다.
+- **MockBukkit에 없는 기능:** 이런 메서드를 부르면 JUnit이 실패가 아니라 **건너뜀(skipped)** 으로 표시합니다. 결과에서 건너뛴 시험이 없는지 확인하세요. `SnowItem.save`로 저장한 커스텀 아이템을 다시 읽는 것과 구조물(`Blueprint`)도 아직 되지 않습니다.
 - Minecraft 1.21.11을 흉내 내므로 다른 버전과 Folia는 [테스트 서버](development.md#테스트-서버-실행)에서 확인하세요.
 
 예시 플러그인의 [SnowExampleTest.java](../snowlib-example/src/test/java/io/github/lumpq/snowexample/SnowExampleTest.java)를 참고하세요.

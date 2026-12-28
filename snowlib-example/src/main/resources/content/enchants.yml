@@ -1,0 +1,40 @@
+# 커스텀 인챈트. 바닐라 아이템에도 붙음. 수식의 level은 인챈트의 레벨
+vampire:
+  name: "<red>흡혈"
+  max: 5
+  items: [sword, axe]
+  lore: ["때리면 <chance>% 확률로 준 피해의 일부를 회복"]
+  chance: 20 + level * 10
+  cooldown: 1
+  weight: 10                     # 인챈트 테이블에서 나올 비중
+  hit:
+    - {type: heal, amount: damage * 0.1 * level, target: self}
+    - {type: particle, particle: heart, amount: 3}
+frost:
+  name: "<aqua>서리"
+  max: 3
+  items: [weapon]
+  conflicts: [fire_aspect]       # 바닐라 인챈트와도 겹치지 않게 할 수 있음
+  lore: ["때리면 <chance>% 확률로 묶음"]
+  chance: 10 * level
+  cooldown: 5
+  weight: 5
+  hit: [{type: control, control: root, duration: 1 + level * 0.5}]
+guardian:
+  name: "<gold>수호"
+  max: 3
+  items: [armor, shield]
+  stats: {defense: level * 5}    # 입고 있는 동안
+  weight: 8
+miner:
+  name: "<yellow>광부의 눈"
+  max: 1
+  items: [pickaxe]
+  chance: 5
+  weight: 5
+  break: [{type: xp, track: mining, amount: 50}, {type: sound, sound: entity.experience_orb.pickup}]
+heavy:
+  name: "<red>무거움의 저주"
+  curse: true
+  items: [armor]
+  stats: {power: -5}

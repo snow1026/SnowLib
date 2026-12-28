@@ -23,6 +23,9 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib action <대상> <액션>` | yml의 액션 하나를 바로 실행. 예: `currency gold +100` |
 | `/snowlib inspect [대상]` | 능력치, 게이지, 트랙, 재화, 기술, 상태, 목표 보기 |
 | `/snowlib structure <이름>` | region pos1과 pos2 사이를 인스턴스용 구조물로 저장 |
+| `/snowlib blueprint save\|paste\|undo\|list\|layout` | [구조물](structures.md) 저장, 붙이기, 되돌리기, 방 배치 시험 |
+| `/snowlib enchant item\|book <인챈트> [레벨]` | 손에 든 아이템에 커스텀 인챈트 붙이기, 책 받기 |
+| `/snowlib pet give\|take <펫> [대상]`, `menu` | 펫 주기와 뺏기, 펫 창 열기 |
 | `/snowlib npc create\|move\|delete <이름>` | NPC 만들기, 옮기기, 지우기 |
 | `/snowlib region pos1`, `pos2`, `create\|delete <이름>` | 구역 만들기와 지우기 |
 | `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |

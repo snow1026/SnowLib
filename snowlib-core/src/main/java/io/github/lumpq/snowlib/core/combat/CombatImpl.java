@@ -160,7 +160,7 @@ public final class CombatImpl implements SnowCombat, Listener {
     private void loose(Mob mob, Body body) {
         if (!body.held || prevented(mob, "move")) return;
         body.held = false;
-        if (!SnowImpl.get().systems().holding(mob)) mob.setAware(true); // 정의한 상태가 아직 붙잡고 있으면 그쪽이 풀어 줌
+        if (!SnowImpl.get().systems().holding(mob) && !SnowImpl.get().brains().ridden(mob)) mob.setAware(true); // 정의한 상태가 아직 붙잡고 있으면 그쪽이 풀어 줌
     }
 
     @Override

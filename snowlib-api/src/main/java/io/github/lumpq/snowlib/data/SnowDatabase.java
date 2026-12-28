@@ -162,6 +162,66 @@ public interface SnowDatabase extends AutoCloseable {
      */
     boolean isMysql();
 
+    /**
+     * 표의 구조를 버전에 맞게 올립니다. 아직 실행하지 않은 단계만 차례로 실행하고 어디까지 했는지 기억합니다.
+     *
+     * <pre>{@code
+     * database.migrate("shop",
+     *         "CREATE TABLE shops (id VARCHAR(36) PRIMARY KEY, owner VARCHAR(36))",
+     *         "ALTER TABLE shops ADD COLUMN name VARCHAR(40)");   // 다음 버전에서 추가
+     * }</pre>
+     *
+     * <p>이미 배포한 단계는 고치거나 순서를 바꾸지 말고 뒤에 더하세요.
+     *
+     * @param name 이 플러그인 안에서 겹치지 않는 이름
+     * @param steps 모든 단계의 SQL
+     * @return 이번에 실행한 단계의 수
+     */
+    default CompletableFuture<Integer> migrate(String name, String... steps) {
+        return update("CREATE TABLE IF NOT EXISTS snowlib_migrations (name VARCHAR(100) PRIMARY KEY, step INT NOT NULL)").thenCompose(ignored -> transaction(connection -> {
+            int done = 0;
+            try (java.sql.PreparedStatement find = connection.prepareStatement("SELECT step FROM snowlib_migrations WHERE name = ?")) {
+                find.setString(1, name);
+                try (ResultSet row = find.executeQuery()) {
+                    if (row.next()) done = row.getInt(1);
+                }
+            }
+            for (int step = done; step < steps.length; step++) {
+                try (java.sql.Statement statement = connection.createStatement()) {
+                    statement.execute(steps[step]);
+                }
+                // MySQL은 표를 바꾸면 바로 확정되므로 단계마다 적어 둠
+                try (java.sql.PreparedStatement save = connection.prepareStatement("REPLACE INTO snowlib_migrations (name, step) VALUES (?, ?)")) {
+                    save.setString(1, name);
+                    save.setInt(2, step + 1);
+                    save.executeUpdate();
+                }
+            }
+            return Math.max(0, steps.length - done);
+        }));
+    }
+
+    /**
+     * 같은 SQL을 여러 값으로 한 번에 실행합니다. 하나라도 실패하면 모두 되돌립니다.
+     *
+     * @param sql {@code ?}가 있는 SQL
+     * @param rows 행마다의 값
+     * @return 바뀐 행의 수
+     */
+    default CompletableFuture<Integer> batch(String sql, java.util.Collection<Object[]> rows) {
+        return transaction(connection -> {
+            try (java.sql.PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (Object[] row : rows) {
+                    for (int i = 0; i < row.length; i++) statement.setObject(i + 1, row[i] instanceof java.util.UUID || row[i] instanceof Enum<?> ? row[i].toString() : row[i]);
+                    statement.addBatch();
+                }
+                int total = 0;
+                for (int count : statement.executeBatch()) total += Math.max(count, 0);
+                return total;
+            }
+        });
+    }
+
     /** 남은 작업을 마치고 연결을 닫습니다. */
     @Override
     void close();

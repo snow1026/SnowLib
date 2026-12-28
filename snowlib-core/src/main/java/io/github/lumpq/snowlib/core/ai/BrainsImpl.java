@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.ai.Behavior;
 import io.github.lumpq.snowlib.ai.Mind;
 import io.github.lumpq.snowlib.ai.MobBrain;
 import io.github.lumpq.snowlib.ai.MobStateEvent;
+import io.github.lumpq.snowlib.ai.Mount;
 import io.github.lumpq.snowlib.ai.SnowBrains;
 import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.combat.Find;
@@ -28,6 +29,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
@@ -50,17 +52,29 @@ public final class BrainsImpl implements SnowBrains, Listener {
     private final Plugin plugin;
     private final Map<UUID, MindImpl> minds = new ConcurrentHashMap<>();
     private final MobWalker walker;
+    private final Mounts mounts;
 
     public BrainsImpl(Plugin plugin, MobWalker walker) {
         this.plugin = plugin;
         this.walker = walker;
+        this.mounts = new Mounts(plugin);
     }
+
+    @Override
+    public boolean ride(Plugin owner, LivingEntity entity, Player player, Mount.Settings settings) { return mounts.ride(owner, entity, player, settings); }
+
+    @Override
+    public boolean ridden(LivingEntity entity) { return mounts.ridden(entity); }
 
     public void start() { Bukkit.getPluginManager().registerEvents(this, plugin); }
 
-    public void stop() { minds.values().forEach(MindImpl::quietRemove); }
+    public void stop() {
+        mounts.release(null);
+        minds.values().forEach(MindImpl::quietRemove);
+    }
 
     public void release(Plugin owner) {
+        mounts.release(owner);
         for (MindImpl mind : minds.values()) if (mind.owner == owner) mind.quietRemove();
     }
 
@@ -88,6 +102,10 @@ public final class BrainsImpl implements SnowBrains, Listener {
         Entity source = event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter ? shooter : event.getDamager();
         if (source instanceof LivingEntity attacker && attacker != mind.mob) mind.hurt(attacker);
     }
+
+    /** 바닐라는 혼자 탄 탈것을 플레이어와 함께 저장하므로, 멈춘 채로 남지 않게 먼저 내림 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuit(PlayerQuitEvent event) { mounts.leave(event.getPlayer()); }
 
     // ---- 자리 찾기 ----
     /** 위아래로 가까운, 서 있을 수 있는 자리. 불러오지 않은 청크는 건너뜀. 없으면 null */
@@ -156,6 +174,10 @@ public final class BrainsImpl implements SnowBrains, Listener {
                 return;
             }
             tick += PERIOD;
+            if (mounts.ridden(mob)) { // 탄 사람이 움직임
+                goal = null;
+                return;
+            }
             if (SnowImpl.get().combat().prevented(mob, "move") || SnowImpl.get().systems().holding(mob)) { // 기절하거나 묶임
                 if (goal != null) stop();
                 return;

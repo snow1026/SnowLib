@@ -48,8 +48,9 @@ public interface Currency extends SnowEntry {
      * @param player 플레이어
      * @param amount 양
      * @param reason 기록에 남길 이유
+     * @return 이벤트가 취소되면 {@code false}
      */
-    void give(Player player, double amount, String reason);
+    boolean give(Player player, double amount, String reason);
 
     /**
      * 충분할 때만 뺍니다.

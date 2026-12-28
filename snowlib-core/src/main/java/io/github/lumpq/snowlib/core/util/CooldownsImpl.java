@@ -16,6 +16,7 @@ public final class CooldownsImpl implements Cooldowns {
         long now = SnowTime.now();
         Long end = until.get(id);
         if (end != null && end > now) return false;
+        if (until.size() > 1000) until.values().removeIf(time -> time <= now); // 나간 플레이어의 지난 항목이 쌓이지 않게 함
         until.put(id, now + duration.toMillis());
         return true;
     }

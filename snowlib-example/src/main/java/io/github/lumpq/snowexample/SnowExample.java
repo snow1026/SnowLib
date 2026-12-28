@@ -33,17 +33,26 @@ public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클�
     private DataMap<Warp> warps;
     private ExampleTools tools;
     private ExampleSmart smart;
+    private ExampleGrowth growth;
+    private ExampleKotlin kotlin;
 
     @Override
     public void onEnable() {
         extend(); // yml이 아래의 효과와 변수를 쓰므로 먼저 등록함
         for (String kind : KINDS) Snow.get().content().define(SnowConfig.of(this, "content/" + kind + ".yml").load(), kind);
         Snow.get().content().define(SnowConfig.of(this, "content/smart_mobs.yml").load(), "mobs");
+        Snow.get().content().define(SnowConfig.of(this, "content/enchants.yml").load(), "enchants"); // 아이템보다 먼저
+        Snow.get().content().define(SnowConfig.of(this, "content/craft_items.yml").load(), "items");
+        Snow.get().content().define(SnowConfig.of(this, "content/pets.yml").load(), "pets");
+        Snow.get().content().define(SnowConfig.of(this, "content/layouts.yml").load(), "layouts");
+        Snow.get().content().define(SnowConfig.of(this, "content/ruins.yml").load(), "instances");
         code();
         energy();
         warps = DataMap.of(this, "warps", Warp.class);
         tools = new ExampleTools(this);
         smart = new ExampleSmart(this);
+        growth = new ExampleGrowth(this);
+        kotlin = new ExampleKotlin(this);
         events();
         ExampleCommands.register(this);
         getLogger().info("/example 로 시험 메뉴를, /example check 로 자동 점검을 실행하세요.");
@@ -54,6 +63,10 @@ public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클�
     ExampleTools tools() { return tools; }
 
     ExampleSmart smart() { return smart; }
+
+    ExampleGrowth growth() { return growth; }
+
+    ExampleKotlin kotlin() { return kotlin; }
 
     /** yml에서 쓸 새로운 종류를 추가함 */
     private void extend() {

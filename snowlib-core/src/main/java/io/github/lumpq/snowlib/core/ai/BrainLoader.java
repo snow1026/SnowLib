@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.DoubleSupplier;
 
 /** 몹 yml의 brain을 규칙으로 바꿈 */
 public final class BrainLoader {
@@ -31,6 +32,7 @@ public final class BrainLoader {
     /** brain이 없으면 null */
     public static MobBrain parse(ConfigurationSection mob) {
         if (!mob.contains("brain")) return null;
+        if (mob.get("brain") instanceof MobBrain coded) return coded;
         ConfigurationSection s = mob.getConfigurationSection("brain");
         if (s == null) return preset(mob.getString("brain", "")).build();
         Yaml.known(s, "brain", KEYS);
@@ -89,18 +91,25 @@ public final class BrainLoader {
             brain.attack(number(s, "attack", 1), Duration.ofSeconds(1));
             return;
         }
+        fight(brain, attack, null);
+    }
+
+    /** @param power 공격할 때마다 계산할 피해; null이면 yml의 숫자를 그대로 씀 */
+    public static void fight(MobBrain.Builder brain, ConfigurationSection attack, DoubleSupplier power) {
         Yaml.known(attack, "attack", ATTACK);
         boolean arrow = attack.contains("arrow");
         String cast = attack.getString("cast");
         List<String> run = Yaml.lines(attack, "run");
-        Double damage = attack.contains("damage") ? number(attack, "damage", 1) : null;
+        double fixed = power == null ? number(attack, "damage", 3) : 0;
+        DoubleSupplier damage = power != null ? power : attack.contains("damage") || arrow ? () -> fixed : null;
         boolean special = arrow || cast != null || !run.isEmpty();
         BiConsumer<Mind, LivingEntity> action = null;
-        if (arrow) action = MobBrain.arrow(damage == null ? 3 : damage, number(attack, "arrow", 1.6));
+        double speed = number(attack, "arrow", 1.6);
+        if (arrow) action = (mind, target) -> MobBrain.arrow(damage.getAsDouble(), speed).accept(mind, target);
         else if (damage != null) {
             action = (mind, target) -> {
                 mind.mob().swingMainHand();
-                SnowImpl.get().adapter().strike(target, damage, mind.mob());
+                SnowImpl.get().adapter().strike(target, damage.getAsDouble(), mind.mob());
             };
         }
         if (cast != null) action = join(action, (mind, target) -> Ability.fromId(cast).cast(mind.mob(), target, CustomMob.levelOf(mind.mob())));

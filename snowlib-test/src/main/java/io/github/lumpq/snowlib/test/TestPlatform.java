@@ -36,6 +36,8 @@ final class TestPlatform extends PaperAdapter {
 
     @Override public void freeze(Mob mob) { mob.setAware(false); }
 
+    @Override public void pickup(LivingEntity entity, boolean value) {}
+
     /** 가짜 서버의 몹은 멀어져도 사라지지 않음 */
     @Override public void keep(LivingEntity entity) {}
 

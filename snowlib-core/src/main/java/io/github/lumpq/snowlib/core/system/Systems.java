@@ -127,6 +127,8 @@ public final class Systems implements SnowSystems, Listener {
     private final Currencies currencies;
     private final ItemTraits itemTraits;
     private final Equipment equipment;
+    private final Enchants enchants;
+    private final Pets pets;
     private final Objectives objectives;
     private final Groups groups;
     private final Instances instances;
@@ -155,6 +157,8 @@ public final class Systems implements SnowSystems, Listener {
         profiles = new Profiles(this);
         itemTraits = new ItemTraits(this);
         equipment = new Equipment(this);
+        enchants = new Enchants(this);
+        pets = new Pets(this);
         objectives = new Objectives(this);
         groups = new Groups(this);
         instances = new Instances(this);
@@ -193,6 +197,22 @@ public final class Systems implements SnowSystems, Listener {
     public ItemTraits traits() { return itemTraits; }
 
     Equipment equipment() { return equipment; }
+
+    Enchants enchants() { return enchants; }
+
+    Pets pets() { return pets; }
+
+    @Override
+    public void openPets(Player player) { pets.open(player); }
+
+    @Override
+    public Pet petOf(org.bukkit.entity.Entity entity) { return pets.of(entity); }
+
+    @Override
+    public Player petOwner(org.bukkit.entity.Entity entity) { return pets.owner(entity); }
+
+    @Override
+    public Map<CustomEnchant, Integer> enchants(org.bukkit.inventory.ItemStack item) { return enchants.of(item); }
 
     Objectives objectives() { return objectives; }
 
@@ -298,6 +318,9 @@ public final class Systems implements SnowSystems, Listener {
                 .defaults("systems.enabled", true, "능력치, 기술, 목표, 재화, 그룹, 인스턴스 기능. 쓰지 않으면 false (바꾼 뒤 서버를 다시 켜야 함)")
                 .defaults("systems.ability-bar-key", "none", "숫자 키로 기술을 쓰는 칸을 켜고 끄는 키. swap이면 F키, sneak-swap이면 웅크리고 F키")
                 .defaults("systems.stat-line", "<gray><name> <white><value>", "아이템 설명에 표시하는 능력치 한 줄")
+                .defaults("systems.enchants.table-chance", 25, "인챈트 테이블을 쓸 때 커스텀 인챈트가 함께 붙을 확률(%). weight를 정한 인챈트만 나옴")
+                .defaults("systems.enchants.drag-book", true, "커스텀 인챈트 책을 들고 인벤토리의 아이템을 클릭하면 바로 붙일지 여부")
+                .defaults("systems.pets.max-active", 1, "한 번에 데리고 다닐 수 있는 펫의 수")
                 .defaults("systems.instance-world", "snowlib_instances", "인스턴스를 만드는 빈 월드. 서버를 켤 때마다 비워지므로 다른 용도로 쓰지 말 것");
     }
 
@@ -307,7 +330,7 @@ public final class Systems implements SnowSystems, Listener {
         if (!enabled) return;
         database = SnowDatabase.of(target, "storage");
         data = PlayerData.builder(plugin, "systems", EntityState.class, EntityState::new).database(database).build();
-        for (Listener listener : List.of(this, statuses, damages, abilities, equipment, objectives, groups, instances, leaderboards, itemTraits, gauges)) Bukkit.getPluginManager().registerEvents(listener, plugin);
+        for (Listener listener : List.of(this, statuses, damages, abilities, equipment, enchants, pets, objectives, groups, instances, leaderboards, itemTraits, gauges)) Bukkit.getPluginManager().registerEvents(listener, plugin);
         SystemActions.register(this);
         groups.start();
         leaderboards.start();
@@ -319,12 +342,14 @@ public final class Systems implements SnowSystems, Listener {
     public void ready() {
         if (!enabled) return;
         instances.start();
+        SnowScheduler.of(plugin).global().runTimer(40, 40, task -> pets.tick());
         for (Player player : Bukkit.getOnlinePlayers()) SnowScheduler.of(plugin).entity(player).run(() -> join(player));
     }
 
     public void stop() {
         if (!enabled) return;
         instances.stop();
+        pets.stop();
         bodies.values().forEach(body -> {
             if (body.entity instanceof Player) statuses.keep(body);
         });

@@ -61,7 +61,13 @@ final class Currencies {
 
     private double round(Definition currency, double value) {
         double unit = Math.pow(10, Math.max(0, currency.decimals()));
-        return Math.round(value * unit) / unit;
+        double scaled = value * unit;
+        return Math.abs(scaled) < 9e15 ? Math.round(scaled) / unit : value; // 더 크면 소수까지 정확히 담을 수 없음
+    }
+
+    /** 숫자가 아니거나 끝없는 값이 잔액을 망가뜨리지 않게 함 */
+    private static void check(double amount) {
+        if (!(amount >= 0) || Double.isInfinite(amount)) throw new IllegalArgumentException("재화의 양은 0 이상의 숫자여야 합니다: " + amount);
     }
 
     /** @return 이벤트가 취소되면 false */
@@ -97,19 +103,22 @@ final class Currencies {
         public double balance(Player player) { return Currencies.this.balance(player, id()); }
 
         @Override
-        public void give(Player player, double amount, String reason) {
-            if (amount < 0) throw new IllegalArgumentException("0보다 작은 양은 줄 수 없습니다: " + amount);
-            change(player, id(), balance(player) + amount, reason);
+        public boolean give(Player player, double amount, String reason) {
+            check(amount);
+            return change(player, id(), balance(player) + amount, reason);
         }
 
         @Override
         public boolean take(Player player, double amount, String reason) {
-            if (amount < 0) throw new IllegalArgumentException("0보다 작은 양은 뺄 수 없습니다: " + amount);
+            check(amount);
             return balance(player) >= amount && change(player, id(), balance(player) - amount, reason);
         }
 
         @Override
-        public void set(Player player, double amount, String reason) { change(player, id(), amount, reason); }
+        public void set(Player player, double amount, String reason) {
+            check(amount);
+            change(player, id(), amount, reason);
+        }
 
         @Override
         public boolean transfer(Player from, Player to, double amount) {
@@ -129,6 +138,7 @@ final class Currencies {
 
         @Override
         public CompletableFuture<Boolean> add(UUID player, double amount, String reason) {
+            if (!Double.isFinite(amount)) throw new IllegalArgumentException("재화의 양이 숫자가 아닙니다: " + amount);
             Definition currency = Systems.need(store, id());
             boolean[] done = {false};
             double[] after = {0};

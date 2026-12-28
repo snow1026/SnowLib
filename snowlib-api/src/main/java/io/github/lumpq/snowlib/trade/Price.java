@@ -27,7 +27,7 @@ public interface Price {
         public void take(Player player) {}
 
         @Override
-        public void refund(Player player) {}
+        public boolean refund(Player player) { return true; }
 
         @Override
         public Price times(int count) { return this; }
@@ -55,8 +55,9 @@ public interface Price {
      * 같은 값을 돌려줍니다. 물건을 팔 때도 씁니다.
      *
      * @param player 플레이어
+     * @return 돌려주지 못했으면 {@code false}
      */
-    void refund(Player player);
+    boolean refund(Player player);
 
     /**
      * 여러 개를 살 때의 값을 구합니다.
@@ -99,7 +100,7 @@ public interface Price {
             public void take(Player player) { if (amount > 0) entry().take(player, amount, "price"); }
 
             @Override
-            public void refund(Player player) { if (amount > 0) entry().give(player, amount, "price"); }
+            public boolean refund(Player player) { return amount <= 0 || entry().give(player, amount, "price"); }
 
             @Override
             public Price times(int count) { return new Money(currency, amount * count); }
@@ -126,7 +127,10 @@ public interface Price {
             public void take(Player player) { Items.take(player.getInventory(), Items.is(id), amount); }
 
             @Override
-            public void refund(Player player) { Items.give(player, id, amount); }
+            public boolean refund(Player player) {
+                Items.give(player, id, amount);
+                return true;
+            }
 
             @Override
             public Price times(int count) { return new Goods(id, Math.multiplyExact(amount, count)); }
@@ -158,7 +162,10 @@ public interface Price {
             public void take(Player player) { player.giveExpLevels(-levels); }
 
             @Override
-            public void refund(Player player) { player.giveExpLevels(levels); }
+            public boolean refund(Player player) {
+                player.giveExpLevels(levels);
+                return true;
+            }
 
             @Override
             public Price times(int count) { return new Levels(Math.multiplyExact(levels, count)); }
@@ -184,7 +191,17 @@ public interface Price {
             public void take(Player player) { prices.forEach(price -> price.take(player)); }
 
             @Override
-            public void refund(Player player) { prices.forEach(price -> price.refund(player)); }
+            public boolean refund(Player player) {
+                List<Price> done = new java.util.ArrayList<>();
+                for (Price price : prices) {
+                    if (!price.refund(player)) { // 하나라도 막히면 준 것을 다시 거둠
+                        done.forEach(given -> given.take(player));
+                        return false;
+                    }
+                    done.add(price);
+                }
+                return true;
+            }
 
             @Override
             public Price times(int count) { return new All(prices.stream().map(price -> price.times(count)).toList()); }

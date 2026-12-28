@@ -1,5 +1,12 @@
 package io.github.lumpq.snowlib.flow;
 
+import io.github.lumpq.snowlib.text.Numbers;
+import io.github.lumpq.snowlib.text.SnowText;
+import org.bukkit.entity.Player;
+import java.time.Duration;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Supplier;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import org.bukkit.plugin.Plugin;
@@ -69,6 +76,22 @@ public final class Countdown {
     public Countdown at(int seconds, Runnable action) {
         marks.put(seconds, action);
         return this;
+    }
+
+    /**
+     * 남은 시간을 1초마다 액션바에 보여 줍니다.
+     *
+     * @param players 볼 사람들. 매번 다시 구함
+     * @param text MiniMessage 글; {@code <left>}는 남은 초, {@code <time>}은 {@code 1분 5초} 형식
+     * @return 이 카운트다운
+     */
+    public Countdown show(Supplier<? extends Collection<? extends Player>> players, String text) {
+        IntConsumer before = each;
+        return each(seconds -> {
+            before.accept(seconds);
+            SnowText line = SnowText.of(text).with("left", seconds).with("time", Numbers.time(Duration.ofSeconds(seconds)));
+            for (Player player : List.copyOf(players.get())) line.actionBar(player);
+        });
     }
 
     /**

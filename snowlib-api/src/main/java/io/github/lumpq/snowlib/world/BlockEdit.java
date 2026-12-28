@@ -5,7 +5,11 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Chest;
+import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -28,13 +32,19 @@ import java.util.function.Predicate;
  *         .thenAccept(undo -> scheduler.global().after(Duration.ofMinutes(5), undo::run)); // 5분 뒤 복구
  * }</pre>
  *
- * <p>같은 블록을 여러 번 바꾸면 마지막 것만 적용합니다. 상자나 표지판의 내용물은 되돌리지 못합니다.
+ * <p>같은 블록을 여러 번 바꾸면 마지막 것만 적용합니다. 되돌리면 상자의 내용과 표지판의 글도 돌아옵니다.
  */
 public final class BlockEdit {
     private record Position(World world, int x, int y, int z) {}
 
+    /** @param state 상자의 내용이나 표지판의 글이 있는 블록; 없으면 null */
+    private record Change(BlockData data, BlockState state) {}
+
+    private static final Map<Material, Boolean> TILES = new java.util.concurrent.ConcurrentHashMap<>();
+
     private final Plugin plugin;
-    private final Map<Position, BlockData> changes = new LinkedHashMap<>();
+
+    private final Map<Position, Change> changes = new LinkedHashMap<>();
     private Predicate<Block> filter = block -> true;
     private int perTick = 1000;
     private boolean physics;
@@ -70,8 +80,23 @@ public final class BlockEdit {
      */
     public BlockEdit set(Location at, Material material) { return set(at, material.createBlockData()); }
 
+    /**
+     * 상자의 내용, 표지판의 글까지 있는 블록을 놓습니다.
+     *
+     * @param at 위치
+     * @param state 놓을 블록; 원래 위치와 관계없이 {@code at}에 놓임
+     * @return 이 작업
+     */
+    public BlockEdit set(Location at, BlockState state) {
+        World world = Objects.requireNonNull(at.getWorld());
+        if (at.getBlockY() >= world.getMinHeight() && at.getBlockY() < world.getMaxHeight()) {
+            changes.put(new Position(world, at.getBlockX(), at.getBlockY(), at.getBlockZ()), new Change(state.getBlockData(), state instanceof TileState ? state : null));
+        }
+        return this;
+    }
+
     private BlockEdit set(World world, int x, int y, int z, BlockData data) {
-        if (y >= world.getMinHeight() && y < world.getMaxHeight()) changes.put(new Position(world, x, y, z), data);
+        if (y >= world.getMinHeight() && y < world.getMaxHeight()) changes.put(new Position(world, x, y, z), new Change(data, null));
         return this;
     }
 
@@ -197,11 +222,11 @@ public final class BlockEdit {
      */
     public CompletableFuture<BlockEdit> run() {
         // 같은 청크끼리 모아서 청크를 번갈아 불러오지 않게 함
-        Map<Long, List<Map.Entry<Position, BlockData>>> chunks = new LinkedHashMap<>();
+        Map<Long, List<Map.Entry<Position, Change>>> chunks = new LinkedHashMap<>();
         changes.entrySet().forEach(entry -> chunks.computeIfAbsent((long) (entry.getKey().x() >> 4) << 32 ^ (entry.getKey().z() >> 4) & 0xffffffffL ^ (long) entry.getKey().world().hashCode() << 48,
                 key -> new ArrayList<>()).add(entry));
-        List<List<Map.Entry<Position, BlockData>>> batches = new ArrayList<>();
-        for (List<Map.Entry<Position, BlockData>> chunk : chunks.values()) {
+        List<List<Map.Entry<Position, Change>>> batches = new ArrayList<>();
+        for (List<Map.Entry<Position, Change>> chunk : chunks.values()) {
             for (int from = 0; from < chunk.size(); from += perTick) batches.add(chunk.subList(from, Math.min(chunk.size(), from + perTick)));
         }
         CompletableFuture<BlockEdit> done = new CompletableFuture<>();
@@ -210,7 +235,7 @@ public final class BlockEdit {
         return done;
     }
 
-    private void next(List<List<Map.Entry<Position, BlockData>>> batches, int index, BlockEdit undo, CompletableFuture<BlockEdit> done) {
+    private void next(List<List<Map.Entry<Position, Change>>> batches, int index, BlockEdit undo, CompletableFuture<BlockEdit> done) {
         if (index >= batches.size()) {
             done.complete(undo);
             return;
@@ -223,10 +248,10 @@ public final class BlockEdit {
                     int at = index;
                     // 작은 묶음은 같은 틱에 이어서 처리. Folia는 다른 청크를 만질 수 없으므로 같은 청크일 때만
                     for (; at < batches.size(); at++) {
-                        List<Map.Entry<Position, BlockData>> batch = batches.get(at);
+                        List<Map.Entry<Position, Change>> batch = batches.get(at);
                         Position position = batch.getFirst().getKey();
                         if (used > 0 && (used + batch.size() > perTick || !SnowScheduler.of(plugin).isOwned(new Location(position.world(), position.x(), position.y(), position.z())))) break;
-                        for (Map.Entry<Position, BlockData> entry : batch) change(entry, undo);
+                        for (Map.Entry<Position, Change> entry : batch) change(entry, undo);
                         used += batch.size();
                     }
                     next(batches, at, undo, done);
@@ -239,13 +264,23 @@ public final class BlockEdit {
         }
     }
 
-    private void change(Map.Entry<Position, BlockData> entry, BlockEdit undo) {
+    private void change(Map.Entry<Position, Change> entry, BlockEdit undo) {
         Position at = entry.getKey();
         Block block = at.world().getBlockAt(at.x(), at.y(), at.z());
         if (!filter.test(block)) return;
         BlockData old = block.getBlockData();
-        if (old.equals(entry.getValue())) return;
-        undo.changes.put(at, old);
-        block.setBlockData(entry.getValue(), physics);
+        Change next = entry.getValue();
+        if (next.state() == null && old.equals(next.data())) return;
+        // 상자나 표지판이 될 수 있는 재료인지 기억해, 돌 같은 블록에서 느린 getState를 되풀이하지 않음
+        BlockState before = TILES.getOrDefault(old.getMaterial(), true) ? block.getState() : null;
+        if (before != null) TILES.put(old.getMaterial(), before instanceof TileState);
+        undo.changes.put(at, new Change(old, before instanceof TileState ? before : null));
+        if (before instanceof Chest chest) chest.getBlockInventory().clear(); // 큰 상자의 다른 쪽은 건드리지 않음
+        else if (before instanceof BlockInventoryHolder holder) holder.getInventory().clear(); // 바뀌면서 내용물이 쏟아지지 않게 함. before는 복사본이라 그대로 남음
+        block.setBlockData(next.data(), physics);
+        if (next.state() == null) return;
+        BlockState placed = next.state().copy(block.getLocation());
+        placed.setBlockData(next.data());
+        placed.update(true, physics);
     }
 }

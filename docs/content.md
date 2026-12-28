@@ -270,6 +270,22 @@ wolf_king:
 
 `/snowlib mob spawn <몹> [개수] [레벨]`이나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터, `brain`은 이미 있는 몹에도 바로 바뀝니다.
 
+### 코드로 만들기
+
+몹, 드롭 테이블, 구역, NPC, 대화도 코드로 만들 수 있습니다. 여기에 없는 설정은 yml의 이름으로 `set`에 적습니다.
+
+```java
+CustomMob.builder(plugin, "orc", "zombie").name("<green>오크").attribute("max_health", "40 + level * 5")
+        .brain(MobBrain.guard(8).build()).drops("loot:orc").register();
+LootTable.builder(plugin, "orc").rolls(1, 2).weighted("iron_ingot", 1, 3, 10).weighted("myplugin:orc_axe", 1, 1, 1).register();
+Region.builder(plugin, "camp", Box.of(first, second)).flag("pvp", false).onEnter("title <red>오크 야영지").register();
+Npc.builder(plugin, "guide", location).skin("Notch").dialogue("guide").register();
+Dialogue.builder(plugin, "guide").speaker("<gold>안내원")
+        .page("hello", page -> page.text("어서 오세요").choice("고맙습니다", null)).register();
+```
+
+`CustomMob.fromId("orc").exists()`처럼 정의되었는지 확인할 수 있습니다. 짧은 이름은 SnowLibrary 폴더에서 먼저 찾고, 없으면 하나뿐인 같은 이름을 씁니다. `CustomMobSpawnEvent`, `CustomMobDeathEvent`(드롭을 고칠 수 있음), `DialoguePageEvent`도 있습니다.
+
 ## 광석 생성
 
 ```yaml

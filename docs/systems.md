@@ -174,7 +174,7 @@ flame_sword:
   upgrade: {max: 10, chance: 100 - level * 8, cost: {gold: 20 * level}, fail: keep, stats: {power: level * 2}}
 ```
 
-아이템마다 다른 값은 `ItemData.of(stack)`으로 읽고 `data.level(3).apply(stack)`으로 바꿉니다.
+아이템마다 다른 값은 `ItemData.of(stack)`으로 읽고 `data.level(3).apply(stack)`으로 바꿉니다. 커스텀 인챈트, 천장과 보호가 있는 강화, 강화 창은 [인챈트와 강화](growth.md)를 보세요.
 
 ## 목표와 활동
 
@@ -182,12 +182,12 @@ flame_sword:
 
 ## 인스턴스
 
-빈 월드 하나를 멀리 떨어진 자리로 나누어 전용 공간을 만들고, 끝나면 사라집니다. 건물은 `/snowlib region pos1`, `pos2`로 두 모서리를 정하고 `/snowlib structure 이름`으로 저장한 뒤 `structure: 이름`으로 씁니다. 구조물이 없으면 `platform`으로 평평한 바닥을 만듭니다. 단계는 `mobs`, `goals`, `clear`, `time`을 모두 만족하면 다음으로 넘어가고, 아무것도 적지 않은 단계는 코드나 `instance stage 이름` 액션으로 넘깁니다. Folia에서는 월드를 만들 수 없어 지원하지 않습니다.
+빈 월드 하나를 멀리 떨어진 자리로 나누어 전용 공간을 만들고, 끝나면 사라집니다. 건물은 `/snowlib region pos1`, `pos2`로 두 모서리를 정하고 `/snowlib structure 이름`으로 저장한 뒤 `structure: 이름`으로 씁니다. `layout`에 [방 배치](structures.md#방을-이어-만들기)를 적으면 매번 모양이 달라집니다. 구조물이 없으면 `platform`으로 평평한 바닥을 만듭니다. 단계는 `mobs`, `goals`, `clear`, `time`을 모두 만족하면 다음으로 넘어가고, 아무것도 적지 않은 단계는 코드나 `instance stage 이름` 액션으로 넘깁니다. Folia에서는 월드를 만들 수 없어 지원하지 않습니다.
 
 ## 액션, 조건, 치환자
 
-- 액션: `cast` `learn` `forget` `bind` `ability-bar` `gauge` `stat` `status` `cure` `xp` `track-level` `currency` `unlock` `unlocks` `unlock-reset` `profile` `objective` `objectives` `activity` `equipment` `item-upgrade` `item-reroll` `item-socket` `instance` `teleport` `broadcast`, 몹은 `mob-cast` `mob-status`
-- 조건: `gauge` `stat` `status` `ability` `track` `balance` `profile` `unlocked` `objective` `group` `instance` `worn` `formula`. 비교에 `stat.power >= 10`처럼 변수를 바로 쓸 수 있고, `cost gauge mana 10`, `cost currency gold 100`으로 대가를 받습니다.
+- 액션: `cast` `learn` `forget` `bind` `ability-bar` `gauge` `stat` `status` `cure` `xp` `track-level` `currency` `unlock` `unlocks` `unlock-reset` `profile` `objective` `objectives` `activity` `equipment` `item-upgrade` `item-reroll` `item-socket` `item-unsocket` `item-enchant` `enchant-book` `pet` `instance` `teleport` `broadcast`, 몹은 `mob-cast` `mob-status`
+- 조건: `gauge` `stat` `status` `ability` `track` `balance` `profile` `unlocked` `objective` `group` `instance` `worn` `formula` `enchanted` `pet` `owns-pet`. 비교에 `stat.power >= 10`처럼 변수를 바로 쓸 수 있고, `cost gauge mana 10`, `cost currency gold 100`으로 대가를 받습니다.
 - 치환자: `<stat:이름>` `<gauge:이름>` `<gauge_max:이름>` `<gauge_bar:이름:10:■:□>` `<track:이름>` `<track_xp:이름>` `<track_need:이름>` `<money:이름>` `<balance:이름>` `<profile:slot>` `<statuses>` `<status:이름>` `<ability:이름>` `<cooldown:이름>` `<objectives:1>` `<unlocked:묶음:노드>` `<group:종류:name>` `<instance:goal>` `<top:순위표:1:name>` `<top:순위표:1:value>` `<formula:수식>`
 
 `/snowlib action 플레이어 액션`은 액션 하나를 바로 실행합니다. 예: `/snowlib action Steve currency gold +100`. `/snowlib inspect 플레이어`는 값을 한눈에 보여 줍니다.

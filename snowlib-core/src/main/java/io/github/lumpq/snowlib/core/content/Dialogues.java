@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.content;
 
+import io.github.lumpq.snowlib.content.Dialogue;
+import io.github.lumpq.snowlib.content.DialoguePageEvent;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Conditions;
@@ -68,6 +70,9 @@ final class Dialogues {
         Page page = dialogue.pages().get(name);
         Plugin owner = store.owner(id);
         if (owner == null) return; // 대화하는 동안 지워짐
+        DialoguePageEvent event = new DialoguePageEvent(player, new Dialogue(id), name, speaker);
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return;
         ActionContext context = new ActionContext(player, owner, null, speaker);
         SnowRegistry.actions().run(page.run(), context);
         // cost가 든 조건은 확인하는 것만으로 대가를 받으므로 고를 때만 확인함

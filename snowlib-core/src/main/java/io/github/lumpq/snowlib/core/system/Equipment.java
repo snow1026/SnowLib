@@ -65,7 +65,7 @@ final class Equipment implements Listener {
 
     // ---- 착용 ----
     /** 칸 이름과 아이템. 맞는 칸에 있는 것만 */
-    private Map<String, ItemStack> worn(LivingEntity entity) {
+    Map<String, ItemStack> worn(LivingEntity entity) {
         Map<String, ItemStack> result = new LinkedHashMap<>();
         EntityEquipment equipment = entity.getEquipment();
         if (equipment != null) {

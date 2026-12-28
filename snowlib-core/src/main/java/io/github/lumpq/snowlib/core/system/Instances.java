@@ -10,6 +10,8 @@ import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.SnowTime;
+import io.github.lumpq.snowlib.world.Blueprint;
+import io.github.lumpq.snowlib.world.Box;
 import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -17,8 +19,6 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.block.Biome;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.block.structure.Mirror;
-import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -36,11 +36,8 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
-import org.bukkit.structure.Structure;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -52,11 +49,13 @@ final class Instances implements Listener {
     private static final int SPACING = 1024;
     private static final int COLUMNS = 200;
     private static final int FLOOR = 64;
+    private static final int BLOCKS_PER_TICK = 5000;
 
     /** 구조물이 없을 때 만드는 바닥과 벽 */
     record Platform(int size, BlockData block, int wall, BlockData wallBlock) {}
 
-    record MobSpawn(String mob, double[] at, Formula amount, Formula level) {}
+    /** @param marker 구조물의 표식 이름. 있으면 표식마다 소환함; 없으면 null */
+    record MobSpawn(String mob, double[] at, String marker, Formula amount, Formula level) {}
 
     record Goal(String name, String text, Matcher matcher, Formula amount) {}
 
@@ -66,13 +65,15 @@ final class Instances implements Listener {
         boolean automatic() { return clear || time > 0 || !goals.isEmpty(); }
     }
 
-    record Definition(String name, String structure, Platform platform, double[] spawn, float yaw, int maxPlayers, int limit, int lives, String condition, int endDelay, long daytime,
+    /** @param spawn 좌표; 구조물의 spawn 표식을 쓰면 null */
+    record Definition(String name, String structure, String layout, Platform platform, double[] spawn, float yaw, int maxPlayers, int limit, int lives, String condition, int endDelay, long daytime,
                       boolean keepInventory, Map<String, Stage> stages, Effect start, Effect success, Effect fail) {}
 
     private final Systems systems;
     final Store<Definition> store = new Store<>((name, section) -> parse(section), (id, type) -> prepare(), id -> {});
     private boolean started;
     private final List<Room> rooms = new CopyOnWriteArrayList<>();
+    private final Set<UUID> waiting = ConcurrentHashMap.newKeySet(); // 공간을 짓는 동안 기다리는 플레이어
     private int next = (int) (SnowTime.now() / 1000 % (COLUMNS * COLUMNS)); // 지난번 실행에서 쓴 자리와 겹치지 않게 함
     private World world;
 
@@ -102,9 +103,11 @@ final class Instances implements Listener {
         ConfigurationSection platform = s.getConfigurationSection("platform");
         int size = platform == null ? 21 : platform.getInt("size", 21);
         if (size < 3 || size > 201) throw new IllegalArgumentException("platform의 size는 3부터 201까지입니다: " + size);
-        double[] spawn = s.contains("spawn") ? Yaml.vector(s, "spawn") : new double[] {size / 2.0, 1, size / 2.0};
+        String layout = s.getString("layout");
+        if (layout != null && structure != null) throw new IllegalArgumentException("structure와 layout은 하나만 적으세요.");
+        double[] spawn = s.contains("spawn") ? Yaml.vector(s, "spawn") : structure != null || layout != null ? null : new double[] {size / 2.0, 1, size / 2.0};
         int limit = Yaml.ticks(s, "time-limit", 0);
-        return new Definition(s.getString("name"), structure, structure != null ? null : new Platform(size, block(platform, "block", "stone_bricks"), platform == null ? 0 : platform.getInt("wall"),
+        return new Definition(s.getString("name"), structure, layout, structure != null || layout != null ? null : new Platform(size, block(platform, "block", "stone_bricks"), platform == null ? 0 : platform.getInt("wall"),
                 block(platform, "wall-block", "barrier")), spawn, (float) s.getDouble("spawn-yaw"), s.getInt("max-players", 4), limit, s.getInt("lives", -1), s.getString("if"), Yaml.ticks(s, "end-delay", 100),
                 s.getLong("time", 6000), s.getBoolean("keep-inventory", true), stages, settings.effects("start"), settings.effects("success"), settings.effects("fail"));
     }
@@ -122,7 +125,8 @@ final class Instances implements Listener {
         SettingsImpl settings = new SettingsImpl(systems, s);
         List<MobSpawn> mobs = new ArrayList<>();
         for (ConfigurationSection mob : Yaml.children(s, "mobs").values()) {
-            mobs.add(new MobSpawn(Yaml.required(mob, "mob"), Yaml.vector(mob, "at"), systems.formula(mob.getString("amount", "1")), systems.formula(mob.getString("level", "0"))));
+            boolean marker = mob.isString("at");
+            mobs.add(new MobSpawn(Yaml.required(mob, "mob"), marker ? null : Yaml.vector(mob, "at"), marker ? mob.getString("at") : null, systems.formula(mob.getString("amount", "1")), systems.formula(mob.getString("level", "0"))));
         }
         List<Goal> goals = new ArrayList<>();
         Yaml.children(s, "goals").forEach((key, goal) -> goals.add(new Goal(key, goal.getString("text", key), Matcher.of(systems, goal, "count"), systems.formula(goal.getString("amount", "1")))));
@@ -212,17 +216,21 @@ final class Instances implements Listener {
     }
 
     // ---- 구조물 ----
-    private Path file(String name) { return systems.plugin().getDataFolder().toPath().resolve("structures").resolve(name.endsWith(".nbt") ? name : name + ".nbt"); }
-
-    private void build(Definition type, Location corner) throws IOException {
-        if (type.structure() != null) {
-            Path file = file(type.structure());
-            if (!Files.exists(file)) throw new IOException("구조물 파일이 없습니다: " + file);
-            Structure structure = Bukkit.getStructureManager().loadStructure(file.toFile());
-            structure.place(corner, true, StructureRotation.NONE, Mirror.NONE, 0, 1, new Random());
-            return;
+    /** @return 다 지으면 표식의 위치로 완료됨 */
+    private CompletableFuture<Map<String, List<Location>>> build(Definition type, Location corner) {
+        if (type.structure() != null) return Blueprint.named(type.structure()).paste(systems.plugin()).perTick(BLOCKS_PER_TICK).at(corner).thenApply(Blueprint.Placed::markers);
+        if (type.layout() != null) {
+            return systems.content().layout(type.layout()).build(corner).thenApply(layout -> {
+                Map<String, List<Location>> markers = new HashMap<>();
+                layout.rooms().forEach(room -> room.markers().forEach((name, places) -> markers.computeIfAbsent(name, key -> new ArrayList<>()).addAll(places)));
+                return markers;
+            });
         }
-        Platform platform = type.platform();
+        platform(type.platform(), corner);
+        return CompletableFuture.completedFuture(Map.of());
+    }
+
+    private static void platform(Platform platform, Location corner) {
         for (int x = 0; x < platform.size(); x++) {
             for (int z = 0; z < platform.size(); z++) {
                 corner.clone().add(x, 0, z).getBlock().setBlockData(platform.block(), false);
@@ -234,13 +242,7 @@ final class Instances implements Listener {
 
     /** 두 모서리 사이를 구조물로 저장함 */
     public void save(String name, Location first, Location second) throws IOException {
-        Path file = file(name);
-        Files.createDirectories(file.getParent());
-        Structure structure = Bukkit.getStructureManager().createStructure();
-        Location low = new Location(first.getWorld(), Math.min(first.getBlockX(), second.getBlockX()), Math.min(first.getBlockY(), second.getBlockY()), Math.min(first.getBlockZ(), second.getBlockZ()));
-        Location high = new Location(first.getWorld(), Math.max(first.getBlockX(), second.getBlockX()) + 1, Math.max(first.getBlockY(), second.getBlockY()) + 1, Math.max(first.getBlockZ(), second.getBlockZ()) + 1);
-        structure.fill(low, high, true);
-        Bukkit.getStructureManager().saveStructure(file.toFile(), structure);
+        Blueprint.capture(Box.of(first, second), true).save(name);
     }
 
     // ---- 열기 ----
@@ -258,39 +260,70 @@ final class Instances implements Listener {
         SnowScheduler scheduler = SnowScheduler.of(systems.plugin());
         scheduler.global().run(() -> {
             try {
+                check(id, members);
                 Definition type = Systems.need(store, id);
-                if (members.isEmpty() || members.size() > type.maxPlayers()) throw new IllegalStateException("1명부터 " + type.maxPlayers() + "명까지 들어갈 수 있습니다.");
-                for (Player player : members) {
-                    if (!player.isOnline() || player.isDead()) throw new IllegalStateException(player.getName() + "님이 들어갈 수 없는 상태입니다.");
-                    if (of(player) != null) throw new IllegalStateException(player.getName() + "님이 이미 다른 인스턴스에 있습니다.");
-                    if (type.condition() != null && !Conditions.test(type.condition(), new ActionContext(player, store.owner(id), null))) throw new IllegalStateException(player.getName() + "님의 조건이 맞지 않습니다.");
-                }
                 int slot = next++ % (COLUMNS * COLUMNS);
                 Room room = new Room(id, type, new Location(world(), (slot % COLUMNS) * SPACING, FLOOR, (slot / COLUMNS) * (double) SPACING));
-                build(type, room.corner.clone());
-                rooms.add(room);
-                List<CompletableFuture<Boolean>> moves = new ArrayList<>();
-                for (Player player : members) {
-                    systems.state(player).origin = Systems.text(player.getLocation());
-                    room.players.add(player.getUniqueId());
-                    if (player.isInsideVehicle()) player.leaveVehicle();
-                    moves.add(scheduler.teleport(player, room.spawn()));
-                }
-                CompletableFuture.allOf(moves.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) -> scheduler.global().run(() -> {
-                    for (Player player : members) if (!inside(player.getWorld())) room.players.remove(player.getUniqueId()); // 다른 플러그인이 순간이동을 막음
-                    if (room.players.isEmpty()) {
-                        room.close();
-                        result.completeExceptionally(new IllegalStateException("순간이동하지 못했습니다."));
+                members.forEach(player -> waiting.add(player.getUniqueId()));
+                build(type, room.corner.clone()).whenComplete((markers, error) -> scheduler.global().run(() -> {
+                    members.forEach(player -> waiting.remove(player.getUniqueId()));
+                    if (error != null) {
+                        fail(result, error);
                         return;
                     }
-                    room.begin();
-                    result.complete(room);
+                    try {
+                        room.markers = markers;
+                        // 짓는 동안 나갔거나 다른 곳에 들어간 사람은 빼고 시작함
+                        List<Player> ready = members.stream().filter(player -> player.isOnline() && !player.isDead() && of(player) == null).toList();
+                        if (ready.isEmpty()) throw new IllegalStateException("들어갈 사람이 없습니다.");
+                        enter(room, ready, result);
+                    } catch (RuntimeException e) {
+                        room.discard();
+                        fail(result, e);
+                    }
                 }));
-            } catch (IllegalStateException | IllegalArgumentException | IOException e) {
-                result.completeExceptionally(e instanceof IllegalStateException ? e : new IllegalStateException(e.getMessage(), e));
+            } catch (RuntimeException e) {
+                fail(result, e);
             }
         });
         return result;
+    }
+
+    private static void fail(CompletableFuture<?> result, Throwable error) {
+        Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
+        result.completeExceptionally(cause instanceof IllegalStateException ? cause : new IllegalStateException(cause.getMessage(), cause));
+    }
+
+    private void check(String id, List<Player> members) {
+        Definition type = Systems.need(store, id);
+        if (members.isEmpty() || members.size() > type.maxPlayers()) throw new IllegalStateException("1명부터 " + type.maxPlayers() + "명까지 들어갈 수 있습니다.");
+        for (Player player : members) {
+            if (!player.isOnline() || player.isDead()) throw new IllegalStateException(player.getName() + "님이 들어갈 수 없는 상태입니다.");
+            if (of(player) != null || waiting.contains(player.getUniqueId())) throw new IllegalStateException(player.getName() + "님이 이미 다른 인스턴스에 있습니다.");
+            if (type.condition() != null && !Conditions.test(type.condition(), new ActionContext(player, store.owner(id), null))) throw new IllegalStateException(player.getName() + "님의 조건이 맞지 않습니다.");
+        }
+    }
+
+    private void enter(Room room, List<Player> members, CompletableFuture<Instance> result) {
+        SnowScheduler scheduler = SnowScheduler.of(systems.plugin());
+        rooms.add(room);
+        List<CompletableFuture<Boolean>> moves = new ArrayList<>();
+        for (Player player : members) {
+            systems.state(player).origin = Systems.text(player.getLocation());
+            room.players.add(player.getUniqueId());
+            if (player.isInsideVehicle()) player.leaveVehicle();
+            moves.add(scheduler.teleport(player, room.spawn()));
+        }
+        CompletableFuture.allOf(moves.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) -> scheduler.global().run(() -> {
+            for (Player player : members) if (!inside(player.getWorld())) room.players.remove(player.getUniqueId()); // 다른 플러그인이 순간이동을 막음
+            if (room.players.isEmpty()) {
+                room.close();
+                result.completeExceptionally(new IllegalStateException("순간이동하지 못했습니다."));
+                return;
+            }
+            room.begin();
+            result.complete(room);
+        }));
     }
 
     boolean busy() { return !rooms.isEmpty(); }
@@ -367,6 +400,7 @@ final class Instances implements Listener {
         private Stage stage;
         private int lives;
         private boolean finished;
+        private Map<String, List<Location>> markers = Map.of();
 
         Room(String id, Definition definition, Location corner) {
             this.id = id;
@@ -376,6 +410,8 @@ final class Instances implements Listener {
         }
 
         private Location spawn() {
+            Location marker = marker("spawn");
+            if (definition.spawn() == null) return marker != null ? marker : at(1.5, 1, 1.5);
             Location at = at(definition.spawn()[0], definition.spawn()[1], definition.spawn()[2]);
             at.setYaw(definition.yaw());
             return at;
@@ -406,12 +442,14 @@ final class Instances implements Listener {
             Map<String, Double> values = Map.of("players", (double) players.size());
             for (MobSpawn spawn : next.mobs()) {
                 int amount = Math.min(200, (int) spawn.amount().eval(null, values));
-                for (int i = 0; i < amount; i++) {
+                List<Location> places = spawn.marker() != null ? markers(spawn.marker()) : List.of(at(spawn.at()[0], spawn.at()[1], spawn.at()[2]));
+                if (places.isEmpty()) systems.plugin().getLogger().warning("인스턴스 '" + id + "'의 구조물에 @" + spawn.marker() + " 표식이 없습니다.");
+                for (Location place : places) for (int i = 0; i < amount; i++) {
                     // 같은 자리에 겹치지 않게 조금씩 흩어 놓음
                     double angle = i * 2.4;
                     double away = i == 0 ? 0 : 0.6 * Math.sqrt(i);
-                    Location at = at(spawn.at()[0] + Math.cos(angle) * away, spawn.at()[1], spawn.at()[2] + Math.sin(angle) * away);
-                    if (!Sight.open(at.getBlock())) at = at(spawn.at()[0], spawn.at()[1], spawn.at()[2]);
+                    Location at = place.clone().add(Math.cos(angle) * away, 0, Math.sin(angle) * away);
+                    if (!Sight.open(at.getBlock())) at = place.clone();
                     try {
                         track(EffectTypes.spawn(spawn.mob(), at, (int) spawn.level().eval(null, values)));
                     } catch (IllegalArgumentException e) {
@@ -531,6 +569,9 @@ final class Instances implements Listener {
 
         @Override
         public Location at(double x, double y, double z) { return corner.clone().add(x, y, z); }
+
+        @Override
+        public List<Location> markers(String name) { return markers.getOrDefault(name, List.of()).stream().map(Location::clone).toList(); }
 
         @Override
         public List<LivingEntity> mobs() { return List.copyOf(mobs); }

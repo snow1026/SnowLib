@@ -4,7 +4,9 @@ import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.ai.Mind;
 import io.github.lumpq.snowlib.ai.MobBrain;
 import io.github.lumpq.snowlib.content.CustomMob;
+import io.github.lumpq.snowlib.content.CustomMobDeathEvent;
 import io.github.lumpq.snowlib.content.CustomMobSkillEvent;
+import io.github.lumpq.snowlib.content.CustomMobSpawnEvent;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.core.ai.BrainLoader;
@@ -228,7 +230,8 @@ final class Mobs implements Listener {
     private void awaken(LivingEntity entity, String id, Definition definition) {
         if (definition.model() != null) MobTexture.fromId(definition.model()).apply(entity);
         Live mob = watch(entity, id);
-        cast(mob, Trigger.SPAWN, null);
+        Bukkit.getPluginManager().callEvent(new CustomMobSpawnEvent(entity, new CustomMob(id), levelOf(entity)));
+        if (entity.isValid()) cast(mob, Trigger.SPAWN, null);
     }
 
     private Live watch(LivingEntity entity, String id) {
@@ -417,6 +420,7 @@ final class Mobs implements Listener {
             else event.getDrops().addAll(items);
         }
         if (experience >= 0) event.setDroppedExp(experience);
+        Bukkit.getPluginManager().callEvent(new CustomMobDeathEvent(entity, new CustomMob(id), killer, event.getDrops()));
         Live mob = live.remove(entity.getUniqueId());
         if (mob == null) return;
         cast(mob, Trigger.DEATH, killer);

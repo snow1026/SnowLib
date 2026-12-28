@@ -42,10 +42,17 @@ public record Hud(String id) {
     /**
      * ID로 HUD를 가리킵니다. 등록하지 않으며 존재 여부도 확인하지 않습니다.
      *
-     * @param id {@code namespace:path}; namespace를 생략하면 SnowLibrary 폴더의 HUD를 뜻함
+     * @param id {@code namespace:path}; namespace를 생략하면 SnowLibrary 폴더에서 먼저 찾고, 없으면 하나뿐인 같은 이름을 씀
      * @return 해당 ID의 HUD
      */
-    public static Hud fromId(String id) { return new Hud(SnowProvider.get().pack().resolveId(id)); }
+    public static Hud fromId(String id) { return new Hud(SnowProvider.get().content().resolve("huds", id)); }
+
+    /**
+     * 정의되어 있는지 확인합니다.
+     *
+     * @return 지금 정의되어 있으면 {@code true}
+     */
+    public boolean exists() { return SnowProvider.get().content().exists("huds", id); }
 
     /**
      * 등록된 모든 HUD를 반환합니다.

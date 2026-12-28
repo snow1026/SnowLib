@@ -137,15 +137,64 @@ final class SystemActions {
         });
         actions.register(plugin, "equipment", (ctx, args) -> systems.openEquipment(ctx.player()));
         // item-upgrade, item-reroll, item-socket: 손에 든 아이템
-        actions.register(plugin, "item-upgrade", (ctx, args) -> SnowText.of(switch (ItemData.upgrade(ctx.player())) {
+        // item-upgrade [protect], item-upgrade menu: 강화 창
+        actions.register(plugin, "item-upgrade", (ctx, args) -> {
+            if (args.trim().equals("menu")) {
+                ItemData.openUpgrade(ctx.player());
+                return;
+            }
+            SnowText.of(switch (ItemData.upgrade(ctx.player(), args.trim().equals("protect"))) {
             case SUCCESS -> "<green>강화에 성공했습니다";
             case FAILED -> "<gray>강화에 실패했습니다";
             case DOWNGRADED -> "<red>강화에 실패해 단계가 내려갔습니다";
             case DESTROYED -> "<dark_red>강화에 실패해 아이템이 부서졌습니다";
-            case COST -> "<red>재화가 부족합니다";
+            case PROTECTED -> "<aqua>강화에 실패했지만 보호되었습니다";
+            case COST -> "<red>재화나 재료가 부족합니다";
+            case CANCELLED -> "<red>지금은 강화할 수 없습니다";
             case MAXED -> "<gray>이미 최대 단계입니다";
             case UNSUPPORTED -> "<red>강화할 수 있는 아이템을 하나만 드세요";
-        }).actionBar(ctx.player()));
+            }).actionBar(ctx.player());
+        });
+        // pet menu, pet give|take|summon|dismiss|ride 펫, pet xp 펫 양
+        actions.register(plugin, "pet", (ctx, args) -> {
+            String[] part = args.trim().split("\\s+");
+            if (part[0].equals("menu") || part[0].isEmpty()) {
+                systems.openPets(ctx.player());
+                return;
+            }
+            if (part.length < 2) throw new IllegalArgumentException("pet " + part[0] + " 뒤에 펫의 이름을 적으세요.");
+            Pet pet = Pet.fromId(part[1]);
+            if (!pet.exists()) throw new IllegalArgumentException("없는 펫: " + part[1]);
+            switch (part[0]) {
+                case "give" -> pet.give(ctx.player());
+                case "take" -> pet.take(ctx.player());
+                case "summon" -> pet.summon(ctx.player());
+                case "dismiss" -> pet.dismiss(ctx.player());
+                case "ride" -> pet.ride(ctx.player());
+                case "xp" -> pet.addXp(ctx.player(), number(systems, ctx, part[2]));
+                default -> throw new IllegalArgumentException("pet에는 menu, give, take, summon, dismiss, ride, xp만 쓸 수 있습니다: " + part[0]);
+            }
+        });
+        // item-unsocket [번호]: 손에 든 아이템에서 보석 빼기
+        actions.register(plugin, "item-unsocket", (ctx, args) -> SnowText.of(ItemData.unsocket(ctx.player(), args.isBlank() ? 0 : Integer.parseInt(args.trim()) - 1)
+                ? "<aqua>보석을 뺐습니다" : "<red>그 구멍에 보석이 없습니다").actionBar(ctx.player()));
+        // item-enchant 인챈트 [레벨]: 손에 든 아이템에 커스텀 인챈트. 0이면 지움
+        actions.register(plugin, "item-enchant", (ctx, args) -> {
+            String[] part = args.trim().split("\\s+");
+            CustomEnchant enchant = CustomEnchant.fromId(part[0]);
+            if (!enchant.exists()) throw new IllegalArgumentException("없는 인챈트: " + part[0]);
+            var item = ctx.player().getInventory().getItemInMainHand();
+            int level = part.length > 1 ? (int) number(systems, ctx, part[1]) : 1;
+            if (level > 0 && !enchant.fits(item)) SnowText.of("<red>이 아이템에는 붙일 수 없습니다").actionBar(ctx.player());
+            else ctx.player().getInventory().setItemInMainHand(enchant.apply(item, level));
+        });
+        // enchant-book 인챈트 [레벨]
+        actions.register(plugin, "enchant-book", (ctx, args) -> {
+            String[] part = args.trim().split("\\s+");
+            CustomEnchant enchant = CustomEnchant.fromId(part[0]);
+            if (!enchant.exists()) throw new IllegalArgumentException("없는 인챈트: " + part[0]);
+            io.github.lumpq.snowlib.player.Items.give(ctx.player(), enchant.book(part.length > 1 ? (int) number(systems, ctx, part[1]) : 1));
+        });
         actions.register(plugin, "item-reroll", (ctx, args) -> {
             var item = ctx.player().getInventory().getItemInMainHand();
             ItemData data = ItemData.of(item);
@@ -202,6 +251,11 @@ final class SystemActions {
         systems.condition(null, "ability", (ctx, args) -> subject(ctx) != null && systems.entry(Ability.class, args.getFirst()).level(subject(ctx)) >= at(args, 1, 1));
         systems.condition(null, "track", (ctx, args) -> ctx.player() != null && systems.entry(Track.class, args.getFirst()).level(ctx.player()) >= at(args, 1, 1));
         systems.condition(null, "balance", (ctx, args) -> ctx.player() != null && systems.entry(Currency.class, args.getFirst()).balance(ctx.player()) >= at(args, 1, 1));
+        // pet 이름: 데리고 있음, owns-pet 이름: 가졌음, enchanted 이름 [레벨]: 손에 든 아이템
+        systems.condition(null, "pet", (ctx, args) -> ctx.player() != null && systems.entry(Pet.class, args.getFirst()).entity(ctx.player()) != null);
+        systems.condition(null, "owns-pet", (ctx, args) -> ctx.player() != null && systems.entry(Pet.class, args.getFirst()).has(ctx.player()));
+        systems.condition(null, "enchanted", (ctx, args) -> ctx.player() != null && systems.entry(CustomEnchant.class, args.getFirst()).level(ctx.player().getInventory().getItemInMainHand())
+                >= (args.size() > 1 ? Integer.parseInt(args.get(1)) : 1));
         systems.condition(null, "profile", (ctx, args) -> ctx.player() != null && systems.entry(Profile.class, args.getFirst()).selected(ctx.player()));
         systems.condition(null, "unlocked", (ctx, args) -> ctx.player() != null && systems.entry(UnlockTree.class, args.getFirst()).level(ctx.player(), args.get(1)) >= at(args, 2, 1));
         // objective 이름 [available|active|ready|done|completed]
@@ -245,6 +299,9 @@ final class SystemActions {
         value(systems, "track_need", (player, args) -> Stats.number(systems.entry(Track.class, String.join(":", args)).required(player), 0));
         value(systems, "ability", (player, args) -> String.valueOf(systems.entry(Ability.class, String.join(":", args)).level(player)));
         value(systems, "cooldown", (player, args) -> String.valueOf((systems.entry(Ability.class, String.join(":", args)).cooldown(player).toMillis() + 999) / 1000));
+        // <pet>: 데리고 있는 펫의 이름, <pet_level>
+        mini(systems, "pet", (sender, args) -> sender instanceof Player player ? Pet.all().stream().filter(pet -> pet.entity(player) != null).findFirst().map(pet -> pet.nickname(player)).orElse("") : "");
+        SnowRegistry.registerPlaceholder(systems.plugin(), "pet_level", (sender, args) -> sender instanceof Player player ? Pet.all().stream().filter(pet -> pet.entity(player) != null).findFirst().map(pet -> String.valueOf(pet.level(player))).orElse("0") : "");
         value(systems, "status", (player, args) -> String.valueOf(systems.entry(Status.class, String.join(":", args)).stacks(player)));
         value(systems, "balance", (player, args) -> Stats.number(systems.entry(Currency.class, String.join(":", args)).balance(player), 0));
         value(systems, "unlocked", (player, args) -> String.valueOf(systems.entry(UnlockTree.class, args.getFirst()).level(player, args.get(1))));

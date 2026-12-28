@@ -64,6 +64,14 @@ final class SpigotTextAdapter implements TextAdapter {
     }
 
     @Override
+    public void replaceLore(ItemMeta meta, int count, List<String> mini) {
+        List<String> old = meta.hasLore() ? java.util.Objects.requireNonNull(meta.getLore()) : List.of();
+        List<String> next = new java.util.ArrayList<>(mini.stream().map(line -> "§r" + legacy(line)).toList());
+        next.addAll(old.subList(Math.min(count, old.size()), old.size()));
+        meta.setLore(next.isEmpty() ? null : next);
+    }
+
+    @Override
     public void itemName(ItemMeta meta, String mini) {
         meta.setItemName(legacy(mini));
     }

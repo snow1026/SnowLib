@@ -99,7 +99,56 @@ public interface ItemData {
      * @param player 플레이어
      * @return 결과
      */
-    static UpgradeResult upgrade(Player player) { return SnowProvider.get().systems().items().upgrade(player); }
+    static UpgradeResult upgrade(Player player) { return upgrade(player, false); }
+
+    /**
+     * 손에 든 아이템의 강화를 시도합니다.
+     *
+     * @param player 플레이어
+     * @param protect yml의 {@code protect}에 적은 아이템을 하나 써서, 실패해도 내려가거나 부서지지 않게 할지 여부
+     * @return 결과
+     */
+    static UpgradeResult upgrade(Player player, boolean protect) { return SnowProvider.get().systems().items().upgrade(player, protect); }
+
+    /**
+     * 다음 단계의 확률과 비용을 미리 봅니다.
+     *
+     * @param player 비용과 확률의 수식을 계산할 플레이어
+     * @param item 아이템
+     * @return 강화할 수 없는 아이템이면 {@code null}
+     */
+    static UpgradeInfo upgradeInfo(Player player, ItemStack item) { return SnowProvider.get().systems().items().upgradeInfo(player, item); }
+
+    /**
+     * 손에 든 아이템의 확률, 비용, 다음 단계의 모습을 보며 강화하는 창을 엽니다.
+     *
+     * @param player 플레이어
+     */
+    static void openUpgrade(Player player) { SnowProvider.get().systems().items().openUpgrade(player); }
+
+    /**
+     * 손에 든 아이템에서 보석을 빼 돌려줍니다.
+     *
+     * @param player 플레이어
+     * @param index 구멍의 번호, 0부터
+     * @return 보석이 있어 뺐으면 {@code true}
+     */
+    static boolean unsocket(Player player, int index) { return SnowProvider.get().systems().items().unsocket(player, index); }
+
+    /**
+     * 다음 단계로 가는 데 필요한 것입니다.
+     *
+     * @param level 지금 단계
+     * @param max 최대 단계
+     * @param chance 이어서 실패한 횟수까지 반영한 성공 확률(%)
+     * @param currencies 재화의 ID와 양
+     * @param items 아이템의 ID와 수
+     * @param onFail 실패했을 때의 결과
+     * @param fails 지금 단계에서 이어서 실패한 횟수
+     * @param guaranteed 반드시 성공하는 도전의 순서; 없으면 0
+     * @param protect 실패를 막아 주는 아이템의 ID; 없으면 {@code null}
+     */
+    record UpgradeInfo(int level, int max, double chance, Map<String, Double> currencies, Map<String, Integer> items, UpgradeResult onFail, int fails, int guaranteed, String protect) {}
 
     /** 강화 결과입니다. */
     enum UpgradeResult {
@@ -111,8 +160,12 @@ public interface ItemData {
         DOWNGRADED,
         /** 실패해서 아이템이 사라짐 */
         DESTROYED,
-        /** 재화가 모자람 */
+        /** 실패했지만 보호 아이템이 막아 그대로임 */
+        PROTECTED,
+        /** 재화나 재료가 모자람 */
         COST,
+        /** 이벤트가 취소됨 */
+        CANCELLED,
         /** 이미 최대 단계 */
         MAXED,
         /** 강화할 수 없는 아이템 */

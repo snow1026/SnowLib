@@ -97,6 +97,9 @@ public final class SqlDatabase implements SnowDatabase {
             } catch (SQLException | RuntimeException e) {
                 connection.rollback();
                 throw e;
+            } catch (Error e) { // 그대로 두면 아래에서 절반만 저장됨
+                connection.rollback();
+                throw e;
             } finally {
                 connection.setAutoCommit(true);
             }

@@ -179,8 +179,39 @@ public interface SnowSystems {
      */
     void openObjectives(Player player);
 
+    /**
+     * 가진 펫을 보고 부르는 창을 엽니다.
+     *
+     * @param player 플레이어
+     */
+    void openPets(Player player);
+
+    /**
+     * 엔티티가 어떤 펫인지 확인합니다.
+     *
+     * @param entity 엔티티
+     * @return 펫; 아니면 {@code null}
+     */
+    Pet petOf(org.bukkit.entity.Entity entity);
+
+    /**
+     * 펫의 주인을 찾습니다.
+     *
+     * @param entity 엔티티
+     * @return 접속 중인 주인; 펫이 아니면 {@code null}
+     */
+    Player petOwner(org.bukkit.entity.Entity entity);
+
     /** {@return 플레이어의 기술 칸을 다루는 객체} */
     AbilityBar abilityBar();
+
+    /**
+     * 아이템에 붙은 커스텀 인챈트를 읽습니다. {@link CustomEnchant#of}를 쓰세요.
+     *
+     * @param item 아이템
+     * @return 인챈트와 레벨
+     */
+    java.util.Map<CustomEnchant, Integer> enchants(org.bukkit.inventory.ItemStack item);
 
     /** {@return 아이템마다 다른 값을 다루는 객체} */
     ItemDataAccess items();

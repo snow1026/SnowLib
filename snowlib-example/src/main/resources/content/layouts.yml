@@ -1,0 +1,12 @@
+# 방을 이어 만드는 공간. 방은 plugins/SnowLibrary/structures/ruins에 있음
+ruins:
+  start: ruins/start
+  end: ruins/boss
+  count: 4-7
+  close: stone_bricks            # 이어지지 않은 문을 막음
+  door-width: 3
+  door-height: 3
+  rooms:
+    hall: {structure: ruins/hall, weight: 3}
+    corner: {structure: ruins/corner, weight: 2}
+    treasure: {structure: ruins/treasure, weight: 1, max: 1}

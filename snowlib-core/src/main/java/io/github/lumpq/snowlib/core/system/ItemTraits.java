@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.system.Currency;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -44,7 +45,19 @@ public final class ItemTraits implements ItemDataAccess, Listener {
 
     record Pool(String name, Yaml.Range count) {}
 
-    record Upgrade(int max, Map<String, Formula> cost, Formula chance, String fail, Grants grants) {}
+    /**
+     * @param fails 도전하는 단계 이상에서 실패했을 때의 결과. 가장 가까운 낮은 단계의 것을 씀
+     * @param bonus 이어서 실패할 때마다 더하는 확률
+     * @param guaranteed 이 횟수째 도전은 반드시 성공. 0이면 쓰지 않음
+     * @param safe 이 단계까지는 내려가지 않음
+     * @param protect 실패를 막아 주는 아이템의 ID; 없으면 null
+     */
+    record Upgrade(int max, Map<String, Formula> cost, Map<String, Formula> items, Formula chance, NavigableMap<Integer, String> fails, double bonus, int guaranteed, int safe, String protect, Grants grants) {
+        String fail(int target) {
+            Map.Entry<Integer, String> entry = fails.floorEntry(target);
+            return entry == null || target - 1 <= safe && !entry.getValue().equals("destroy") ? "keep" : entry.getValue();
+        }
+    }
 
     record Definition(String name, List<String> lore, Grants grants, String damageType, String require, String requireText, List<String> equip, List<String> tags, List<Pool> pools, Upgrade upgrade,
                       List<String> sockets, List<String> gemFits, Grants gem) {}
@@ -52,6 +65,7 @@ public final class ItemTraits implements ItemDataAccess, Listener {
     /** 아이템에 JSON으로 저장하는 형식 */
     private static final class Saved {
         int level;
+        int fails; // 지금 단계에서 이어서 실패한 횟수
         List<Entry> affixes = new ArrayList<>();
         List<String> gems = new ArrayList<>();
         Map<String, String> values = new LinkedHashMap<>();
@@ -92,9 +106,19 @@ public final class ItemTraits implements ItemDataAccess, Listener {
             Map<String, Formula> cost = new LinkedHashMap<>();
             ConfigurationSection costs = up.getConfigurationSection("cost");
             if (costs != null) for (String key : costs.getKeys(false)) cost.put(key, systems.formula(String.valueOf(costs.get(key))));
-            String fail = up.getString("fail", "keep");
-            if (!Set.of("keep", "down", "destroy").contains(fail)) throw new IllegalArgumentException("upgrade의 fail은 keep, down, destroy 중에서 고르세요: " + fail);
-            upgrade = new Upgrade(up.getInt("max", 10), cost, systems.formula(up.getString("chance", "100")), fail, Grants.of(systems, up));
+            Map<String, Formula> items = new LinkedHashMap<>();
+            ConfigurationSection materials = up.getConfigurationSection("items");
+            if (materials != null) for (String key : materials.getKeys(false)) items.put(key, systems.formula(String.valueOf(materials.get(key))));
+            NavigableMap<Integer, String> fails = new TreeMap<>();
+            ConfigurationSection steps = up.getConfigurationSection("fail");
+            if (steps == null) fails.put(0, up.getString("fail", "keep"));
+            else for (String key : steps.getKeys(false)) {
+                if (!key.matches("\\d+")) throw new IllegalArgumentException("upgrade의 fail은 down이나 {5: down, 10: destroy} 형식이어야 합니다: " + key);
+                fails.put(Integer.parseInt(key), steps.getString(key));
+            }
+            for (String fail : fails.values()) if (!Set.of("keep", "down", "destroy").contains(fail)) throw new IllegalArgumentException("upgrade의 fail은 keep, down, destroy 중에서 고르세요: " + fail);
+            upgrade = new Upgrade(up.getInt("max", 10), cost, items, systems.formula(up.getString("chance", "100")), fails, up.getDouble("bonus"), up.getInt("guaranteed"), up.getInt("safe"),
+                    up.getString("protect"), Grants.of(systems, up));
         }
         List<String> sockets = s.isInt("sockets") ? Collections.nCopies(s.getInt("sockets"), "*") : Yaml.lines(s, "sockets");
         ConfigurationSection gem = s.getConfigurationSection("gem");
@@ -131,6 +155,11 @@ public final class ItemTraits implements ItemDataAccess, Listener {
         return id == null ? null : definitions.get(id);
     }
 
+    List<String> tags(ItemStack item) {
+        Definition definition = definition(item);
+        return definition == null ? List.of() : definition.tags();
+    }
+
     String damageType(ItemStack item) {
         Definition definition = definition(item);
         return definition == null ? null : definition.damageType();
@@ -157,14 +186,14 @@ public final class ItemTraits implements ItemDataAccess, Listener {
         List<String> gems = new ArrayList<>(saved.gems);
         int sockets = definition == null ? 0 : definition.sockets().size();
         while (gems.size() < sockets) gems.add(null);
-        return new Data(id, saved.level, saved.affixes.stream().map(entry -> new ItemData.Affix(entry.id, Map.copyOf(entry.stats))).toList(), gems, Map.copyOf(saved.values));
+        return new Data(id, saved.level, saved.fails, saved.affixes.stream().map(entry -> new ItemData.Affix(entry.id, Map.copyOf(entry.stats))).toList(), gems, Map.copyOf(saved.values));
     }
 
     /** 새로 만든 아이템에 옵션을 뽑고 설명을 씀 */
     public ItemStack create(String id, ItemStack item) {
         Definition definition = definitions.get(id);
         if (definition == null) return item;
-        ItemData data = new Data(id, 0, List.of(), new ArrayList<>(Collections.nCopies(definition.sockets().size(), null)), Map.of());
+        ItemData data = new Data(id, 0, 0, List.of(), new ArrayList<>(Collections.nCopies(definition.sockets().size(), null)), Map.of());
         return (definition.pools().isEmpty() ? data : data.reroll()).apply(item);
     }
 
@@ -196,17 +225,21 @@ public final class ItemTraits implements ItemDataAccess, Listener {
     private final class Data implements ItemData {
         private final String id;
         private final int level;
+        private final int fails;
         private final List<Affix> affixes;
         private final List<String> gems;
         private final Map<String, String> values;
 
-        Data(String id, int level, List<Affix> affixes, List<String> gems, Map<String, String> values) {
+        Data(String id, int level, int fails, List<Affix> affixes, List<String> gems, Map<String, String> values) {
             this.id = id;
             this.level = level;
+            this.fails = fails;
             this.affixes = affixes;
             this.gems = gems;
             this.values = values;
         }
+
+        Data fails(int next) { return new Data(id, level, next, affixes, gems, values); }
 
         @Override
         public int level() { return level; }
@@ -221,10 +254,10 @@ public final class ItemTraits implements ItemDataAccess, Listener {
         public Map<String, String> values() { return values; }
 
         @Override
-        public ItemData level(int next) { return new Data(id, Math.max(0, next), affixes, gems, values); }
+        public ItemData level(int next) { return new Data(id, Math.max(0, next), fails, affixes, gems, values); }
 
         @Override
-        public ItemData affixes(List<Affix> next) { return new Data(id, level, List.copyOf(next), gems, values); }
+        public ItemData affixes(List<Affix> next) { return new Data(id, level, fails, List.copyOf(next), gems, values); }
 
         @Override
         public ItemData reroll() {
@@ -236,7 +269,7 @@ public final class ItemTraits implements ItemDataAccess, Listener {
         public ItemData gem(int index, String gem) {
             List<String> next = new ArrayList<>(gems);
             next.set(index, gem);
-            return new Data(id, level, affixes, next, values);
+            return new Data(id, level, fails, affixes, next, values);
         }
 
         @Override
@@ -244,18 +277,19 @@ public final class ItemTraits implements ItemDataAccess, Listener {
             Map<String, String> next = new LinkedHashMap<>(values);
             if (value == null) next.remove(key);
             else next.put(key, value);
-            return new Data(id, level, affixes, gems, Map.copyOf(next));
+            return new Data(id, level, fails, affixes, gems, Map.copyOf(next));
         }
 
         @Override
         public ItemStack apply(ItemStack item) {
             SnowItem result = SnowItem.of(item);
             Definition definition = definitions.get(id);
-            boolean plain = level == 0 && affixes.isEmpty() && values.isEmpty() && gems.stream().allMatch(Objects::isNull);
+            boolean plain = level == 0 && fails == 0 && affixes.isEmpty() && values.isEmpty() && gems.stream().allMatch(Objects::isNull);
             if (plain) result.meta(meta -> meta.getPersistentDataContainer().remove(DATA)); // 같은 아이템끼리 겹쳐지게 함
             else {
                 Saved saved = new Saved();
                 saved.level = level;
+                saved.fails = fails;
                 for (Affix affix : affixes) {
                     Entry entry = new Entry();
                     entry.id = affix.id();
@@ -267,7 +301,8 @@ public final class ItemTraits implements ItemDataAccess, Listener {
                 result.data(DATA, PersistentDataType.STRING, GSON.toJson(saved));
             }
             if (definition != null) describe(result, definition, this);
-            return result.build();
+            ItemStack built = result.build();
+            return definition == null ? built : systems.enchants().describe(built); // 설명을 새로 썼으므로 인챈트를 다시 표시함
         }
     }
 
@@ -378,34 +413,93 @@ public final class ItemTraits implements ItemDataAccess, Listener {
 
     // ---- 강화와 보석 ----
     @Override
-    public ItemData.UpgradeResult upgrade(Player player) {
-        ItemStack item = player.getInventory().getItemInMainHand();
+    public ItemData.UpgradeInfo upgradeInfo(Player player, ItemStack item) {
         Definition definition = definition(item);
-        if (definition == null || definition.upgrade() == null || item.getAmount() != 1) return ItemData.UpgradeResult.UNSUPPORTED;
+        if (definition == null || definition.upgrade() == null) return null;
         Upgrade upgrade = definition.upgrade();
-        ItemData data = read(item);
-        if (data.level() >= upgrade.max()) return ItemData.UpgradeResult.MAXED;
-        Map<String, Double> values = Map.of("level", data.level() + 1.0);
-        for (Map.Entry<String, Formula> cost : upgrade.cost().entrySet()) if (systems.entry(Currency.class, cost.getKey()).balance(player) < cost.getValue().eval(player, values)) return ItemData.UpgradeResult.COST;
-        for (Map.Entry<String, Formula> cost : upgrade.cost().entrySet()) systems.entry(Currency.class, cost.getKey()).take(player, cost.getValue().eval(player, values), "upgrade");
+        Saved saved = saved(item);
+        int target = saved.level + 1;
+        Map<String, Double> values = Map.of("level", (double) target);
+        Map<String, Double> currencies = new LinkedHashMap<>();
+        upgrade.cost().forEach((id, amount) -> currencies.put(systems.id(Currency.class, id), amount.eval(player, values)));
+        Map<String, Integer> items = new LinkedHashMap<>();
+        upgrade.items().forEach((id, amount) -> {
+            int count = (int) Math.ceil(amount.eval(player, values));
+            if (count > 0) items.put(id, count);
+        });
+        boolean sure = upgrade.guaranteed() > 0 && saved.fails + 1 >= upgrade.guaranteed();
+        double chance = sure ? 100 : Math.clamp(upgrade.chance().eval(player, values) + upgrade.bonus() * saved.fails, 0, 100);
+        String fail = upgrade.fail(target);
+        return new ItemData.UpgradeInfo(saved.level, upgrade.max(), chance, Collections.unmodifiableMap(currencies), Collections.unmodifiableMap(items),
+                fail.equals("destroy") ? ItemData.UpgradeResult.DESTROYED : fail.equals("down") && saved.level > 0 ? ItemData.UpgradeResult.DOWNGRADED : ItemData.UpgradeResult.FAILED,
+                saved.fails, upgrade.guaranteed(), upgrade.protect());
+    }
+
+    @Override
+    public ItemData.UpgradeResult upgrade(Player player, boolean protect) {
+        ItemStack item = player.getInventory().getItemInMainHand();
+        ItemData.UpgradeInfo info = item.getAmount() == 1 ? upgradeInfo(player, item) : null;
+        if (info == null) return ItemData.UpgradeResult.UNSUPPORTED;
+        if (info.level() >= info.max()) return ItemData.UpgradeResult.MAXED;
+        boolean shielded = protect && info.protect() != null && info.onFail() != ItemData.UpgradeResult.FAILED;
+        Map<String, Integer> items = new LinkedHashMap<>(info.items());
+        if (shielded) items.merge(info.protect(), 1, Integer::sum);
+        if (!affordable(player, info.currencies(), items)) return ItemData.UpgradeResult.COST;
+        ItemUpgradeEvent event = Systems.call(new ItemUpgradeEvent(player, item.clone(), info.level() + 1, info.chance(), null));
+        if (event.isCancelled()) return ItemData.UpgradeResult.CANCELLED;
+        // 이벤트에서 손에 든 것이나 가진 것을 바꿨을 수 있음
+        if (!item.equals(player.getInventory().getItemInMainHand()) || !affordable(player, info.currencies(), items)) return ItemData.UpgradeResult.CANCELLED;
+        info.currencies().forEach((id, amount) -> systems.entry(Currency.class, id).take(player, amount, "upgrade"));
+        items.forEach((id, amount) -> Items.take(player.getInventory(), other(item, id), amount));
+
+        Saved saved = saved(item);
+        Data data = (Data) read(item);
         ItemData.UpgradeResult result;
         ItemStack next;
-        if (ThreadLocalRandom.current().nextDouble(100) < upgrade.chance().eval(player, values)) {
+        if (ThreadLocalRandom.current().nextDouble(100) < event.getChance()) {
             result = ItemData.UpgradeResult.SUCCESS;
-            next = data.level(data.level() + 1).apply(item);
-        } else if (upgrade.fail().equals("destroy")) {
-            result = ItemData.UpgradeResult.DESTROYED;
-            next = null;
-        } else if (upgrade.fail().equals("down") && data.level() > 0) {
-            result = ItemData.UpgradeResult.DOWNGRADED;
-            next = data.level(data.level() - 1).apply(item);
+            next = data.fails(0).level(info.level() + 1).apply(item);
         } else {
-            return ItemData.UpgradeResult.FAILED;
+            result = shielded ? ItemData.UpgradeResult.PROTECTED : info.onFail();
+            next = switch (result) {
+                case DESTROYED -> null;
+                case DOWNGRADED -> data.fails(0).level(info.level() - 1).apply(item);
+                default -> data.fails(saved.fails + 1).apply(item);
+            };
         }
         player.getInventory().setItemInMainHand(next);
         systems.refresh(player);
         if (result == ItemData.UpgradeResult.SUCCESS) systems.objectives().report(player, "upgrade", List.of(Objects.requireNonNull(SnowItem.idOf(next))), 1);
+        Systems.call(new ItemUpgradeEvent(player, next == null ? null : next.clone(), info.level() + 1, event.getChance(), result));
         return result;
+    }
+
+    /** 강화할 아이템 자신은 재료로 쓰지 않음 */
+    private static java.util.function.Predicate<ItemStack> other(ItemStack self, String id) {
+        java.util.function.Predicate<ItemStack> same = Items.is(id);
+        return item -> same.test(item) && !item.equals(self);
+    }
+
+    private boolean affordable(Player player, Map<String, Double> currencies, Map<String, Integer> items) {
+        ItemStack self = player.getInventory().getItemInMainHand();
+        return currencies.entrySet().stream().allMatch(cost -> systems.entry(Currency.class, cost.getKey()).balance(player) >= cost.getValue())
+                && items.entrySet().stream().allMatch(cost -> Items.count(player.getInventory(), other(self, cost.getKey())) >= cost.getValue());
+    }
+
+    @Override
+    public void openUpgrade(Player player) { new UpgradeScreen(systems, this).open(player); }
+
+    @Override
+    public boolean unsocket(Player player, int index) {
+        ItemStack item = player.getInventory().getItemInMainHand();
+        ItemData data = item.getAmount() == 1 ? read(item) : null;
+        if (data == null || index < 0 || index >= data.gems().size() || data.gems().get(index) == null) return false;
+        ItemStack gem = systems.content().item(data.gems().get(index), 1, player).orElse(null);
+        if (gem == null) return false; // 정의가 사라진 보석을 없애 버리지 않음
+        player.getInventory().setItemInMainHand(data.gem(index, null).apply(item));
+        Items.give(player, gem);
+        systems.refresh(player);
+        return true;
     }
 
     @Override

@@ -131,6 +131,10 @@ public final class Items {
                 ItemStack part = item.clone();
                 part.setAmount(Math.min(left, Math.max(1, item.getMaxStackSize())));
                 left -= part.getAmount();
+                if (player.isDead()) { // 죽은 플레이어의 인벤토리에 넣으면 부활하면서 사라짐
+                    player.getWorld().dropItem(player.getLocation(), part);
+                    continue;
+                }
                 for (ItemStack rest : player.getInventory().addItem(part).values()) player.getWorld().dropItem(player.getLocation(), rest);
             }
         }
@@ -147,6 +151,22 @@ public final class Items {
         ItemStack one = of(id, 1, player);
         one.setAmount(amount);
         give(player, one);
+    }
+
+    /**
+     * 손대지 않은 아이템만 고르는 조건을 만듭니다. 이름을 짓거나 인챈트하거나 강화한 것은 빠지므로 팔기와 제출에 씁니다.
+     *
+     * @param id 바닐라 이름이나 커스텀 ID
+     * @return 조건
+     */
+    public static Predicate<ItemStack> plain(String id) {
+        Predicate<ItemStack> same = is(id);
+        return item -> {
+            if (!same.test(item)) return false;
+            if (!io.github.lumpq.snowlib.system.CustomEnchant.of(item).isEmpty()) return false;
+            io.github.lumpq.snowlib.system.ItemData data = io.github.lumpq.snowlib.system.ItemData.of(item);
+            return data != null ? data.level() == 0 && data.gems().stream().allMatch(java.util.Objects::isNull) : of(id, 1, null).isSimilar(item);
+        };
     }
 
     /**

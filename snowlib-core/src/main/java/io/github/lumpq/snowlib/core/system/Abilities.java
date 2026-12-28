@@ -235,12 +235,11 @@ final class Abilities implements Listener {
 
     // ---- 패시브 ----
     void trigger(LivingEntity entity, String trigger, LivingEntity other, Map<String, Double> values) {
-        if (store.isEmpty()) return;
-        Systems.Body body = systems.peek(entity);
-        if (body == null && systems.content().mobGrants(entity) == null) return;
         if (DEPTH.get() > 3) return; // 반격이 반격을 부르는 경우
         DEPTH.set(DEPTH.get() + 1);
         try {
+            if (!trigger.equals("kill")) systems.enchants().trigger(entity, trigger, other, null, values); // 처치는 쓰러진 위치가 필요해 따로 처리함
+            if (store.isEmpty() || systems.peek(entity) == null && systems.content().mobGrants(entity) == null) return;
             for (String id : List.copyOf(systems.collect(systems.body(entity)).abilities().keySet())) {
                 Definition ability = store.get(id);
                 if (ability == null || !ability.when().contains(trigger)) continue;

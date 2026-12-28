@@ -28,6 +28,7 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.engine.AssetId;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.world.RoomLayout;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -45,6 +46,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,7 +66,7 @@ public final class ContentImpl implements SnowContent {
     public enum Kind {
         STATS, GAUGES, DAMAGE_TYPES, DAMAGE_STAGES, STATUSES, ABILITIES, CURRENCIES, TRACKS, AFFIXES, SLOTS, SETS,
         ITEMS, FURNITURE, RECIPES, HOLOGRAMS, HUDS, CUTSCENES, LOOT, MOBS, ORES, REGIONS, DIALOGUES, NPCS, GUIS,
-        UNLOCKS, PROFILES, OBJECTIVES, GROUPS, INSTANCES, LEADERBOARDS, SCHEDULES
+        UNLOCKS, PROFILES, OBJECTIVES, GROUPS, INSTANCES, LEADERBOARDS, SCHEDULES, ENCHANTS, PETS, LAYOUTS
     }
 
     private final Plugin plugin;
@@ -87,6 +89,7 @@ public final class ContentImpl implements SnowContent {
     private final Regions regions = new Regions(this);
     private final Dialogues dialogues = new Dialogues(this);
     private final Npcs npcs = new Npcs(this);
+    private final Layouts layouts = new Layouts(this);
     private final Map<Kind, Store<?>> stores = new EnumMap<>(Kind.class);
     private final Systems systems;
     private final Map<String, Runnable> coded = new ConcurrentHashMap<>(); // 코드로 등록한 항목을 지우는 방법: 플러그인/종류/이름
@@ -109,6 +112,7 @@ public final class ContentImpl implements SnowContent {
         this.ores = new Ores(this, pack);
         stores.putAll(Map.of(Kind.LOOT, loot.store, Kind.MOBS, mobs.store, Kind.ORES, ores.store, Kind.REGIONS, regions.store,
                 Kind.DIALOGUES, dialogues.store, Kind.NPCS, npcs.store));
+        stores.put(Kind.LAYOUTS, layouts.store);
         systems.stores().forEach((name, store) -> stores.put(Kind.valueOf(name.toUpperCase(Locale.ROOT)), store));
     }
 
@@ -552,6 +556,16 @@ public final class ContentImpl implements SnowContent {
     }
 
     @Override
+    public boolean moveHologram(Hologram hologram, Location to) {
+        Owned<Hologram.Definition> old = holograms.get(hologram.id());
+        if (old == null) return false;
+        Hologram.Definition next = old.value().at(to);
+        holograms.put(hologram.id(), new Owned<>(old.owner(), next));
+        hologramWorld.put(hologram.id(), next);
+        return true;
+    }
+
+    @Override
     public boolean removeHologram(Hologram hologram) {
         if (holograms.remove(hologram.id()) == null) return false;
         hologramWorld.remove(hologram.id());
@@ -676,6 +690,50 @@ public final class ContentImpl implements SnowContent {
 
     @Override
     public Entity npcEntity(Npc npc) { return npcs.entity(npc.id()); }
+
+    private Collection<String> idsOf(Kind kind) {
+        return switch (kind) {
+            case ITEMS -> items.keySet();
+            case FURNITURE -> furniture.keySet();
+            case RECIPES -> recipes.keySet();
+            case HOLOGRAMS -> holograms.keySet();
+            case HUDS -> huds().stream().map(Hud::id).toList();
+            case CUTSCENES -> cutscenes.keySet();
+            case GUIS -> SnowRegistry.guis().keys();
+            default -> stores.get(kind).ids();
+        };
+    }
+
+    /** snowlib에서 먼저 찾고, 없으면 하나뿐인 같은 이름을 씀 */
+    @Override
+    public String resolve(String kindName, String text) {
+        String first = id(text);
+        if (text.contains(":")) return first;
+        Collection<String> ids = idsOf(kind(kindName));
+        if (ids.contains(first)) return first;
+        String name = first.substring(first.indexOf(':') + 1);
+        List<String> found = ids.stream().filter(id -> id.substring(id.indexOf(':') + 1).equals(name)).toList();
+        return found.size() == 1 ? found.getFirst() : first;
+    }
+
+    @Override
+    public List<String> ids(String kind) { return idsOf(kind(kind)).stream().sorted().toList(); }
+
+    @Override
+    public boolean exists(String kind, String id) { return idsOf(kind(kind)).contains(id); }
+
+    @Override
+    public RoomLayout layout(String id) { return layouts.get(resolve("layouts", id)); }
+
+    @Override
+    public List<String> layouts() { return layouts.store.ids(); }
+
+    @Override
+    public File structureFile(String name) {
+        String file = name.endsWith(".nbt") ? name.substring(0, name.length() - 4) : name;
+        if (!file.matches("[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*") || file.contains("..")) throw new IllegalArgumentException("구조물 이름에는 영문, 숫자, _, -, /만 쓸 수 있습니다: " + name);
+        return plugin.getDataFolder().toPath().resolve("structures").resolve(file + ".nbt").toFile();
+    }
 
     @Override
     public List<Dialogue> dialogues() { return dialogues.store.ids().stream().map(Dialogue::new).toList(); }

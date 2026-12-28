@@ -201,7 +201,7 @@ final class Objectives implements Listener {
     void report(Player player, String type, List<String> subjects, double amount) { report(player, type, subjects, amount, null); }
 
     private void report(Player player, String type, List<String> subjects, double amount, Block block) {
-        if (store.isEmpty() && systems.tracks().store.isEmpty() && !systems.rooms().busy() || !player.isOnline() || amount <= 0) return;
+        if (store.isEmpty() && systems.tracks().store.isEmpty() && systems.pets().store.isEmpty() && !systems.rooms().busy() || !player.isOnline() || amount <= 0) return;
         if (!SnowScheduler.of(systems.plugin()).isOwned(player)) {
             SnowScheduler.of(systems.plugin()).entity(player).run(() -> report(player, type, subjects, amount, block));
             return;
@@ -218,6 +218,7 @@ final class Objectives implements Listener {
                 }
             }
             systems.tracks().activity(player, type, subjects, event.getAmount(), block);
+            systems.pets().activity(player, type, subjects, event.getAmount(), block);
             systems.rooms().activity(player, type, subjects, event.getAmount(), block);
         } finally {
             depth.set(depth.get() - 1);
@@ -271,7 +272,7 @@ final class Objectives implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        if (systems.content().probing() || store.isEmpty() && systems.tracks().store.isEmpty() && !systems.rooms().busy()) return;
+        if (systems.content().probing() || store.isEmpty() && systems.tracks().store.isEmpty() && systems.pets().store.isEmpty() && !systems.rooms().busy()) return;
         Block block = event.getBlock();
         report(event.getPlayer(), "break", ids(block), 1, block);
         BlockData.set(systems.plugin(), block, "placed", null);

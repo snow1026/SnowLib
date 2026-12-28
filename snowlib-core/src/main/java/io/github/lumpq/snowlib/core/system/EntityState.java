@@ -20,6 +20,14 @@ final class EntityState {
         ConcurrentHashMap<String, Double> goals = new ConcurrentHashMap<>();
     }
 
+    static final class PetState {
+        int level = 1;
+        double xp;
+        String name; // 주인이 지은 이름
+        long restUntil; // 쓰러진 뒤 다시 부를 수 있는 때(밀리초)
+        boolean out; // 데리고 다니는 중. 다시 접속하면 부름
+    }
+
     /** 접속을 끊을 때 남아 있던 상태 */
     static final class SavedStatus {
         String id;
@@ -48,6 +56,7 @@ final class EntityState {
     final ConcurrentHashMap<String, SavedModifier> modifiers = new ConcurrentHashMap<>();
     final ConcurrentHashMap<String, String> equipment = new ConcurrentHashMap<>(); // 칸 ID + # + 번호 → 아이템
     final ConcurrentHashMap<String, long[]> cooldowns = new ConcurrentHashMap<>(); // 다시 찰 때(밀리초), 빠른 순서
+    final ConcurrentHashMap<String, PetState> pets = new ConcurrentHashMap<>();
     volatile List<SavedStatus> statuses = new ArrayList<>();
     volatile String origin; // 인스턴스에 들어가기 전 위치
 
