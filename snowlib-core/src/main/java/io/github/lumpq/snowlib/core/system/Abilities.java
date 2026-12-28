@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
@@ -101,7 +102,7 @@ final class Abilities implements Listener {
     // ---- 대기시간 ----
     /** 쓴 횟수마다 다시 찰 때를 적어 둠. 한 번에 하나씩 차례로 참 */
     private long[] waiting(EntityState state, String key) {
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         long[] saved = state.cooldowns.get(key);
         return saved == null ? new long[0] : Arrays.stream(saved).filter(until -> until > now).toArray();
     }
@@ -114,7 +115,7 @@ final class Abilities implements Listener {
         Definition ability = Systems.need(store, id);
         long[] waiting = waiting(systems.state(entity), key(id, ability));
         if (waiting.length < charges(entity, ability, values(Math.max(1, level(entity, id)), Map.of()))) return Duration.ZERO;
-        return Duration.ofMillis(Math.max(0, waiting[0] - System.currentTimeMillis()));
+        return Duration.ofMillis(Math.max(0, waiting[0] - SnowTime.now()));
     }
 
     private void spend(LivingEntity entity, String id, Definition ability, Map<String, Double> values) {
@@ -124,7 +125,7 @@ final class Abilities implements Listener {
         String key = key(id, ability);
         long[] waiting = waiting(state, key);
         long[] next = Arrays.copyOf(waiting, waiting.length + 1);
-        next[waiting.length] = (waiting.length == 0 ? System.currentTimeMillis() : waiting[waiting.length - 1]) + cooldown;
+        next[waiting.length] = (waiting.length == 0 ? SnowTime.now() : waiting[waiting.length - 1]) + cooldown;
         state.cooldowns.put(key, next);
     }
 
@@ -138,7 +139,7 @@ final class Abilities implements Listener {
         if (systems.statuses().prevented(caster, "cast")) return Ability.Result.PREVENTED;
         if (body.casting != null && !passive) return Ability.Result.BUSY;
         if (!remaining(caster, id).isZero()) return Ability.Result.COOLDOWN;
-        if (ability.after() != null && (body.lastAbility == null || !body.lastAbility.equals(Systems.id(store, ability.after())) || System.currentTimeMillis() - body.lastAbilityAt > ability.within())) {
+        if (ability.after() != null && (body.lastAbility == null || !body.lastAbility.equals(Systems.id(store, ability.after())) || SnowTime.now() - body.lastAbilityAt > ability.within())) {
             return Ability.Result.CONDITION;
         }
         Cast context = new Cast(caster, target, caster.getLocation(), owner, values);
@@ -170,7 +171,7 @@ final class Abilities implements Listener {
         spend(caster, id, ability, values);
         Systems.Body body = systems.body(caster);
         body.lastAbility = id;
-        body.lastAbilityAt = System.currentTimeMillis();
+        body.lastAbilityAt = SnowTime.now();
         run(id, caster, target, level, more);
         if (caster instanceof Player player) systems.objectives().report(player, "cast", List.of(id), 1);
         trigger(caster, "cast", target, Map.of());
@@ -389,7 +390,7 @@ final class Abilities implements Listener {
             }
             // 남은 횟수가 여럿이어도 모두 쓴 것으로 봄
             long[] all = new long[charges(entity, store.get(id()), values(Math.max(1, level(entity)), Map.of()))];
-            Arrays.fill(all, System.currentTimeMillis() + duration.toMillis());
+            Arrays.fill(all, SnowTime.now() + duration.toMillis());
             systems.state(entity).cooldowns.put(key, all);
         }
     }

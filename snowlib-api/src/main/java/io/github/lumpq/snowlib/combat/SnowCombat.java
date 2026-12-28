@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.combat;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 
@@ -13,6 +14,16 @@ import java.util.UUID;
  * <p>모든 값은 메모리에만 있고, 엔티티가 죽거나 나가면 사라집니다.
  */
 public interface SnowCombat {
+    /**
+     * 서버의 피해를 그대로 줍니다. 갑옷, 피해 단계, 피해 이벤트가 모두 적용됩니다. {@link LivingEntity#damage(double)}과 같지만
+     * {@code snowlib-test}에서도 이벤트가 호출됩니다.
+     *
+     * @param target 대상
+     * @param amount 피해
+     * @param source 때린 엔티티; 없으면 {@code null}
+     */
+    void strike(LivingEntity target, double amount, Entity source);
+
     /**
      * 행동을 빼앗습니다.
      *

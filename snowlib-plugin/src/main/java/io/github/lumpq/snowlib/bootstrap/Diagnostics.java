@@ -19,6 +19,7 @@ import io.github.lumpq.snowlib.pack.engine.HudView;
 import io.github.lumpq.snowlib.pack.engine.NoteState;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -105,6 +106,11 @@ final class Diagnostics {
             require(text.plain().equals("a<b"), "변환 결과가 다릅니다: " + text.plain());
             require(!snow.textAdapter().json(text.build()).isEmpty(), "JSON으로 바꿀 수 없습니다");
             return "MiniMessage 변환";
+        });
+        check("번역", () -> {
+            String locale = SnowLang.localeOf(null);
+            require(locale.matches("[a-z0-9_]+"), "언어를 알 수 없습니다: " + locale);
+            return "기본 " + locale + ", 번역을 읽은 플러그인 " + snow.languages().bundles().stream().filter(bundle -> !bundle.locales().isEmpty()).count() + "개";
         });
         check("소리와 속성 조회", () -> {
             require(snow.lookup().sound("ui.button.click").isPresent(), "ui.button.click을 찾을 수 없습니다");

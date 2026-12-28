@@ -5,6 +5,7 @@ import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
@@ -107,7 +108,7 @@ final class Groups implements GroupAccess, Listener {
     // ---- 초대 ----
     private List<Invite> valid(Player player) {
         List<Invite> list = invites.computeIfAbsent(player.getUniqueId(), key -> Collections.synchronizedList(new ArrayList<>()));
-        list.removeIf(invite -> invite.until() < System.currentTimeMillis() || !invite.group().exists());
+        list.removeIf(invite -> invite.until() < SnowTime.now() || !invite.group().exists());
         return list;
     }
 
@@ -252,7 +253,7 @@ final class Groups implements GroupAccess, Listener {
         public void invite(Player player) {
             List<Invite> list = valid(player);
             list.removeIf(invite -> invite.group() == this);
-            list.add(new Invite(this, System.currentTimeMillis() + definition().inviteTime() * 50L));
+            list.add(new Invite(this, SnowTime.now() + definition().inviteTime() * 50L));
         }
 
         @Override

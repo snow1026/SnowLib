@@ -5,7 +5,7 @@ import io.github.lumpq.snowlib.fx.Brush;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import io.github.lumpq.snowlib.system.Damage;
-import org.bukkit.FluidCollisionMode;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.Location;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.LivingEntity;
@@ -69,8 +69,7 @@ public final class Combat {
         target.setAbsorptionAmount(0);
         target.setHealth(Math.min(target.getHealth(), 0.01));
         target.setNoDamageTicks(0);
-        if (attacker != null && attacker != target) target.damage(1000, attacker);
-        else target.damage(1000);
+        service().strike(target, 1000, attacker == target ? null : attacker);
     }
 
     /**
@@ -371,7 +370,7 @@ public final class Combat {
      */
     public static Location beam(LivingEntity caster, double range, double width, Brush brush, Consumer<LivingEntity> hit) {
         Location eye = caster.getEyeLocation();
-        RayTraceResult wall = caster.getWorld().rayTraceBlocks(eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
+        RayTraceResult wall = Sight.ray(eye, eye.getDirection(), range);
         double reach = wall == null ? range : wall.getHitPosition().distance(eye.toVector());
         Location end = eye.clone().add(eye.getDirection().multiply(reach));
         if (brush != null) brush.line(eye.clone().subtract(0, 0.3, 0), end, 0.3);

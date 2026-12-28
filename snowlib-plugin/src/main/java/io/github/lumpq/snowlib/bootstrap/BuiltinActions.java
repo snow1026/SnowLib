@@ -17,6 +17,7 @@ import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackSound;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -55,6 +56,12 @@ final class BuiltinActions {
         });
         actions.register(plugin, "prev-page", (ctx, args) -> {
             if (ctx.click() != null) ctx.click().prevPage();
+        });
+        // language en_us  또는  language auto(클라이언트 설정)
+        actions.register(plugin, "language", (ctx, args) -> {
+            String locale = args.trim();
+            if (!locale.equals("auto") && !locale.matches("[a-zA-Z]{2,3}([_-][a-zA-Z0-9]{2,4})?")) throw new IllegalArgumentException("ko_kr 같은 언어나 auto를 적으세요: " + locale);
+            SnowLang.locale(ctx.player(), locale.equals("auto") ? null : locale);
         });
         // open 이름  또는  open 플러그인:이름
         actions.register(plugin, "open", (ctx, args) -> {
@@ -96,8 +103,7 @@ final class BuiltinActions {
         });
         // damage 피해, ignite 초
         actions.register(plugin, "damage", (ctx, args) -> {
-            if (ctx.self() instanceof LivingEntity source) ctx.player().damage(Double.parseDouble(args), source);
-            else ctx.player().damage(Double.parseDouble(args));
+            Snow.get().combat().strike(ctx.player(), Double.parseDouble(args), ctx.self() instanceof LivingEntity source ? source : null);
         });
         actions.register(plugin, "ignite", (ctx, args) -> ctx.player().setFireTicks((int) (Double.parseDouble(args) * 20)));
         // set 이름 값, add 이름 숫자, unset 이름: <var:이름>으로 읽음

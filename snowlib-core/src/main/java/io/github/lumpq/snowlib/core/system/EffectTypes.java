@@ -13,8 +13,8 @@ import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.system.Currency;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.Color;
-import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -281,7 +281,7 @@ final class EffectTypes {
         return ctx -> {
             for (int i = Math.min(32, (int) ctx.number(amount)); i > 0; i--) {
                 Location at = ctx.location().add(ThreadLocalRandom.current().nextDouble(-spread, spread + 1e-9), 0.1, ThreadLocalRandom.current().nextDouble(-spread, spread + 1e-9));
-                if (!at.getBlock().isPassable()) at = ctx.location();
+                if (!Sight.open(at.getBlock())) at = ctx.location();
                 LivingEntity mob = spawn(name, at, (int) ctx.number(level));
                 if (owned && ctx.caster() != null) {
                     UUID leader = Targeting.leader(ctx.caster());
@@ -397,12 +397,12 @@ final class EffectTypes {
                 if (caster == null) return;
                 Location eye = caster.getEyeLocation();
                 double range = Math.max(0.1, ctx.number(distance));
-                RayTraceResult wall = caster.getWorld().rayTraceBlocks(eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
+                RayTraceResult wall = Sight.ray(eye, eye.getDirection(), range);
                 double reach = wall == null ? range : Math.max(0, wall.getHitPosition().distance(eye.toVector()) - 0.5);
                 for (; reach > 0.5; reach -= 0.5) { // 몸이 들어갈 수 있는 곳까지 되돌아옴
                     Location to = eye.clone().add(eye.getDirection().multiply(reach)).subtract(0, caster.getEyeHeight(), 0);
-                    if (!to.getBlock().isPassable()) to.setY(Math.floor(to.getY()) + 1);
-                    if (!to.getBlock().isPassable() || !to.clone().add(0, 1, 0).getBlock().isPassable()) continue;
+                    if (!Sight.open(to.getBlock())) to.setY(Math.floor(to.getY()) + 1);
+                    if (!Sight.open(to.getBlock()) || !Sight.open(to.clone().add(0, 1, 0).getBlock())) continue;
                     SnowScheduler.of(systems.plugin()).teleport(caster, to);
                     return;
                 }

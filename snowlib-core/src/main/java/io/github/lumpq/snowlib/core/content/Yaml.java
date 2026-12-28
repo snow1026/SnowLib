@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.content;
 
+import io.github.lumpq.snowlib.core.util.Suggest;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.inventory.EquipmentSlot;
@@ -36,6 +37,13 @@ public final class Yaml {
         String value = s.getString(key);
         if (value == null || value.isBlank()) throw new IllegalArgumentException(key + "을(를) 적으세요.");
         return value;
+    }
+
+    /** 모르는 키가 있으면 비슷한 이름과 함께 알림 */
+    public static void known(ConfigurationSection s, String where, Collection<String> keys) {
+        for (String key : s.getKeys(false)) {
+            if (!keys.contains(key)) throw new IllegalArgumentException(where + "에 '" + key + "'은(는) 쓸 수 없습니다." + Suggest.hint(key, keys) + " 사용 가능: " + String.join(", ", keys.stream().sorted().toList()));
+        }
     }
 
     /** 글 하나나 목록 */

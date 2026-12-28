@@ -1,9 +1,11 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.pack.engine.HudPainter;
 import io.github.lumpq.snowlib.system.*;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
@@ -99,7 +101,7 @@ final class Statuses implements Listener {
         Active active = body.statuses.computeIfAbsent(id, Active::new);
         active.source = source;
         active.stacks = Math.min(status.maxStacks(), active.stacks + event.getStacks());
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         long life = event.getTicks() > Long.MAX_VALUE / 100 ? Long.MAX_VALUE : event.getTicks() * 50;
         if (life == Long.MAX_VALUE) active.until = life;
         else if (fresh || status.stacking() == Stacking.REFRESH) active.until = Math.max(active.until, now + life);
@@ -122,13 +124,13 @@ final class Statuses implements Listener {
     }
 
     private static void potions(LivingEntity target, Definition status, Active active) {
-        long left = active.until == Long.MAX_VALUE ? PotionEffect.INFINITE_DURATION : (active.until - System.currentTimeMillis()) / 50 + 1;
+        long left = active.until == Long.MAX_VALUE ? PotionEffect.INFINITE_DURATION : (active.until - SnowTime.now()) / 50 + 1;
         status.potions().forEach((type, level) -> target.addPotionEffect(new PotionEffect(type, (int) left, level, false, false, true)));
     }
 
     /** 몹은 이동 이벤트가 없어서 생각을 멈춤 */
     private void hold(LivingEntity target, Definition status) {
-        if (target instanceof Mob mob && status.prevent().contains("move")) mob.setAware(false);
+        if (target instanceof Mob mob && status.prevent().contains("move")) SnowImpl.get().adapter().freeze(mob);
     }
 
     private boolean remove(LivingEntity target, String id, boolean expired) {
@@ -147,7 +149,7 @@ final class Statuses implements Listener {
 
     void tick(Systems.Body body) {
         if (body.statuses.isEmpty()) return;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         for (Active active : List.copyOf(body.statuses.values())) {
             Definition status = store.get(active.id);
             if (status == null || active.until <= now) {
@@ -183,7 +185,7 @@ final class Statuses implements Listener {
             if (status == null || status.icon().isEmpty()) return;
             if (!text.isEmpty()) text.append(' ');
             text.append(status.icon().replace("<stacks>", String.valueOf(active.stacks))
-                    .replace("<time>", active.until == Long.MAX_VALUE ? "∞" : String.valueOf((active.until - System.currentTimeMillis() + 999) / 1000)));
+                    .replace("<time>", active.until == Long.MAX_VALUE ? "∞" : String.valueOf((active.until - SnowTime.now() + 999) / 1000)));
         });
         return text.toString();
     }
@@ -197,7 +199,7 @@ final class Statuses implements Listener {
             if (status == null) continue;
             String path = active.id.substring(active.id.indexOf(':') + 1);
             result.add(new HudPainter.Active(List.of(active.id, path, path.substring(path.lastIndexOf('/') + 1)), status.tags().contains("buff") ? 0 : status.tags().contains("debuff") ? 1 : 2,
-                    active.stacks, active.until == Long.MAX_VALUE ? Double.POSITIVE_INFINITY : Math.max(0, active.until - System.currentTimeMillis()) / 1000.0));
+                    active.stacks, active.until == Long.MAX_VALUE ? Double.POSITIVE_INFINITY : Math.max(0, active.until - SnowTime.now()) / 1000.0));
         }
         return result;
     }
@@ -216,7 +218,7 @@ final class Statuses implements Listener {
             EntityState.SavedStatus entry = new EntityState.SavedStatus();
             entry.id = active.id;
             entry.stacks = active.stacks;
-            entry.left = active.until == Long.MAX_VALUE ? Long.MAX_VALUE : active.until - System.currentTimeMillis();
+            entry.left = active.until == Long.MAX_VALUE ? Long.MAX_VALUE : active.until - SnowTime.now();
             saved.add(entry);
         });
         body.statuses.clear();
@@ -233,7 +235,7 @@ final class Statuses implements Listener {
             if (status == null || entry.left <= 0) continue;
             Active active = new Active(entry.id);
             active.stacks = entry.stacks;
-            active.until = entry.left == Long.MAX_VALUE ? Long.MAX_VALUE : System.currentTimeMillis() + entry.left;
+            active.until = entry.left == Long.MAX_VALUE ? Long.MAX_VALUE : SnowTime.now() + entry.left;
             active.next = body.tick + status.every();
             body.statuses.put(entry.id, active);
             potions(body.entity, status, active);
@@ -332,7 +334,7 @@ final class Statuses implements Listener {
         @Override
         public Duration remaining(LivingEntity target) {
             Active active = active(target);
-            return active == null ? Duration.ZERO : Duration.ofMillis(Math.max(0, active.until == Long.MAX_VALUE ? Long.MAX_VALUE : active.until - System.currentTimeMillis()));
+            return active == null ? Duration.ZERO : Duration.ofMillis(Math.max(0, active.until == Long.MAX_VALUE ? Long.MAX_VALUE : active.until - SnowTime.now()));
         }
     }
 }

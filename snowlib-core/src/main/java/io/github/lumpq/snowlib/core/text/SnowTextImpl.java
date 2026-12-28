@@ -51,7 +51,7 @@ public final class SnowTextImpl implements SnowText {
 
     @Override
     public String build(CommandSender context) {
-        String local = Tags.replace(template, tag ->
+        String local = Tags.replace(Languages.get().expand(template, context, values), tag ->
                 tag.args().isEmpty() ? values.get(tag.name().toLowerCase(Locale.ROOT)) : null);
         return SnowImpl.get().placeholders().resolve(local, context);
     }

@@ -144,21 +144,21 @@ public final class PathFinder {
         if (free(world, x, node.y(), z)) {
             for (int y = node.y(); y >= node.y() - drop; y--) {
                 if (floor(world, x, y, z)) return new Node(x, y, z);
-                if (!world.getBlockAt(x, y - 1, z).isPassable()) return null;
+                if (!Sight.open(world.getBlockAt(x, y - 1, z))) return null;
             }
             return null;
         }
-        boolean head = world.getBlockAt(node.x(), node.y() + 2, node.z()).isPassable();
+        boolean head = Sight.open(world.getBlockAt(node.x(), node.y() + 2, node.z()));
         return head && dx * dz == 0 && free(world, x, node.y() + 1, z) && floor(world, x, node.y() + 1, z) ? new Node(x, node.y() + 1, z) : null;
     }
 
     private static boolean free(World world, int x, int y, int z) { return passable(world.getBlockAt(x, y, z)) && passable(world.getBlockAt(x, y + 1, z)); }
 
-    private static boolean passable(Block block) { return block.isPassable() && !block.isLiquid(); }
+    private static boolean passable(Block block) { return Sight.open(block) && !block.isLiquid(); }
 
     private boolean floor(World world, int x, int y, int z) {
         Block block = world.getBlockAt(x, y - 1, z);
-        return !block.isPassable() && block.getBoundingBox().getHeight() <= 1 && allowed.test(block);
+        return !Sight.open(block) && Sight.height(block) <= 1 && allowed.test(block);
     }
 
     /** 공중이거나 블록에 낀 위치를 가까운 바닥으로 맞춤 */

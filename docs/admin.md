@@ -3,6 +3,7 @@
 # 서버 관리
 
 - [내장 관리 기능](#내장-관리-기능)
+- [자동 리로드](#자동-리로드)
 - [웹 편집기](#웹-편집기)
 
 ## 내장 관리 기능
@@ -14,6 +15,7 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib info` | 플랫폼, Minecraft 버전, 선택된 버전 모듈 및 명령어·설정·GUI·치환자·액션·사용자 registry 개수 표시 |
 | `/snowlib debug` | 모든 기능이 이 서버에서 동작하는지 점검 |
 | `/snowlib reload [플러그인]` | 등록된 설정을 다시 읽음; 플러그인 이름을 생략하면 모두 reload |
+| `/snowlib lang` | 읽은 번역과 빠진 글 표시 |
 | `/snowlib save` | 저장 설정된 사용자 registry 저장 |
 | `/snowlib give <ID> [개수] [대상]` | 커스텀 아이템, 새 블록, 가구 주기 |
 | `/snowlib editor`, `/snowlib editor stop` | 웹 편집기 열기와 닫기 |
@@ -48,6 +50,23 @@ debug: false          # true면 모든 항목의 결과를 표시
 ### 새 버전 알림
 
 GitHub의 최신 정식 릴리스가 현재 버전보다 높으면 콘솔에 표시하고, `snowlib.admin` 권한이 있는 플레이어에게 접속할 때 알립니다. 서버 정보는 보내지 않습니다. `update-check.enabled`로 끌 수 있고 `update-check.interval-hours`(기본값 12)마다 다시 확인합니다.
+
+## 자동 리로드
+
+yml을 저장하면 2초쯤 뒤에 명령어 없이 적용됩니다. SnowLibrary의 `config.yml`, `content`, `lang`과 SnowLibrary로 설정을 읽는 다른 플러그인의 파일이 대상입니다. 리소스팩의 이미지는 `/snowlib pack build`로 적용하세요.
+
+잘못 적으면 콘솔과 접속한 관리자에게 줄 번호와 고치는 방법을 알려 줍니다. 고칠 때까지 그 항목은 이전 내용으로 동작합니다.
+
+```text
+content/mobs/guard.yml 7번째 줄 [name: a: b]: 값 안에 ': '가 있습니다. 값을 따옴표로 감싸세요. 예: name: "a: b"
+content/mobs/guard.yml 11번째 줄, 'soldier' 항목을 건너뜁니다: brain에 'detct'은(는) 쓸 수 없습니다. 혹시 'detect'인가요? ...
+```
+
+```yaml
+auto-reload:
+  enabled: true    # 저장하는 순간 적용되는 것이 부담스러운 서버에서는 false
+  notify: true     # 접속한 관리자에게도 알림
+```
 
 ## 웹 편집기
 

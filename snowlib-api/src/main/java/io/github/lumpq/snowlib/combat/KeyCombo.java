@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.combat;
 import io.github.lumpq.snowlib.event.EventSubscription;
 import io.github.lumpq.snowlib.event.SnowEvents;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
@@ -166,7 +167,7 @@ public final class KeyCombo {
     public boolean press(Player player, char key) {
         ItemStack held = player.getInventory().getItemInMainHand();
         if (!item.test(held.getType().isAir() ? null : held) || !user.test(player)) return false;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         UUID id = player.getUniqueId();
         // 한 번의 클릭이 같은 틱에 두 번 들어오는 경우가 있음
         if (key == 'L' || key == 'R') {

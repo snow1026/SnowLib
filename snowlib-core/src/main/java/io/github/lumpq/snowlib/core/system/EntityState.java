@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.util.SnowTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,7 +53,7 @@ final class EntityState {
 
     /** 지나간 대기시간과 끝난 증감을 버림 */
     void clean() {
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         cooldowns.values().removeIf(times -> times.length == 0 || times[times.length - 1] <= now);
         modifiers.values().removeIf(modifier -> modifier.until > 0 && modifier.until <= now);
     }

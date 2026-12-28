@@ -5,6 +5,7 @@ import io.github.lumpq.snowlib.system.Formula;
 import io.github.lumpq.snowlib.system.Stat;
 import io.github.lumpq.snowlib.system.StatModifier;
 import io.github.lumpq.snowlib.system.StatModifier.Operation;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -29,7 +30,7 @@ final class Stats {
         this.systems = systems;
         systems.bind(Stat.class, "stats", store, Handle::new);
         systems.giver((body, collector) -> body.state.modifiers.values().forEach(saved -> {
-            if (saved.until > 0 && saved.until <= System.currentTimeMillis()) return;
+            if (saved.until > 0 && saved.until <= SnowTime.now()) return;
             collector.source = saved.source;
             collector.stat(saved.stat, Operation.valueOf(saved.operation), saved.value);
         }));
@@ -130,7 +131,7 @@ final class Stats {
             saved.source = modifier.source();
             saved.operation = modifier.operation().name();
             saved.value = modifier.value();
-            saved.until = modifier.duration() == null ? 0 : System.currentTimeMillis() + modifier.duration().toMillis();
+            saved.until = modifier.duration() == null ? 0 : SnowTime.now() + modifier.duration().toMillis();
             saved.temporary = !modifier.saved();
             systems.state(entity).modifiers.put(id() + " " + modifier.source(), saved);
             systems.refresh(entity);

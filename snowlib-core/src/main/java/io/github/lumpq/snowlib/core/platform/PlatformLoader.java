@@ -3,9 +3,15 @@ package io.github.lumpq.snowlib.core.platform;
 public final class PlatformLoader {
     private static final String BASE = "io.github.lumpq.snowlib.platform.";
 
+    private static PlatformAdapter fixed;
+
     private PlatformLoader() {}
 
+    /** 시험용: 서버를 살펴보지 않고 쓸 구현 */
+    public static void use(PlatformAdapter adapter) { fixed = adapter; }
+
     public static PlatformAdapter load() {
+        if (fixed != null) return fixed;
         String className;
         if (exists("io.papermc.paper.threadedregions.RegionizedServer")) {
             className = BASE + "folia.FoliaAdapter"; // Folia 서버 구현 클래스는 Folia에만 있음

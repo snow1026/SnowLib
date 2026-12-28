@@ -13,6 +13,7 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.*;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
@@ -105,7 +106,7 @@ final class Objectives implements Listener {
             case "always" -> true;
             case "daily" -> date(finished).isBefore(LocalDate.now());
             case "weekly" -> date(finished).isBefore(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)));
-            default -> System.currentTimeMillis() - finished >= ActionScript.duration(objective.repeat()).toMillis();
+            default -> SnowTime.now() - finished >= ActionScript.duration(objective.repeat()).toMillis();
         };
     }
 
@@ -116,7 +117,7 @@ final class Objectives implements Listener {
         if (Systems.call(new ObjectiveEvent(player, new Handle(id), ObjectiveEvent.Type.START)).isCancelled()) return false;
         EntityState.ObjectiveState state = systems.state(player).objectives.computeIfAbsent(id, key -> new EntityState.ObjectiveState());
         state.active = true;
-        state.started = System.currentTimeMillis();
+        state.started = SnowTime.now();
         state.goals.clear();
         systems.run(store.get(id).start(), player, store, id, Map.of());
         return true;
@@ -141,7 +142,7 @@ final class Objectives implements Listener {
         if (state(player, id) != Objective.State.READY) return false;
         EntityState.ObjectiveState state = progress(player, id);
         state.active = false;
-        state.finished = System.currentTimeMillis();
+        state.finished = SnowTime.now();
         state.completed++;
         state.goals.clear();
         systems.run(store.get(id).complete(), player, store, id, Map.of("completed", (double) state.completed));
@@ -171,7 +172,7 @@ final class Objectives implements Listener {
                 if (objective.auto()) start(player, id);
                 continue;
             }
-            if (objective.limit() != null && System.currentTimeMillis() - state.started > objective.limit().toMillis()) {
+            if (objective.limit() != null && SnowTime.now() - state.started > objective.limit().toMillis()) {
                 end(player, id, ObjectiveEvent.Type.FAIL);
                 continue;
             }
@@ -446,7 +447,7 @@ final class Objectives implements Listener {
         public Duration remaining(Player player) {
             Duration limit = Systems.need(store, id()).limit();
             EntityState.ObjectiveState state = Objectives.this.progress(player, id());
-            return limit == null || state == null || !state.active ? null : Duration.ofMillis(Math.max(0, state.started + limit.toMillis() - System.currentTimeMillis()));
+            return limit == null || state == null || !state.active ? null : Duration.ofMillis(Math.max(0, state.started + limit.toMillis() - SnowTime.now()));
         }
     }
 }

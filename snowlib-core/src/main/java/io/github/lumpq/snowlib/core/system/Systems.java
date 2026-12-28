@@ -11,6 +11,7 @@ import io.github.lumpq.snowlib.pack.engine.HudPainter;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import io.github.lumpq.snowlib.system.*;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -54,7 +55,7 @@ public final class Systems implements SnowSystems, Listener {
         String lastAbility;
         long lastAbilityAt;
         long tick;
-        long touched = System.currentTimeMillis();
+        long touched = SnowTime.now();
 
         Body(LivingEntity entity, EntityState state) {
             this.entity = entity;
@@ -356,7 +357,7 @@ public final class Systems implements SnowSystems, Listener {
             Body created = body;
             SnowScheduler.of(plugin).entity(entity).runTimer(PERIOD, PERIOD, task -> tick(task, created));
         }
-        body.touched = System.currentTimeMillis();
+        body.touched = SnowTime.now();
         return body;
     }
 
@@ -386,7 +387,7 @@ public final class Systems implements SnowSystems, Listener {
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, body.entity.getName() + "의 상태를 갱신하지 못했습니다.", e);
         }
-        if (!player && body.statuses.isEmpty() && body.casting == null && body.state.modifiers.isEmpty() && System.currentTimeMillis() - body.touched > IDLE && !gauges.running(body)
+        if (!player && body.statuses.isEmpty() && body.casting == null && body.state.modifiers.isEmpty() && SnowTime.now() - body.touched > IDLE && !gauges.running(body)
                 && !stats.needed(body)) {
             task.cancel();
             bodies.remove(id, body);
@@ -433,7 +434,7 @@ public final class Systems implements SnowSystems, Listener {
     }
 
     Collected collect(Body body) {
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         if (body.collecting || now - body.collectedAt < REFRESH || !SnowScheduler.of(plugin).isOwned(body.entity)) return body.collected;
         body.collecting = true; // 능력치를 주는 수식이 다시 능력치를 물어보면 이전 값을 씀
         try {

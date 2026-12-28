@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -54,7 +55,7 @@ final class Schedules {
         LocalDateTime minute = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
         boolean turned = minute.isAfter(last);
         last = minute;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         store.forEach((id, schedule) -> {
             if (!schedule.days().isEmpty() && !schedule.days().contains(minute.getDayOfWeek())) return;
             boolean due = turned && schedule.at().contains(minute.toLocalTime());

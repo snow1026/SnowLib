@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.pack.GuiTexture;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -431,7 +432,7 @@ public final class SnowGuiImpl implements SnowGui {
 
     boolean passesCooldown(GuiSessionImpl session) {
         if (cooldownTicks <= 0) return true;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         if (now - session.lastClick < cooldownTicks * 50L) return false;
         session.lastClick = now;
         return true;

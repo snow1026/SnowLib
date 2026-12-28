@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.SnowProvider;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
+import io.github.lumpq.snowlib.core.ai.BrainsImpl;
 import io.github.lumpq.snowlib.core.combat.CombatImpl;
 import io.github.lumpq.snowlib.core.command.CommandRegistryImpl;
 import io.github.lumpq.snowlib.core.command.CommandsImpl;
@@ -27,7 +28,9 @@ import io.github.lumpq.snowlib.core.registry.ActionRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.ConfigRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.CustomRegistryImpl;
 import io.github.lumpq.snowlib.core.registry.PlaceholderRegistryImpl;
+import io.github.lumpq.snowlib.core.reload.AutoReload;
 import io.github.lumpq.snowlib.core.system.Systems;
+import io.github.lumpq.snowlib.core.text.Languages;
 import io.github.lumpq.snowlib.core.text.PapiBridge;
 import io.github.lumpq.snowlib.core.text.SnowTextImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
@@ -43,9 +46,11 @@ import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.lookup.GameLookup;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -80,9 +85,12 @@ public final class SnowImpl implements Snow, Listener {
     private final Systems systems;
     private final ContentImpl content;
     private final CombatImpl combat;
+    private final BrainsImpl brains;
     private final Inputs inputs;
     private final WebEditor editor;
     private final DataStores data = new DataStores();
+    private final Languages languages;
+    private final AutoReload reloader;
 
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
         this.library = library;
@@ -90,6 +98,9 @@ public final class SnowImpl implements Snow, Listener {
         this.systems = new Systems(library);
         this.content = new ContentImpl(library, pack, systems);
         this.combat = new CombatImpl(library);
+        this.brains = new BrainsImpl(library, platform.walker());
+        this.languages = new Languages(library);
+        this.reloader = new AutoReload(library);
         this.inputs = new Inputs(library);
         this.editor = new WebEditor(library);
         this.platform = platform;
@@ -118,7 +129,23 @@ public final class SnowImpl implements Snow, Listener {
     @Override
     public CombatImpl combat() { return combat; }
 
+    @Override
+    public BrainsImpl brains() { return brains; }
+
     public Inputs inputs() { return inputs; }
+
+    public Languages languages() { return languages; }
+
+    public AutoReload reloader() { return reloader; }
+
+    @Override
+    public SnowLang lang(Plugin plugin, String standard, List<String> more) { return languages.load(plugin, standard, more); }
+
+    @Override
+    public String localeOf(CommandSender viewer) { return languages.localeOf(viewer); }
+
+    @Override
+    public void locale(Player player, String locale) { languages.locale(player, locale); }
 
     public WebEditor editor() { return editor; }
 
@@ -226,6 +253,7 @@ public final class SnowImpl implements Snow, Listener {
 
     public void shutdown() {
         editor.stop();
+        brains.stop();
         combat.stop();
         systems.stop(); // 상태와 위치를 되돌려야 하므로 데이터를 저장하기 전에
         content.stop();
@@ -245,12 +273,14 @@ public final class SnowImpl implements Snow, Listener {
         data.release(owner); // 가장 먼저, 작업을 취소하기 전에 남은 데이터를 저장함
         guiManager.closeAll(owner);
         inputs.release(owner);
+        brains.release(owner);
         // 저장 설정이 있는 custom registry는 releaseAll 안에서 먼저 저장됨
         customs.values().forEach(registry -> registry.releaseAll(owner));
         SnowScheduler scheduler = schedulers.remove(owner);
         if (scheduler != null) scheduler.cancelAll();
         commands.releaseAll(owner);
         configs.releaseAll(owner);
+        languages.release(owner);
         placeholders.releaseAll(owner);
         actions.releaseAll(owner);
         guis.releaseAll(owner);

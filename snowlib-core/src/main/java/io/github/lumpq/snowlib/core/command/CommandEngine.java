@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.command.Argument;
 import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.CommandException;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -72,7 +73,7 @@ public final class CommandEngine {
                 return;
             }
             if (!node.cooldown().isZero()) {
-                cooldowns.put(key, System.currentTimeMillis() + node.cooldown().toMillis());
+                cooldowns.put(key, SnowTime.now() + node.cooldown().toMillis());
             }
             if (node.isBroadcast()) {
                 Command.broadcastCommandMessage(sender, "/" + label + " " + String.join(" ", input), false);
@@ -163,7 +164,7 @@ public final class CommandEngine {
         if (node.cooldownBypass() != null && context.sender().hasPermission(node.cooldownBypass())) {
             return true;
         }
-        long left = cooldowns.getOrDefault(key, 0L) - System.currentTimeMillis();
+        long left = cooldowns.getOrDefault(key, 0L) - SnowTime.now();
         if (left <= 0) return true;
         context.reply("&c" + (left + 999) / 1000 + "초 후에 다시 사용할 수 있습니다.");
         return false;
@@ -171,7 +172,7 @@ public final class CommandEngine {
 
     private boolean confirmed(CommandsImpl node, Key key, CommandContext context, String input) {
         if (node.confirm().isZero()) return true;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         Pending last = pending.remove(key);
         if (last != null && last.input().equals(input) && last.until() > now) return true;
         pending.put(key, new Pending(input, now + node.confirm().toMillis()));

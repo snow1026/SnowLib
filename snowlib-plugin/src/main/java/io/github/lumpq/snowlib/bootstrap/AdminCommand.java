@@ -29,6 +29,7 @@ import io.github.lumpq.snowlib.system.Profile;
 import io.github.lumpq.snowlib.system.Stat;
 import io.github.lumpq.snowlib.system.Status;
 import io.github.lumpq.snowlib.system.Track;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
@@ -92,6 +93,20 @@ final class AdminCommand {
                                     .toList();
                             configs.forEach(SnowConfig::reload);
                             ctx.reply("&a" + configs.size() + "개 설정을 다시 불러왔습니다.");
+                        }))
+                .sub("lang", sub -> sub
+                        .description("읽은 번역과 빠진 글 보기")
+                        .executes(ctx -> {
+                            var bundles = SnowImpl.get().languages().bundles();
+                            if (ctx.player() != null) ctx.reply("&b내 언어 &f" + SnowLang.localeOf(ctx.player()));
+                            for (var bundle : bundles) {
+                                for (String locale : bundle.locales()) {
+                                    List<String> missing = bundle.missing(locale);
+                                    ctx.reply("&f" + bundle.plugin().getName() + " " + locale + (locale.equals(bundle.main()) ? " &7(기본)" : "")
+                                            + (missing.isEmpty() ? " &a모두 번역됨" : " &e빠진 글 " + missing.size() + "개: &7" + String.join(", ", missing.stream().limit(8).toList())));
+                                }
+                            }
+                            if (bundles.stream().allMatch(bundle -> bundle.locales().isEmpty())) ctx.reply("&7번역이 없습니다. plugins/SnowLibrary/lang/ko_kr.yml을 만드세요.");
                         }))
                 .sub("save", sub -> sub
                         .description("저장 설정된 registry를 파일에 저장")

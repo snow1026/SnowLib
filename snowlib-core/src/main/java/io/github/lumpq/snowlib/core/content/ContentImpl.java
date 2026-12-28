@@ -16,7 +16,11 @@ import io.github.lumpq.snowlib.core.display.Huds;
 import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.pack.CustomBlocks;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.reload.AutoReload;
+import io.github.lumpq.snowlib.core.reload.YamlDoctor;
 import io.github.lumpq.snowlib.core.system.Systems;
+import io.github.lumpq.snowlib.core.util.Suggest;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
@@ -88,6 +92,8 @@ public final class ContentImpl implements SnowContent {
     private final Map<String, Runnable> coded = new ConcurrentHashMap<>(); // 코드로 등록한 항목을 지우는 방법: 플러그인/종류/이름
     private final List<String> problems = Collections.synchronizedList(new ArrayList<>()); // 마지막으로 읽을 때 건너뛴 항목
     private final Map<String, List<Runnable>> loaded = new ConcurrentHashMap<>(); // 설정 파일별로 등록한 항목을 지우는 방법
+    private final Map<String, Map<String, ConfigurationSection>> lastFiles = new ConcurrentHashMap<>(); // 문법이 맞던 마지막 내용
+    private final Map<String, ConfigurationSection> lastEntries = new ConcurrentHashMap<>(); // 등록에 성공한 마지막 내용
     private SnowConfig config;
 
     public ContentImpl(Plugin plugin, SnowPackImpl pack, Systems systems) {
@@ -145,6 +151,7 @@ public final class ContentImpl implements SnowContent {
         String prefix = owner.getName() + "/";
         loaded.keySet().removeIf(key -> key.startsWith(prefix));
         coded.keySet().removeIf(key -> key.startsWith(prefix));
+        lastEntries.keySet().removeIf(key -> key.startsWith(prefix));
         items.forEach((id, entry) -> {
             if (entry.owner() == owner) systems.traits().forget(id);
         });
@@ -197,24 +204,33 @@ public final class ContentImpl implements SnowContent {
                     YamlConfiguration yaml = new YamlConfiguration();
                     yaml.options().pathSeparator('\0'); // 이름에 .을 쓸 수 있게 함
                     String origin = "content/" + name + "/" + folder.relativize(file).toString().replace('\\', '/');
+                    String source = plugin.getName() + "/" + name;
+                    String text = Files.readString(file);
                     try {
-                        yaml.load(file.toFile());
+                        yaml.loadFromString(text);
                     } catch (InvalidConfigurationException e) {
-                        problem(plugin, origin + " 문법 오류: " + e.getMessage());
+                        Map<String, ConfigurationSection> old = lastFiles.getOrDefault(origin, Map.of());
+                        problem(plugin, origin + " 문법 오류: " + YamlDoctor.explain(text, e.getMessage()) + (old.isEmpty() ? "" : " 고칠 때까지 이전 내용을 유지합니다."));
+                        load(plugin, kind, source, origin, old, null);
                         continue;
                     }
-                    load(plugin, kind, plugin.getName() + "/" + name, origin, sections(yaml));
+                    YamlDoctor.duplicates(text).forEach(each -> problem(plugin, origin + " " + each));
+                    Map<String, ConfigurationSection> entries = sections(yaml);
+                    lastFiles.put(origin, entries);
+                    load(plugin, kind, source, origin, entries, text);
                 }
             } catch (IOException e) {
                 plugin.getLogger().log(Level.WARNING, "content/" + name + " 폴더를 읽을 수 없습니다.", e);
             }
         }
         recipeBook.refresh();
+        SnowImpl.get().reloader().markContent();
         return List.copyOf(problems);
     }
 
     private void problem(Plugin owner, String message) {
         problems.add(message);
+        AutoReload.report(message);
         owner.getLogger().warning(message);
     }
 
@@ -244,16 +260,32 @@ public final class ContentImpl implements SnowContent {
         if (old != null) old.forEach(Runnable::run);
     }
 
-    private void load(Plugin owner, Kind kind, String source, String origin, Map<String, ConfigurationSection> entries) {
+    /** @param text 파일 내용; 잘못된 줄을 찾는 데 씀. 없으면 null */
+    private void load(Plugin owner, Kind kind, String source, String origin, Map<String, ConfigurationSection> entries, String text) {
         List<Runnable> undo = loaded.computeIfAbsent(source, key -> new ArrayList<>());
         entries.forEach((name, section) -> {
+            String key = source + "#" + origin + "#" + name;
             try {
                 if (section == null) throw new IllegalArgumentException("설정이 비어 있습니다.");
                 add(owner, kind, name, section, undo);
+                lastEntries.put(key, section);
             } catch (IllegalArgumentException | IllegalStateException e) {
-                problem(owner, origin + "의 '" + name + "' 항목을 건너뜁니다: " + e.getMessage());
+                int line = text == null ? 0 : YamlDoctor.locate(text, name, String.valueOf(e.getMessage()));
+                problem(owner, origin + (line > 0 ? " " + line + "번째 줄," : "의") + " '" + name + "' 항목을 건너뜁니다: " + e.getMessage() + (restore(owner, kind, name, key, undo) ? " 고칠 때까지 이전 내용을 유지합니다." : ""));
             }
         });
+    }
+
+    /** 고치는 동안 서버에서 사라지지 않게 마지막으로 성공한 내용을 다시 넣음 */
+    private boolean restore(Plugin owner, Kind kind, String name, String key, List<Runnable> undo) {
+        ConfigurationSection old = lastEntries.get(key);
+        if (old == null) return false;
+        try {
+            add(owner, kind, name, old, undo);
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return false;
+        }
     }
 
     /** @param undo 등록을 취소하는 방법을 넣을 목록 */
@@ -304,7 +336,7 @@ public final class ContentImpl implements SnowContent {
 
     private static Kind kind(String name) {
         for (Kind value : Kind.values()) if (value.name().equalsIgnoreCase(name)) return value;
-        throw new IllegalArgumentException("없는 종류: " + name);
+        throw new IllegalArgumentException("없는 종류: " + name + "." + Suggest.hint(name, Arrays.stream(Kind.values()).map(value -> value.name().toLowerCase(Locale.ROOT)).toList()));
     }
 
     @Override
@@ -434,7 +466,13 @@ public final class ContentImpl implements SnowContent {
             unload(source);
             Map<String, ConfigurationSection> entries = new LinkedHashMap<>();
             for (String key : config.keys("")) if (config.section(key) != null) entries.put(key, config.section(key));
-            load(config.plugin(), kind, source, config.name(), entries);
+            String text = null;
+            try {
+                text = Files.readString(config.plugin().getDataFolder().toPath().resolve(config.name()));
+            } catch (IOException ignored) {
+                // 줄 번호만 알려 주지 못함
+            }
+            load(config.plugin(), kind, source, config.name(), entries, text);
             recipeBook.refresh();
         };
         read.run();

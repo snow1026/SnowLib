@@ -1,11 +1,15 @@
 package io.github.lumpq.snowlib.core.content;
 
 import io.github.lumpq.snowlib.action.ActionContext;
+import io.github.lumpq.snowlib.ai.Mind;
+import io.github.lumpq.snowlib.ai.MobBrain;
 import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.content.CustomMobSkillEvent;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Conditions;
+import io.github.lumpq.snowlib.core.ai.BrainLoader;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
+import io.github.lumpq.snowlib.core.util.Suggest;
 import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -46,6 +50,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class Mobs implements Listener {
     private static final NamespacedKey MOB = Objects.requireNonNull(NamespacedKey.fromString("snowlib:mob"));
     private static final NamespacedKey LEVEL = Objects.requireNonNull(NamespacedKey.fromString("snowlib:mob_level"));
+    private static final NamespacedKey HOME = Objects.requireNonNull(NamespacedKey.fromString("snowlib:mob_home"));
     private static final int PERIOD = 10;
 
     enum Trigger { SPAWN, TIMER, HURT, ATTACK, DEATH }
@@ -62,7 +67,7 @@ final class Mobs implements Listener {
     /** @param grants stats와 abilities만 옮긴 설정; 없으면 null */
     record Definition(EntityType type, String name, boolean showName, String model, Map<String, Formula> attributes, Map<EquipmentSlot, String> equipment,
                       List<String> drops, boolean vanillaDrops, int experience, boolean burn, boolean baby, boolean silent, boolean ai, boolean persistent,
-                      Bar bar, List<Skill> skills, Spawn spawn, Yaml.Range level, ConfigurationSection grants, String damageType) {}
+                      Bar bar, List<Skill> skills, Spawn spawn, Yaml.Range level, ConfigurationSection grants, String damageType, MobBrain brain) {}
 
     /** 살아 있는 몹 하나. 몹을 소유한 스레드에서만 바꿈 */
     private static final class Live {
@@ -72,6 +77,7 @@ final class Mobs implements Listener {
         Definition definition; // 기술의 대기시간이 어느 정의 기준인지
         long[] ready = new long[0]; // 기술별로 다시 쓸 수 있는 틱
         long tick;
+        MobBrain brain; // 지금 넣어 둔 행동 규칙
 
         Live(LivingEntity entity, String id) {
             this.entity = entity;
@@ -110,12 +116,14 @@ final class Mobs implements Listener {
         ConfigurationSection bar = s.getConfigurationSection("bossbar");
         List<Skill> skills = new ArrayList<>();
         Yaml.children(s, "skills").forEach((key, skill) -> skills.add(skill(key, skill)));
+        MobBrain brain = BrainLoader.parse(s);
+        if (brain != null && !s.getBoolean("ai", true)) throw new IllegalArgumentException("ai: false인 몹은 움직이지 않으므로 brain을 쓸 수 없습니다.");
         return new Definition(type(Yaml.required(s, "type")), s.getString("name"), s.getBoolean("show-name"), s.getString("model"), attributes, Yaml.equipment(s),
                 Yaml.lines(s, "drops"), s.getBoolean("vanilla-drops"), s.getInt("experience", -1), s.getBoolean("burn", true), s.getBoolean("baby"),
                 s.getBoolean("silent"), s.getBoolean("ai", true), s.getBoolean("persistent"),
                 bar != null ? new Bar(Yaml.choose(bar, "color", BarColor.class, BarColor.RED), Yaml.choose(bar, "style", BarStyle.class, BarStyle.SOLID), bar.getDouble("range", 32))
                         : s.getBoolean("bossbar") ? new Bar(BarColor.RED, BarStyle.SOLID, 32) : null,
-                List.copyOf(skills), spawn(s.getConfigurationSection("spawn")), Yaml.Range.of(s, "level", 1), grants, s.getString("damage-type"));
+                List.copyOf(skills), spawn(s.getConfigurationSection("spawn")), Yaml.Range.of(s, "level", 1), grants, s.getString("damage-type"), brain);
     }
 
     private static Skill skill(String name, ConfigurationSection s) {
@@ -152,7 +160,7 @@ final class Mobs implements Listener {
         NamespacedKey key = NamespacedKey.fromString(name.toLowerCase(Locale.ROOT));
         EntityType type = key == null ? null : Registry.ENTITY_TYPE.get(key);
         if (type == null || type.getEntityClass() == null || !LivingEntity.class.isAssignableFrom(type.getEntityClass()) || type == EntityType.PLAYER) {
-            throw new IllegalArgumentException("몹으로 쓸 수 없는 종류: " + name);
+            throw new IllegalArgumentException("몹으로 쓸 수 없는 종류입니다." + Suggest.hint(name, Arrays.stream(EntityType.values()).filter(EntityType::isAlive).map(each -> each.name().toLowerCase(Locale.ROOT)).toList()) + ": " + name);
         }
         return type;
     }
@@ -195,7 +203,7 @@ final class Mobs implements Listener {
         }
         entity.setSilent(definition.silent());
         if (!definition.ai()) entity.setAI(false);
-        if (definition.persistent()) entity.setRemoveWhenFarAway(false);
+        if (definition.persistent()) SnowImpl.get().adapter().keep(entity);
     }
 
     /** 드롭되지 않는 장비를 입힘 */
@@ -227,8 +235,30 @@ final class Mobs implements Listener {
         Live mob = new Live(entity, id);
         Live old = live.put(entity.getUniqueId(), mob);
         if (old != null) hideBars(old);
+        think(mob, store.get(id));
         SnowScheduler.of(content.plugin()).entity(entity).runTimer(PERIOD, PERIOD, task -> tick(task, mob));
         return mob;
+    }
+
+    /** 처음이거나 설정을 다시 읽었으면 행동 규칙을 바꿔 넣음 */
+    private void think(Live mob, Definition definition) {
+        MobBrain brain = definition == null ? null : definition.brain();
+        if (mob.brain == brain || !(mob.entity instanceof Mob entity)) return;
+        mob.brain = brain;
+        Mind mind = Mind.of(entity);
+        if (brain == null) {
+            if (mind != null) mind.remove();
+            return;
+        }
+        // 청크가 내려갔다 올라와도 처음 자리로 돌아가게 함
+        String saved = entity.getPersistentDataContainer().get(HOME, PersistentDataType.STRING);
+        Location home = entity.getLocation();
+        if (saved == null) entity.getPersistentDataContainer().set(HOME, PersistentDataType.STRING, home.getX() + "," + home.getY() + "," + home.getZ());
+        else {
+            String[] part = saved.split(",");
+            home = new Location(entity.getWorld(), Double.parseDouble(part[0]), Double.parseDouble(part[1]), Double.parseDouble(part[2]));
+        }
+        brain.apply(store.owner(mob.id), entity).home(home);
     }
 
     String idOf(Entity entity) {
@@ -261,6 +291,7 @@ final class Mobs implements Listener {
         }
         mob.tick += PERIOD;
         Definition definition = store.get(mob.id);
+        think(mob, definition);
         if (definition == null) {
             hideBars(mob);
             return;

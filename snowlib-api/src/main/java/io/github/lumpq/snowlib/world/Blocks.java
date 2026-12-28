@@ -132,7 +132,7 @@ public final class Blocks {
         return floor.getType().isSolid() && !harmful(floor.getType()) && open(block) && open(block.getRelative(0, 1, 0));
     }
 
-    private static boolean open(Block block) { return block.isPassable() && !block.isLiquid() && !harmful(block.getType()); }
+    private static boolean open(Block block) { return Sight.open(block) && !block.isLiquid() && !harmful(block.getType()); }
 
     private static boolean harmful(Material type) {
         return switch (type) {
@@ -177,9 +177,9 @@ public final class Blocks {
         Block block = from.getBlock();
         for (int i = 0; i <= max && block.getY() > Objects.requireNonNull(from.getWorld()).getMinHeight(); i++, block = block.getRelative(0, -1, 0)) {
             Block floor = block.getRelative(0, -1, 0);
-            if (!block.isPassable() || floor.isPassable()) continue;
+            if (!Sight.open(block) || Sight.open(floor)) continue;
             Location result = from.clone();
-            result.setY(floor.getY() + floor.getBoundingBox().getHeight());
+            result.setY(floor.getY() + Sight.height(floor));
             return result;
         }
         return null;

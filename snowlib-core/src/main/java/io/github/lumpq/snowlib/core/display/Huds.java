@@ -10,6 +10,7 @@ import io.github.lumpq.snowlib.pack.engine.HudView;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.boss.BarStyle;
@@ -129,7 +130,7 @@ public final class Huds implements Listener {
     /** 이 라이브러리로 보낸 액션바 메시지를 HUD가 바로 덮지 않게 함 */
     public void pauseActionBar(Player player) {
         Screen screen = screens.get(player.getUniqueId());
-        if (screen != null) screen.paused = System.currentTimeMillis() + PAUSE * 50L;
+        if (screen != null) screen.paused = SnowTime.now() + PAUSE * 50L;
     }
 
     /** 액션바를 HUD가 쓰고 있으면 메시지를 HUD와 함께 그림. 아니면 false */
@@ -137,7 +138,7 @@ public final class Huds implements Listener {
         pauseActionBar(player);
         Screen screen = screens.get(player.getUniqueId());
         if (screen == null || !screen.bottom) return false;
-        screen.messageUntil = System.currentTimeMillis() + PAUSE * 50L;
+        screen.messageUntil = SnowTime.now() + PAUSE * 50L;
         screen.message = mini;
         return true;
     }
@@ -231,7 +232,7 @@ public final class Huds implements Listener {
             return false;
         }
         String message = screen.message;
-        if (message != null && System.currentTimeMillis() >= screen.messageUntil) screen.message = message = null;
+        if (message != null && SnowTime.now() >= screen.messageUntil) screen.message = message = null;
         if (message == null && plain != null) message = text(plain.getValue().title(), player);
         if (message != null && !message.isEmpty()) {
             HudView.Line line = new HudView.Line(shadows);
@@ -306,7 +307,7 @@ public final class Huds implements Listener {
             screen.barText = null;
             return;
         }
-        if (System.currentTimeMillis() < screen.paused) {
+        if (SnowTime.now() < screen.paused) {
             screen.barText = null; // 끝나면 바로 다시 보냄
             return;
         }

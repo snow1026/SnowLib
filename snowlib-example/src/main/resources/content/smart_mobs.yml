@@ -1,0 +1,45 @@
+# 행동 규칙(brain)을 넣은 몹. 숫자를 바꾸고 저장하면 서 있는 몹에도 바로 적용됨
+soldier:                         # 순찰하다 발견하면 쫓고, 멀어지면 돌아감
+  type: zombie
+  name: "<yellow>순찰병"
+  show-name: true
+  burn: false
+  persistent: true
+  equipment: {hand: iron_sword, head: iron_helmet}
+  brain:
+    patrol: 8                    # 처음 자리에서 8칸 안을 돌아다님
+    detect: 16
+    angle: 140                   # 뒤로 다가가면 들키지 않음
+    chase: 1.2
+    attack: {damage: 4, every: 1s}
+    remember: 4s                 # 놓치면 4초 뒤 마지막으로 본 곳을 찾아봄
+    help: 12                     # 12칸 안의 순찰병도 함께 공격
+    leash: 28
+    heal-on-return: true
+    states:
+      chase: ["mob-sound entity.pillager.ambient", "actionbar <red>순찰병에게 들켰습니다!"]
+      search: ["actionbar <yellow>순찰병이 당신을 찾고 있습니다"]
+      return: ["mob-particle cloud 10"]
+  skills:
+    rush: {when: timer, every: 5s, range: 12, if: mob-state chase, mob: ["mob-leap 0.9"]}
+archer:                          # 거리를 두고 쏘다가 위험하면 도망
+  type: skeleton
+  name: "<aqua>궁수"
+  show-name: true
+  burn: false
+  persistent: true
+  equipment: {hand: bow}
+  brain:
+    patrol: 5
+    detect: 20
+    chase: 1.1
+    attack: {arrow: 1.8, damage: 4, reach: 14, every: 1.5s}
+    keep-distance: 6             # 6칸보다 가까우면 물러남
+    flee: {below: 30, speed: 1.5}
+    leash: 32
+deer:                            # 다가가면 도망
+  type: cow
+  name: "<gold>겁 많은 사슴"
+  show-name: true
+  persistent: true
+  brain: coward 8

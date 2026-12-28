@@ -7,7 +7,7 @@ import io.github.lumpq.snowlib.system.Formula;
 import io.github.lumpq.snowlib.system.Settings;
 import io.github.lumpq.snowlib.system.TargetType;
 import io.github.lumpq.snowlib.system.Targeter;
-import org.bukkit.FluidCollisionMode;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -181,7 +181,7 @@ final class Targeting {
     // ---- 고르기 ----
     private List<EffectContext> choose(EffectContext ctx, Options options, List<LivingEntity> found) {
         LivingEntity caster = ctx.caster();
-        found.removeIf(entity -> !accepts(options.filter(), caster, entity) || !options.throughWalls() && caster != null && entity != caster && !caster.hasLineOfSight(entity));
+        found.removeIf(entity -> !accepts(options.filter(), caster, entity) || !options.throughWalls() && caster != null && entity != caster && !Sight.clear(caster, entity));
         Location center = ctx.location();
         switch (options.sort()) {
             case NEAREST -> found.sort(Comparator.comparingDouble(entity -> entity.getLocation().distanceSquared(center)));
@@ -248,9 +248,9 @@ final class Targeting {
         }
         Location eye = caster.getEyeLocation();
         World world = caster.getWorld();
-        RayTraceResult wall = world.rayTraceBlocks(eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
+        RayTraceResult wall = Sight.ray(eye, eye.getDirection(), range);
         double reach = wall == null ? range : wall.getHitPosition().distance(eye.toVector());
-        RayTraceResult hit = reach < 0.1 ? null : world.rayTraceEntities(eye, eye.getDirection(), reach, 0.4,
+        RayTraceResult hit = reach < 0.1 ? null : Sight.entity(eye, eye.getDirection(), reach, 0.4,
                 entity -> entity != caster && entity instanceof LivingEntity living && selectable(living) && filter.test(living));
         return hit == null ? null : (LivingEntity) hit.getHitEntity();
     }
@@ -258,10 +258,10 @@ final class Targeting {
     static Location cursor(LivingEntity caster, double range) {
         if (caster instanceof Mob mob && mob.getTarget() != null) return mob.getTarget().getLocation();
         Location eye = caster.getEyeLocation();
-        RayTraceResult hit = caster.getWorld().rayTraceBlocks(eye, eye.getDirection(), Math.max(0.1, range), FluidCollisionMode.NEVER, true);
+        RayTraceResult hit = Sight.ray(eye, eye.getDirection(), Math.max(0.1, range));
         Location at = hit != null ? hit.getHitPosition().toLocation(caster.getWorld()) : eye.clone().add(eye.getDirection().multiply(range));
         if (hit == null) { // 허공이면 아래의 바닥
-            RayTraceResult ground = caster.getWorld().rayTraceBlocks(at, new Vector(0, -1, 0), range, FluidCollisionMode.NEVER, true);
+            RayTraceResult ground = Sight.ray(at, new Vector(0, -1, 0), range);
             if (ground != null) at = ground.getHitPosition().toLocation(caster.getWorld());
         }
         at.setYaw(eye.getYaw());

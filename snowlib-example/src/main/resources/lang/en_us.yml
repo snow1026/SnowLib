@@ -1,0 +1,17 @@
+# When the player's Minecraft language is English
+language: English
+hello: "<green>Hello, <name>!"
+sword:
+  name: "<aqua>Traveler's Sword"
+  lore: ["A sword that speaks many languages", "This text follows your language too"]
+menu:
+  title: "<dark_aqua>Language test"
+  hello: "<yellow>Get a greeting"
+  sword: "<yellow>Get a translated item"
+  switch: "<yellow>Switch language"
+  switch-lore: "<gray>Now: <white><t:snowexample:language></white> (<locale>)"
+apples:                          # 수에 따라 글이 달라짐
+  one: "<yellow>You got one apple"
+  other: "<yellow>You got <count> apples"
+switched: "<green>Language: <t:snowexample:language>"
+dog: "<green>You have a new companion. It fights what you fight"

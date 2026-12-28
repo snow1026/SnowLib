@@ -3,6 +3,7 @@
 # 기본 도구
 
 - [텍스트와 치환자](#텍스트와-치환자)
+- [여러 언어](#여러-언어)
 - [명령어](#명령어)
 - [설정 파일](#설정-파일)
 - [아이템](#아이템)
@@ -45,6 +46,7 @@ String plain = text.plain(player);
 | `<ping>` | 플레이어 ping |
 | `<health>`, `<max_health>`, `<absorption>`, `<food>`, `<armor>`, `<level>`, `<exp>`, `<air>` | 플레이어의 상태. `<exp>`와 `<air>`는 0부터 100까지 |
 | `<shield>`, `<combo>`, `<fighting:10>` | 남은 보호막, 이어진 타격 횟수, 전투가 끝날 때까지 남은 초(10초 동안 싸우지 않으면 0) |
+| `<t:글 이름>`, `<locale>` | [번역](#여러-언어)한 글, 보는 사람의 언어(`ko_kr`) |
 | `<gamemode>`, `<facing>` | 게임 모드, 바라보는 방향(`n`, `ne`, `e` 등) |
 | `<clock>`, `<day_time>` | 월드의 시각(`06:30`), `day` 또는 `night` |
 | `<glyph:이름>` | 리소스팩의 글자 이미지. 다른 플러그인의 것은 `<glyph:플러그인:이름>` |
@@ -53,6 +55,35 @@ String plain = text.plain(player);
 | `<max_players>` | 서버 최대 플레이어 수 |
 
 `uuid`, `world`, 좌표 및 `ping`은 플레이어 context가 없으면 빈 문자열이며, `online`과 `max_players`는 sender와 관계없이 사용할 수 있습니다.
+
+## 여러 언어
+
+플레이어의 Minecraft 언어에 맞춰 글을 보여 줍니다. JAR의 `lang/ko_kr.yml`, `lang/en_us.yml`에 번역을 적고 읽습니다.
+
+```java
+SnowLang lang = SnowLang.load(this, "ko_kr", "en_us"); // 처음 것이 기본 언어
+
+lang.send(player, "shop.bought", "item", "사과", "count", 3);
+lang.title(player, "boss.start");
+lang.broadcast("event.start");
+```
+
+```yaml
+# lang/en_us.yml
+shop:
+  title: "<gold>Shop"
+  lore: ["Line one", "Line two"]        # 여러 줄
+  bought:                               # 수에 따라 글이 다르면 count로 고름
+    one: "You bought one <item>"
+    other: "You bought <count> <item>s"
+```
+
+GUI, 아이템, HUD, 홀로그램, 모든 yml에서는 `<t:shop.title>`이라고 적으면 보는 사람의 언어로 바뀝니다. 다른 플러그인과 이름이 겹치면 `<t:myplugin:shop.title>`로 적고, 값은 `<t:price:500>`처럼 붙여 번역의 `<arg1>`에 넣습니다. 플러그인 없이 yml만 쓴다면 `plugins/SnowLibrary/lang`에 같은 파일을 만드세요.
+
+- 번역이 없으면 같은 말의 다른 나라(`en_gb` → `en_us`), 그다음 기본 언어를 씁니다. `/snowlib lang`이 빠진 글을 알려 줍니다.
+- 서버 관리자가 `lang` 폴더에 `ja_jp.yml`을 추가하면 그대로 쓰입니다. 플러그인을 올리며 새로 생긴 글은 JAR의 내용으로 채워집니다.
+- `SnowLang.locale(player, "en_us")`나 `language en_us` 액션으로 클라이언트와 다른 언어를 고르게 할 수 있습니다. `null`과 `language auto`는 되돌립니다.
+- 아이템은 만들 때의 언어로 고정됩니다. 이미 가진 아이템은 바뀌지 않습니다.
 
 ## 명령어
 

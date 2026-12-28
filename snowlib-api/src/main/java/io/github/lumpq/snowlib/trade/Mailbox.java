@@ -7,6 +7,7 @@ import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.Numbers;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Material;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -44,7 +45,7 @@ public final class Mailbox {
      */
     public record Mail(String id, String title, String text, List<ItemStack> items, long expires) {
         /** {@return 사라질 때까지 남은 시간} */
-        public Duration left() { return Duration.ofMillis(Math.max(0, expires - System.currentTimeMillis())); }
+        public Duration left() { return Duration.ofMillis(Math.max(0, expires - SnowTime.now())); }
     }
 
     private final Plugin plugin;
@@ -58,7 +59,7 @@ public final class Mailbox {
         this.database = database;
         this.table = "mail_" + name;
         this.ready = database.update("CREATE TABLE IF NOT EXISTS " + table + " (id VARCHAR(36) PRIMARY KEY, uuid VARCHAR(36) NOT NULL, data " + (database.isMysql() ? "MEDIUMTEXT" : "TEXT")
-                + " NOT NULL, created BIGINT NOT NULL, expires BIGINT NOT NULL)").thenCompose(ignored -> database.update("DELETE FROM " + table + " WHERE expires < ?", System.currentTimeMillis()));
+                + " NOT NULL, created BIGINT NOT NULL, expires BIGINT NOT NULL)").thenCompose(ignored -> database.update("DELETE FROM " + table + " WHERE expires < ?", SnowTime.now()));
         ready.exceptionally(error -> {
             plugin.getLogger().log(Level.SEVERE, "우편함을 준비하지 못했습니다.", error);
             return null;
@@ -93,7 +94,7 @@ public final class Mailbox {
         for (ItemStack item : items) if (!Items.isEmpty(item)) copies.add(item.clone());
         data.set("items", copies);
         String saved = data.saveToString();
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         return ready.thenCompose(ignored -> database.update("INSERT INTO " + table + " (id, uuid, data, created, expires) VALUES (?, ?, ?, ?, ?)", UUID.randomUUID().toString(), player.toString(), saved,
                 now, now + life.toMillis())).thenApply(count -> null);
     }
@@ -106,7 +107,7 @@ public final class Mailbox {
      */
     public CompletableFuture<List<Mail>> list(UUID player) {
         return ready.thenCompose(ignored -> database.query("SELECT id, data, expires FROM " + table + " WHERE uuid = ? AND expires > ? ORDER BY created DESC",
-                row -> read(row.getString(1), row.getString(2), row.getLong(3)), player.toString(), System.currentTimeMillis())).thenApply(mails -> mails.stream().filter(java.util.Objects::nonNull).toList());
+                row -> read(row.getString(1), row.getString(2), row.getLong(3)), player.toString(), SnowTime.now())).thenApply(mails -> mails.stream().filter(java.util.Objects::nonNull).toList());
     }
 
     private Mail read(String id, String text, long expires) {
@@ -131,7 +132,7 @@ public final class Mailbox {
      */
     public CompletableFuture<Boolean> claim(Player player, Mail mail) {
         CompletableFuture<Boolean> result = new CompletableFuture<>();
-        database.update("DELETE FROM " + table + " WHERE id = ? AND uuid = ? AND expires > ?", mail.id(), player.getUniqueId().toString(), System.currentTimeMillis()).whenComplete((count, error) -> {
+        database.update("DELETE FROM " + table + " WHERE id = ? AND uuid = ? AND expires > ?", mail.id(), player.getUniqueId().toString(), SnowTime.now()).whenComplete((count, error) -> {
             if (error != null || count == 0) {
                 if (error != null) result.completeExceptionally(error);
                 else result.complete(false);
@@ -188,7 +189,7 @@ public final class Mailbox {
      * @return 우편 수
      */
     public CompletableFuture<Integer> count(UUID player) {
-        return ready.thenCompose(ignored -> database.query("SELECT COUNT(*) FROM " + table + " WHERE uuid = ? AND expires > ?", row -> row.getInt(1), player.toString(), System.currentTimeMillis()))
+        return ready.thenCompose(ignored -> database.query("SELECT COUNT(*) FROM " + table + " WHERE uuid = ? AND expires > ?", row -> row.getInt(1), player.toString(), SnowTime.now()))
                 .thenApply(List::getFirst);
     }
 }

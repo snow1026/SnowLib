@@ -39,6 +39,8 @@ import java.util.regex.Pattern;
 public final class SnowItemImpl implements SnowItem {
     private static final Pattern TEXTURE_URL = Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"");
 
+    private static final Pattern LEADING_TAGS = Pattern.compile("^(?:<[a-z#][^<>]*>)*");
+
     private interface Step {
         void apply(ItemMeta meta, Ctx ctx);
     }
@@ -459,10 +461,20 @@ public final class SnowItemImpl implements SnowItem {
         var adapter = SnowImpl.get().textAdapter();
         if (name != null) adapter.displayName(meta, ctx.mini(name));
         if (itemName != null) adapter.itemName(meta, ctx.mini(itemName));
-        if (loreSet) adapter.lore(meta, lore.stream().map(ctx::mini).toList());
+        if (loreSet) adapter.lore(meta, lore.stream().map(ctx::mini).flatMap(SnowItemImpl::lines).toList());
         for (Step step : steps) step.apply(meta, ctx);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    /** 여러 줄인 번역을 나눔. 앞에 적은 색은 모든 줄에 이어짐 */
+    private static java.util.stream.Stream<String> lines(String built) {
+        if (built.indexOf('\n') < 0) return java.util.stream.Stream.of(built);
+        Matcher lead = LEADING_TAGS.matcher(built);
+        String style = lead.find() ? lead.group() : "";
+        String[] part = built.split("\n", -1);
+        for (int i = 1; i < part.length; i++) part[i] = style + part[i];
+        return Arrays.stream(part);
     }
 
     /** 인벤토리에 넣고 남는 건 반환 */

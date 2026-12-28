@@ -6,6 +6,8 @@ import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
+import io.github.lumpq.snowlib.core.reload.AutoReload;
+import io.github.lumpq.snowlib.core.reload.YamlDoctor;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -78,6 +80,7 @@ public final class SnowConfigImpl implements SnowConfig {
         if (broken) return;
         try {
             yaml.save(file);
+            SnowImpl.get().reloader().mark(file.toPath());
         } catch (IOException e) {
             plugin.getLogger().log(Level.SEVERE, fileName + " 저장 실패", e);
         }
@@ -188,10 +191,20 @@ public final class SnowConfigImpl implements SnowConfig {
     private boolean read() {
         YamlConfiguration loaded = new YamlConfiguration();
         try {
-            loaded.load(file);
-        } catch (IOException | InvalidConfigurationException e) {
-            broken = true; // 문법 오류 파일을 빈 값으로 덮어쓰지 않도록 저장 차단
+            String text = Files.readString(file.toPath());
+            try {
+                loaded.loadFromString(text);
+            } catch (InvalidConfigurationException e) {
+                broken = true; // 문법 오류 파일을 빈 값으로 덮어쓰지 않도록 저장 차단
+                String problem = fileName + " " + YamlDoctor.explain(text, e.getMessage());
+                plugin.getLogger().severe(problem + " (고칠 때까지 이전 값을 쓰고 저장하지 않습니다)");
+                AutoReload.report(problem);
+                return false;
+            }
+        } catch (IOException e) {
+            broken = true;
             plugin.getLogger().log(Level.SEVERE, fileName + " 읽기 실패. 수정 전까지 저장하지 않습니다.", e);
+            AutoReload.report(fileName + " 파일을 읽을 수 없습니다: " + e.getMessage());
             return false;
         }
         yaml = loaded;

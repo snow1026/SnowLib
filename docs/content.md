@@ -266,7 +266,9 @@ wolf_king:
     howl: {when: timer, every: 10s, cast: howl}
 ```
 
-`/snowlib mob spawn <몹> [개수] [레벨]`이나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터 바뀝니다.
+`brain`을 적으면 순찰, 추격, 도망 같은 행동을 정할 수 있습니다. 자세한 내용은 [몹의 행동](ai.md)을 보세요.
+
+`/snowlib mob spawn <몹> [개수] [레벨]`이나 `CustomMob.fromId("ruby_golem").spawn(location)`으로 소환합니다. `CustomMobSkillEvent`로 기술을 막거나 직접 만든 효과를 더할 수 있습니다. 종류는 엔티티에 저장되어 서버를 다시 켜도 유지되며, 능력치와 장비는 새로 소환한 몹부터, `brain`은 이미 있는 몹에도 바로 바뀝니다.
 
 ## 광석 생성
 

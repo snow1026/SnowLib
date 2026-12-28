@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import io.github.lumpq.snowlib.data.PlayerData;
 import io.github.lumpq.snowlib.data.SnowDatabase;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -35,7 +36,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
         volatile T value;
         volatile String saved; // 마지막으로 저장한 글; 저장된 적이 없으면 null
         volatile boolean online;
-        final long loaded = System.currentTimeMillis();
+        final long loaded = SnowTime.now();
 
         Entry(T value, String saved) {
             this.value = value;
@@ -80,7 +81,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
         }
         long period = Math.max(20, autoSave.toMillis() / 50);
         SnowScheduler.of(plugin).async().runTimer(period, period, task -> {
-            long now = System.currentTimeMillis();
+            long now = SnowTime.now();
             entries.values().removeIf(entry -> !entry.online && now - entry.loaded > LOGIN_LIMIT);
             saveAll();
         });
@@ -111,7 +112,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
     }
 
     private CompletableFuture<Integer> write(UUID id, String text) {
-        return ordered(id, () -> database.update(upsert, id, text, System.currentTimeMillis()));
+        return ordered(id, () -> database.update(upsert, id, text, SnowTime.now()));
     }
 
     // ---- API ----
@@ -158,7 +159,7 @@ final class PlayerDataImpl<T> implements PlayerData<T>, Listener {
             T value = change(new Entry<>(found.isEmpty() ? defaults.get() : reader.apply(found.get()), null), change);
             Entry<T> joined = entries.get(player);
             if (joined != null) return CompletableFuture.failedFuture(new IllegalStateException("그 사이 플레이어가 접속했습니다. 다시 시도하세요: " + player));
-            return database.update(upsert, player, writer.apply(value), System.currentTimeMillis()).thenApply(ignored -> value);
+            return database.update(upsert, player, writer.apply(value), SnowTime.now()).thenApply(ignored -> value);
         }));
     }
 

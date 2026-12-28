@@ -1,9 +1,15 @@
 package io.github.lumpq.snowlib.core.platform;
 
+import io.github.lumpq.snowlib.core.ai.SteerWalker;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 
 public interface PlatformAdapter {
@@ -22,4 +28,25 @@ public interface PlatformAdapter {
 
     /** 여러 값을 한 화면에서 입력받는 방법. 서버가 지원하지 않으면 null */
     default FormBridge forms() { return null; }
+
+    /** 몹을 걷게 하는 방법 */
+    default MobWalker walker() { return new SteerWalker(); }
+
+    /** @param source 없으면 null */
+    default void strike(LivingEntity target, double amount, Entity source) {
+        if (source == null) target.damage(amount);
+        else target.damage(amount, source);
+    }
+
+    /** 몹의 생각을 멈춤. setAware(true)로 되돌림 */
+    default void freeze(Mob mob) { mob.setAware(false); }
+
+    /** 플레이어가 멀어져도 사라지지 않게 함 */
+    default void keep(LivingEntity entity) { entity.setRemoveWhenFarAway(false); }
+
+    /** 입었을 때 들어가는 칸. 입는 아이템이 아니면 손 */
+    default EquipmentSlot slot(Material type) { return type.getEquipmentSlot(); }
+
+    /** 공격력 속성과 무기를 쓰는 바닐라의 근접 공격 */
+    default void attack(LivingEntity attacker, Entity target) { attacker.attack(target); }
 }

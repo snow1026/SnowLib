@@ -39,13 +39,13 @@ final class ExampleChecks {
         this.player = player;
     }
 
-    static int run(SnowExample plugin, Player player) {
+    static List<String> run(SnowExample plugin, Player player) {
         ExampleChecks checks = new ExampleChecks(plugin, player);
         checks.all();
         SnowText.of("<aqua>자동 점검: 성공 <green>" + checks.passed + "</green>, 실패 <red>" + checks.failed.size()).send(player);
         checks.failed.forEach(line -> SnowText.of("<red>✘ " + SnowText.escape(line)).send(player));
         plugin.getLogger().info("자동 점검: 성공 " + checks.passed + ", 실패 " + checks.failed);
-        return checks.failed.size();
+        return checks.failed;
     }
 
     private void check(String name, Callable<Boolean> test) {
@@ -115,8 +115,9 @@ final class ExampleChecks {
         check("피해 단계", () -> {
             LivingEntity target = player.getWorld().spawn(ExampleMenu.ahead(player, 3), org.bukkit.entity.Cow.class);
             target.setSilent(true);
+            double full = target.getHealth();
             double dealt = Damage.of(3).type("lightning").attacker(player).deal(target);
-            boolean hurt = target.getHealth() < 10;
+            boolean hurt = target.getHealth() < full;
             target.remove();
             return dealt >= 3 && hurt;
         });

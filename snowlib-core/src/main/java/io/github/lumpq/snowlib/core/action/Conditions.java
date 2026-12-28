@@ -3,12 +3,14 @@ package io.github.lumpq.snowlib.core.action;
 import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.combat.Control;
 import io.github.lumpq.snowlib.action.ActionContext;
+import io.github.lumpq.snowlib.ai.Mind;
 import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.util.CooldownsImpl;
 import io.github.lumpq.snowlib.system.Currency;
 import io.github.lumpq.snowlib.system.Gauge;
 import org.bukkit.GameMode;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -99,6 +101,10 @@ public final class Conditions {
         if (word.equals("true") || word.equals("false")) return word.equals("true"); // 치환자가 참이나 거짓을 돌려준 경우
         BiPredicate<ActionContext, List<String>> custom = SnowImpl.get().systems().condition(word);
         if (custom != null) return custom.test(context, List.of(part).subList(1, part.length));
+        if (word.equals("mob-state")) { // 몹의 기술에서만
+            Mind mind = context.self() instanceof Mob mob ? Mind.of(mob) : null;
+            return mind != null && List.of(part).subList(1, part.length).contains(mind.state());
+        }
         Player player = context.player();
         if (player == null) return false;
         return switch (word) {

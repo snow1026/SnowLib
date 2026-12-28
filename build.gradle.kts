@@ -1,6 +1,7 @@
 plugins {
     id("io.papermc.paperweight.userdev") version "2.0.0-beta.24" apply false
     kotlin("jvm") version "2.4.10" apply false
+    id("com.vanniktech.maven.publish") version "0.37.0" apply false
 }
 
 subprojects {

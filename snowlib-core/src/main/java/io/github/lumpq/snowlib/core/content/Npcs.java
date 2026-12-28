@@ -129,7 +129,7 @@ final class Npcs implements Listener {
         entity.setGravity(false);
         entity.setAI(false);
         entity.setCollidable(false);
-        entity.setRemoveWhenFarAway(false);
+        SnowImpl.get().adapter().keep(entity);
         if (npc.name() != null) {
             SnowImpl.get().textAdapter().customName(entity, SnowText.of(npc.name()).build());
             entity.setCustomNameVisible(true);

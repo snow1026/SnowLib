@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.core.content.Store;
@@ -8,6 +9,8 @@ import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.text.SnowText;
+import io.github.lumpq.snowlib.util.SnowTime;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -70,7 +73,7 @@ final class Instances implements Listener {
     final Store<Definition> store = new Store<>((name, section) -> parse(section), (id, type) -> prepare(), id -> {});
     private boolean started;
     private final List<Room> rooms = new CopyOnWriteArrayList<>();
-    private int next = (int) (System.currentTimeMillis() / 1000 % (COLUMNS * COLUMNS)); // 지난번 실행에서 쓴 자리와 겹치지 않게 함
+    private int next = (int) (SnowTime.now() / 1000 % (COLUMNS * COLUMNS)); // 지난번 실행에서 쓴 자리와 겹치지 않게 함
     private World world;
 
     Instances(Systems systems) {
@@ -359,7 +362,7 @@ final class Instances implements Listener {
         private final List<LivingEntity> mobs = new CopyOnWriteArrayList<>();
         private final Map<String, Double> progress = new ConcurrentHashMap<>();
         private final Map<String, Object> data = new ConcurrentHashMap<>();
-        private final long started = System.currentTimeMillis();
+        private final long started = SnowTime.now();
         private long staged;
         private Stage stage;
         private int lives;
@@ -395,7 +398,7 @@ final class Instances implements Listener {
 
         private void enter(Stage next) {
             stage = next;
-            staged = System.currentTimeMillis();
+            staged = SnowTime.now();
             progress.clear();
             call(InstanceEvent.Type.STAGE, null);
             if (next.title() != null) for (Player player : players()) SnowText.of(next.title()).title(player, null);
@@ -408,7 +411,7 @@ final class Instances implements Listener {
                     double angle = i * 2.4;
                     double away = i == 0 ? 0 : 0.6 * Math.sqrt(i);
                     Location at = at(spawn.at()[0] + Math.cos(angle) * away, spawn.at()[1], spawn.at()[2] + Math.sin(angle) * away);
-                    if (!at.getBlock().isPassable()) at = at(spawn.at()[0], spawn.at()[1], spawn.at()[2]);
+                    if (!Sight.open(at.getBlock())) at = at(spawn.at()[0], spawn.at()[1], spawn.at()[2]);
                     try {
                         track(EffectTypes.spawn(spawn.mob(), at, (int) spawn.level().eval(null, values)));
                     } catch (IllegalArgumentException e) {
@@ -421,7 +424,7 @@ final class Instances implements Listener {
         void tick() {
             if (finished) return;
             mobs.removeIf(mob -> !mob.isValid());
-            if (definition.limit() > 0 && System.currentTimeMillis() - started >= definition.limit() * 50L) {
+            if (definition.limit() > 0 && SnowTime.now() - started >= definition.limit() * 50L) {
                 finish(false);
                 return;
             }
@@ -450,7 +453,7 @@ final class Instances implements Listener {
         private void advance() {
             if (finished || stage == null || !stage.automatic()) return;
             Map<String, Double> values = Map.of("players", (double) players.size());
-            if (stage.time() > 0 && System.currentTimeMillis() - staged < stage.time() * 50L) return;
+            if (stage.time() > 0 && SnowTime.now() - staged < stage.time() * 50L) return;
             if (stage.clear() && !mobs.isEmpty()) return;
             for (Goal goal : stage.goals()) if (progress.getOrDefault(goal.name(), 0.0) < goal.amount().eval(null, values)) return;
             Stage done = stage;
@@ -477,7 +480,7 @@ final class Instances implements Listener {
                 if (now < need) return goal.text() + " " + Stats.number(now, 0) + "/" + Stats.number(need, 0);
             }
             if (stage.clear() && !mobs.isEmpty()) return "남은 적 " + mobs.size();
-            if (stage.time() > 0) return "버티기 " + Math.max(0, (stage.time() * 50L - (System.currentTimeMillis() - staged)) / 1000) + "초";
+            if (stage.time() > 0) return "버티기 " + Math.max(0, (stage.time() * 50L - (SnowTime.now() - staged)) / 1000) + "초";
             return "";
         }
 
@@ -521,7 +524,7 @@ final class Instances implements Listener {
         public String stage() { return finished || stage == null ? null : stage.name(); }
 
         @Override
-        public Duration elapsed() { return Duration.ofMillis(System.currentTimeMillis() - started); }
+        public Duration elapsed() { return Duration.ofMillis(SnowTime.now() - started); }
 
         @Override
         public int lives() { return lives; }
@@ -535,7 +538,7 @@ final class Instances implements Listener {
         @Override
         public void track(LivingEntity mob) {
             mob.setPersistent(false);
-            mob.setRemoveWhenFarAway(false);
+            SnowImpl.get().adapter().keep(mob);
             mobs.add(mob);
         }
 

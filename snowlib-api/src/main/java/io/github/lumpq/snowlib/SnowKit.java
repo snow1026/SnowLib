@@ -34,6 +34,7 @@ import io.github.lumpq.snowlib.system.Objective;
 import io.github.lumpq.snowlib.system.Stat;
 import io.github.lumpq.snowlib.system.Status;
 import io.github.lumpq.snowlib.system.Track;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.trade.Mailbox;
 import io.github.lumpq.snowlib.trade.Shop;
 import io.github.lumpq.snowlib.util.Cooldowns;
@@ -382,6 +383,15 @@ public record SnowKit(Plugin plugin) {
      * @return builder
      */
     public CustomItem.Builder item(String name) { return CustomItem.builder(plugin, name); }
+
+    /**
+     * 번역 파일을 읽습니다.
+     *
+     * @param standard 기본 언어; 예: {@code ko_kr}
+     * @param more JAR에 함께 넣은 다른 언어
+     * @return 번역
+     */
+    public SnowLang lang(String standard, String... more) { return SnowLang.load(plugin, standard, more); }
 
     /** {@return 클릭 순서로 기술을 쓰는 조합 묶음} */
     public KeyCombo combo() { return KeyCombo.of(plugin); }

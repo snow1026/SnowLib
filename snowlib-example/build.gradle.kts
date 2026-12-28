@@ -2,9 +2,14 @@
 dependencies {
     compileOnly(project(":snowlib-api"))
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
+
+    testImplementation(project(":snowlib-test")) // 서버를 켜지 않고 시험
+    testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
 }
 
 tasks {
+    test { useJUnitPlatform() }
     jar {
         archiveBaseName.set("SnowExample")
         destinationDirectory.set(rootProject.layout.buildDirectory.dir("libs"))

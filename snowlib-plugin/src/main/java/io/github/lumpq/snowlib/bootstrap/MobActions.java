@@ -10,6 +10,7 @@ import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.Ability;
 import io.github.lumpq.snowlib.system.Status;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -48,7 +49,7 @@ final class MobActions {
 
     static void register(Plugin plugin) {
         // mob-damage 피해 [범위]: 범위 안의 플레이어에게 피해
-        mob(plugin, "damage", (mob, call) -> near(mob, call.args().number(1, 4)).forEach(player -> player.damage(call.args().number(0, 1), mob)));
+        mob(plugin, "damage", (mob, call) -> near(mob, call.args().number(1, 4)).forEach(player -> Snow.get().combat().strike(player, call.args().number(0, 1), mob)));
         // mob-push 세기 [범위]: 밀어냄. 음수면 끌어당김
         mob(plugin, "push", (mob, call) -> near(mob, call.args().number(1, 5)).forEach(player -> {
             Vector away = player.getLocation().subtract(mob.getLocation()).toVector().setY(0);
@@ -76,7 +77,7 @@ final class MobActions {
             String name = call.args().text(0, "").toLowerCase(Locale.ROOT);
             for (int i = (int) Math.min(call.args().number(1, 1), 32); i > 0; i--) {
                 Location at = mob.getLocation().add(ThreadLocalRandom.current().nextDouble(-2, 2), 0.2, ThreadLocalRandom.current().nextDouble(-2, 2));
-                if (!at.getBlock().isPassable()) at = mob.getLocation();
+                if (!Sight.open(at.getBlock())) at = mob.getLocation();
                 CustomMob custom = CustomMob.fromId(name);
                 if (CustomMob.all().contains(custom)) {
                     custom.spawn(at);
@@ -127,7 +128,7 @@ final class MobActions {
             Location behind = target.getLocation();
             behind.setPitch(0);
             behind.subtract(behind.getDirection().multiply(1.5));
-            if (!behind.getBlock().isPassable()) behind = target.getLocation();
+            if (!Sight.open(behind.getBlock())) behind = target.getLocation();
             mob.eject(); // 모델이 타고 있으면 순간이동이 실패함. 모델은 다음 갱신 때 다시 태워짐
             SnowScheduler.of(plugin).teleport(mob, behind);
         });

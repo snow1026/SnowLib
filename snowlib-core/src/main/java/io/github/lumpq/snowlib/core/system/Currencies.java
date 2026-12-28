@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.core.system;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.system.Currency;
 import io.github.lumpq.snowlib.system.CurrencyChangeEvent;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -80,7 +81,7 @@ final class Currencies {
 
     private void log(UUID player, String id, Definition currency, double amount, double balance, String reason) {
         if (currency.log()) systems.database().update("INSERT INTO currency_log (time, uuid, currency, amount, balance, reason) VALUES (?, ?, ?, ?, ?, ?)",
-                System.currentTimeMillis(), player.toString(), id, amount, balance, reason == null ? "" : reason.substring(0, Math.min(200, reason.length())));
+                SnowTime.now(), player.toString(), id, amount, balance, reason == null ? "" : reason.substring(0, Math.min(200, reason.length())));
     }
 
     private final class Handle extends BaseEntry implements Currency {

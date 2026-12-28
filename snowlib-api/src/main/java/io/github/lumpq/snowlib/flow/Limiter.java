@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.flow;
 
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
@@ -64,7 +65,7 @@ public final class Limiter {
      * @return 실행했으면 {@code true}
      */
     public boolean throttle(Object key, Runnable action) {
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         last.values().removeIf(at -> now - at >= time.toMillis());
         if (last.putIfAbsent(key, now) != null) return false;
         action.run();

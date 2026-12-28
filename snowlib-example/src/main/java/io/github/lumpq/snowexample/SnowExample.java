@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /** SnowLibrary의 기능을 yml과 Java 양쪽으로 써 보는 모의 플러그인 */
-public final class SnowExample extends JavaPlugin {
+public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클래스를 만들 수 있게 final로 하지 않음
     /** 참조하는 순서와 관계없이 읽을 수 있음 */
     private static final List<String> KINDS = List.of("stats", "gauges", "damage_types", "damage_stages", "statuses", "abilities", "currencies", "tracks", "affixes", "slots", "sets", "items",
             "unlocks", "profiles", "objectives", "groups", "mobs", "instances", "leaderboards", "schedules", "huds", "dialogues");
@@ -32,15 +32,18 @@ public final class SnowExample extends JavaPlugin {
 
     private DataMap<Warp> warps;
     private ExampleTools tools;
+    private ExampleSmart smart;
 
     @Override
     public void onEnable() {
         extend(); // yml이 아래의 효과와 변수를 쓰므로 먼저 등록함
         for (String kind : KINDS) Snow.get().content().define(SnowConfig.of(this, "content/" + kind + ".yml").load(), kind);
+        Snow.get().content().define(SnowConfig.of(this, "content/smart_mobs.yml").load(), "mobs");
         code();
         energy();
         warps = DataMap.of(this, "warps", Warp.class);
         tools = new ExampleTools(this);
+        smart = new ExampleSmart(this);
         events();
         ExampleCommands.register(this);
         getLogger().info("/example 로 시험 메뉴를, /example check 로 자동 점검을 실행하세요.");
@@ -49,6 +52,8 @@ public final class SnowExample extends JavaPlugin {
     DataMap<Warp> warps() { return warps; }
 
     ExampleTools tools() { return tools; }
+
+    ExampleSmart smart() { return smart; }
 
     /** yml에서 쓸 새로운 종류를 추가함 */
     private void extend() {

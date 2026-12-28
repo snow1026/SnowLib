@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.core.util;
 
 import io.github.lumpq.snowlib.util.Cooldowns;
 
+import io.github.lumpq.snowlib.util.SnowTime;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -12,7 +13,7 @@ public final class CooldownsImpl implements Cooldowns {
 
     @Override
     public synchronized boolean tryUse(UUID id, Duration duration) {
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         Long end = until.get(id);
         if (end != null && end > now) return false;
         until.put(id, now + duration.toMillis());
@@ -28,7 +29,7 @@ public final class CooldownsImpl implements Cooldowns {
     public synchronized Duration remaining(UUID id) {
         Long end = until.get(id);
         if (end == null) return Duration.ZERO;
-        long left = end - System.currentTimeMillis();
+        long left = end - SnowTime.now();
         if (left <= 0) {
             until.remove(id); // 지난 항목은 여기서 정리
             return Duration.ZERO;
@@ -44,7 +45,7 @@ public final class CooldownsImpl implements Cooldowns {
     @Override
     public synchronized void set(UUID id, Duration duration) {
         if (duration.isZero() || duration.isNegative()) until.remove(id);
-        else until.put(id, System.currentTimeMillis() + duration.toMillis());
+        else until.put(id, SnowTime.now() + duration.toMillis());
     }
 
     @Override

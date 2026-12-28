@@ -1,0 +1,15 @@
+# 플레이어의 Minecraft 언어가 한국어일 때. 저장하면 바로 적용됨
+language: 한국어
+hello: "<green><name>님, 안녕하세요!"
+sword:
+  name: "<aqua>여행자의 검"
+  lore: ["여러 나라의 말을 아는 검", "이 설명도 언어에 따라 바뀝니다"]
+menu:
+  title: "<dark_aqua>언어 시험"
+  hello: "<yellow>인사 받기"
+  sword: "<yellow>번역된 아이템 받기"
+  switch: "<yellow>언어 바꾸기"
+  switch-lore: "<gray>지금: <white><t:snowexample:language></white> (<locale>)"
+apples: "<yellow>사과 <count>개를 받았습니다"
+switched: "<green>언어: <t:snowexample:language>"
+dog: "<green>동료가 생겼습니다. 적을 때리면 함께 싸웁니다"

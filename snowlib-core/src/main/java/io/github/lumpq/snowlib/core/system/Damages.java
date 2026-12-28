@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.content.CustomMob;
 import io.github.lumpq.snowlib.core.action.Conditions;
@@ -147,8 +148,7 @@ final class Damages implements Listener {
         int immune = victim.getNoDamageTicks();
         victim.setNoDamageTicks(0);
         try {
-            if (damage.attacker() != null) victim.damage(amount, damage.attacker());
-            else victim.damage(amount);
+            SnowImpl.get().adapter().strike(victim, amount, damage.attacker());
         } finally {
             if (before == null) current.remove();
             else current.set(before);

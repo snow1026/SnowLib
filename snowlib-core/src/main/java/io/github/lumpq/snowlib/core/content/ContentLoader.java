@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.content.Furniture;
 import io.github.lumpq.snowlib.content.ItemTrigger;
 import io.github.lumpq.snowlib.core.action.ActionScript;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
+import io.github.lumpq.snowlib.core.util.Suggest;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
@@ -197,7 +198,7 @@ final class ContentLoader {
         if (text == null) return def;
         for (E value : type.getEnumConstants()) if (value.name().equalsIgnoreCase(text.replace('-', '_'))) return value;
         throw new IllegalArgumentException(key + "은(는) " + String.join(", ", Arrays.stream(type.getEnumConstants())
-                .map(value -> value.name().toLowerCase(Locale.ROOT)).toList()) + " 중에서 고르세요: " + text);
+                .map(value -> value.name().toLowerCase(Locale.ROOT)).toList()) + " 중에서 고르세요." + Suggest.hint(text, Arrays.stream(type.getEnumConstants()).map(value -> value.name().toLowerCase(Locale.ROOT)).toList()) + ": " + text);
     }
 
     private static String required(ConfigurationSection s, String key) {

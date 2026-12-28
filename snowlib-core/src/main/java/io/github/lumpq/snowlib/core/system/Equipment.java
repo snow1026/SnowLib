@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.gui.GuiClick;
@@ -74,7 +75,7 @@ final class Equipment implements Listener {
                 String name = slot.name().toLowerCase(Locale.ROOT).replace("_", "");
                 List<String> wanted = systems.traits().equip(item);
                 // 따로 정하지 않은 아이템은 갑옷이면 입었을 때, 아니면 주 손에 들었을 때만 적용
-                if (wanted == null ? slot == EquipmentSlot.HAND ? item.getType().getEquipmentSlot() == EquipmentSlot.HAND : slot != EquipmentSlot.OFF_HAND : wanted.contains(name)) result.put(name, item);
+                if (wanted == null ? slot == EquipmentSlot.HAND ? SnowImpl.get().adapter().slot(item.getType()) == EquipmentSlot.HAND : slot != EquipmentSlot.OFF_HAND : wanted.contains(name)) result.put(name, item);
             }
         }
         if (entity instanceof Player player) {

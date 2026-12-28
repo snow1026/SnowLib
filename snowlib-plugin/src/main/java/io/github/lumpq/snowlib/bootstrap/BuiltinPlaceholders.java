@@ -5,7 +5,9 @@ import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Variables;
 import io.github.lumpq.snowlib.pack.FontTexture;
+import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.Bukkit;
 import org.bukkit.attribute.AttributeInstance;
@@ -24,6 +26,9 @@ final class BuiltinPlaceholders {
 
     static void register(Plugin plugin) {
         SnowRegistry.registerPlaceholder(plugin, "player", (sender, args) -> sender == null ? "" : sender.getName());
+        // <t:글 이름>: 보는 사람의 언어로. 보통은 SnowText가 먼저 바꾸고, 다른 치환자의 값에 들어 있던 것만 여기서 처리함
+        SnowRegistry.placeholders().registerRaw(plugin, "t", (sender, args) -> args.isEmpty() ? "" : SnowImpl.get().languages().resolve(sender, args));
+        SnowRegistry.registerPlaceholder(plugin, "locale", (sender, args) -> SnowLang.localeOf(sender));
         SnowRegistry.registerPlaceholder(plugin, "uuid", (sender, args) -> sender instanceof Player p ? p.getUniqueId().toString() : "");
         SnowRegistry.registerPlaceholder(plugin, "world", (sender, args) -> sender instanceof Player p ? p.getWorld().getName() : "");
         SnowRegistry.registerPlaceholder(plugin, "x", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getLocation().getBlockX()) : "");

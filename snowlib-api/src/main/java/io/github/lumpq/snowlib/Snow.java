@@ -1,5 +1,6 @@
 package io.github.lumpq.snowlib;
 
+import io.github.lumpq.snowlib.ai.SnowBrains;
 import io.github.lumpq.snowlib.combat.SnowCombat;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
@@ -17,9 +18,11 @@ import io.github.lumpq.snowlib.pack.SnowPack;
 import io.github.lumpq.snowlib.registry.*;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.system.SnowSystems;
+import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.util.Cooldowns;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -28,6 +31,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -251,6 +255,39 @@ public interface Snow {
      * @return 전투 서비스
      */
     SnowCombat combat();
+
+    /**
+     * 몹의 행동 규칙을 관리하는 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.ai.MobBrain}을 사용하세요.
+     *
+     * @return 행동 서비스
+     */
+    SnowBrains brains();
+
+    /**
+     * 번역 파일을 읽습니다. 보통 {@link io.github.lumpq.snowlib.text.SnowLang#load(Plugin, String, String...)}를 사용하세요.
+     *
+     * @param plugin 플러그인
+     * @param standard 기본 언어
+     * @param more JAR에 함께 넣은 다른 언어
+     * @return 번역
+     */
+    SnowLang lang(Plugin plugin, String standard, List<String> more);
+
+    /**
+     * 보는 사람의 언어를 구합니다.
+     *
+     * @param viewer 볼 사람
+     * @return {@code ko_kr} 형식의 언어
+     */
+    String localeOf(CommandSender viewer);
+
+    /**
+     * 클라이언트 설정 대신 쓸 언어를 정합니다.
+     *
+     * @param player 플레이어
+     * @param locale 언어; {@code null}이면 클라이언트 설정을 따름
+     */
+    void locale(Player player, String locale);
 
     /**
      * 플레이어에게 글을 입력받습니다. 보통 {@link SnowInput#ask(Player)}를 사용하세요.

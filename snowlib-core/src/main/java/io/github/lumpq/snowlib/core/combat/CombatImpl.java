@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.combat.SnowCombat;
 import io.github.lumpq.snowlib.combat.Threat;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
@@ -50,7 +51,7 @@ public final class CombatImpl implements SnowCombat, Listener {
             this.until = until;
         }
 
-        boolean over() { return until <= System.currentTimeMillis() || value == 0; }
+        boolean over() { return until <= SnowTime.now() || value == 0; }
     }
 
     private record ModifierKey(Modifier modifier, String key) {}
@@ -69,7 +70,7 @@ public final class CombatImpl implements SnowCombat, Listener {
         volatile UUID attacker;
         volatile Aggro threat;
         volatile boolean held; // 라이브러리가 몹의 생각을 멈춤
-        volatile long touched = System.currentTimeMillis();
+        volatile long touched = SnowTime.now();
 
         Body(LivingEntity entity) {
             this.entity = entity;
@@ -91,7 +92,7 @@ public final class CombatImpl implements SnowCombat, Listener {
     public void start() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         SnowScheduler.of(plugin).global().runTimer(1200, 1200, task -> {
-            long now = System.currentTimeMillis();
+            long now = SnowTime.now();
             bodies.values().removeIf(body -> body.idle(now) || !(body.entity instanceof Player) && !body.held && body.entity.isDead());
         });
     }
@@ -109,7 +110,7 @@ public final class CombatImpl implements SnowCombat, Listener {
 
     private Body body(LivingEntity entity) {
         Body body = bodies.compute(entity.getUniqueId(), (id, old) -> old != null && old.entity == entity ? old : new Body(entity)); // 다시 접속하면 새로 시작
-        body.touched = System.currentTimeMillis();
+        body.touched = SnowTime.now();
         return body;
     }
 
@@ -119,7 +120,10 @@ public final class CombatImpl implements SnowCombat, Listener {
         return body == null || body.entity != entity ? null : body;
     }
 
-    private static long until(Duration time) { return System.currentTimeMillis() + (time.compareTo(LONG) > 0 ? LONG : time).toMillis(); }
+    private static long until(Duration time) { return SnowTime.now() + (time.compareTo(LONG) > 0 ? LONG : time).toMillis(); }
+
+    @Override
+    public void strike(LivingEntity target, double amount, Entity source) { SnowImpl.get().adapter().strike(target, amount, source); }
 
     // ---- 행동 막기 ----
     @Override
@@ -134,7 +138,7 @@ public final class CombatImpl implements SnowCombat, Listener {
         if (control.prevents("move") && target instanceof Mob mob) {
             // 이미 생각이 꺼진 몹(장식용)은 풀릴 때 켜지 않게 그대로 둠
             if (!body.held && mob.isAware()) {
-                mob.setAware(false);
+                SnowImpl.get().adapter().freeze(mob);
                 body.held = true;
             }
             if (body.held) wake(mob, body);
@@ -173,7 +177,7 @@ public final class CombatImpl implements SnowCombat, Listener {
         Body body = peek(target);
         Long end = body == null ? null : body.controls.get(control);
         if (end == null) return Duration.ZERO;
-        long left = end - System.currentTimeMillis();
+        long left = end - SnowTime.now();
         if (left > 0) return Duration.ofMillis(left);
         body.controls.remove(control, end);
         return Duration.ZERO;
@@ -240,14 +244,14 @@ public final class CombatImpl implements SnowCombat, Listener {
     @Override
     public boolean isProtected(LivingEntity target) {
         Body body = peek(target);
-        return body != null && body.protectedUntil > System.currentTimeMillis();
+        return body != null && body.protectedUntil > SnowTime.now();
     }
 
     // ---- 기록 ----
     @Override
     public Duration sinceFight(LivingEntity entity) {
         Body body = peek(entity);
-        return body == null || body.foughtAt == 0 ? LONG : Duration.ofMillis(Math.max(0, System.currentTimeMillis() - body.foughtAt));
+        return body == null || body.foughtAt == 0 ? LONG : Duration.ofMillis(Math.max(0, SnowTime.now() - body.foughtAt));
     }
 
     @Override
@@ -261,7 +265,7 @@ public final class CombatImpl implements SnowCombat, Listener {
     @Override
     public int combo(LivingEntity attacker, Duration window) {
         Body body = peek(attacker);
-        return body == null || System.currentTimeMillis() - body.hitAt > window.toMillis() ? 0 : body.hits;
+        return body == null || SnowTime.now() - body.hitAt > window.toMillis() ? 0 : body.hits;
     }
 
     @Override
@@ -333,7 +337,7 @@ public final class CombatImpl implements SnowCombat, Listener {
 
         @Override
         public LivingEntity top() {
-            if (taunter != null && taunted > System.currentTimeMillis()) {
+            if (taunter != null && taunted > SnowTime.now()) {
                 LivingEntity target = living(taunter);
                 if (reachable(target)) return target;
             }
@@ -359,7 +363,7 @@ public final class CombatImpl implements SnowCombat, Listener {
 
         /** 몹이 스스로 고르려는 대상 대신 노려야 할 대상. 바꿀 것이 없으면 null */
         LivingEntity instead(LivingEntity wanted) {
-            if (!managed && taunted <= System.currentTimeMillis()) return null;
+            if (!managed && taunted <= SnowTime.now()) return null;
             LivingEntity target = top();
             return target == wanted ? null : target;
         }
@@ -412,7 +416,7 @@ public final class CombatImpl implements SnowCombat, Listener {
         Body body = peek(victim);
         if (body != null && damage > 0) release(victim, Control.SLEEP);
         if (attacker == null || attacker == victim || victim instanceof org.bukkit.entity.ArmorStand) return;
-        long now = System.currentTimeMillis();
+        long now = SnowTime.now();
         Body mine = body(victim);
         mine.foughtAt = now;
         mine.attacker = attacker.getUniqueId();

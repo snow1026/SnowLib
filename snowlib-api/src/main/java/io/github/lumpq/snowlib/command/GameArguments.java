@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.command;
 
 import io.github.lumpq.snowlib.Snow;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Biome;
@@ -238,9 +239,9 @@ public final class GameArguments {
 
     // 키 입력마다 전체 조회하지 않도록 30초 캐시
     private static synchronized List<String> offlineNames() {
-        if (System.currentTimeMillis() > offlineExpires) {
+        if (SnowTime.now() > offlineExpires) {
             offlineNames = Arrays.stream(Bukkit.getOfflinePlayers()).map(OfflinePlayer::getName).filter(Objects::nonNull).toList();
-            offlineExpires = System.currentTimeMillis() + 30_000;
+            offlineExpires = SnowTime.now() + 30_000;
         }
         return offlineNames;
     }

@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.flow;
 import io.github.lumpq.snowlib.event.SnowEvents;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
+import io.github.lumpq.snowlib.util.SnowTime;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
@@ -91,7 +92,7 @@ public final class MatchQueue {
      */
     public synchronized boolean join(Collection<Player> players) {
         if (players.isEmpty() || players.size() > size || players.stream().anyMatch(this::waiting)) return false;
-        waiting.add(new Party(List.copyOf(players), rating == null ? 0 : players.stream().mapToDouble(rating).average().orElse(0), System.currentTimeMillis()));
+        waiting.add(new Party(List.copyOf(players), rating == null ? 0 : players.stream().mapToDouble(rating).average().orElse(0), SnowTime.now()));
         return true;
     }
 
@@ -121,7 +122,7 @@ public final class MatchQueue {
      * @return 기다린 시간; 기다리지 않으면 0
      */
     public synchronized Duration elapsed(Player player) {
-        return waiting.stream().filter(party -> party.players().contains(player)).findFirst().map(party -> Duration.ofMillis(System.currentTimeMillis() - party.joined())).orElse(Duration.ZERO);
+        return waiting.stream().filter(party -> party.players().contains(player)).findFirst().map(party -> Duration.ofMillis(SnowTime.now() - party.joined())).orElse(Duration.ZERO);
     }
 
     private void tick() {
@@ -135,7 +136,7 @@ public final class MatchQueue {
     /** 오래 기다린 파티부터 기준으로 삼아 팀을 채워 봄 */
     private synchronized List<List<Player>> search() {
         for (Party anchor : List.copyOf(waiting)) {
-            double allowed = rating == null ? Double.MAX_VALUE : gap + widen * (System.currentTimeMillis() - anchor.joined()) / 1000.0;
+            double allowed = rating == null ? Double.MAX_VALUE : gap + widen * (SnowTime.now() - anchor.joined()) / 1000.0;
             List<Party> candidates = new ArrayList<>(waiting.stream().filter(party -> party != anchor && Math.abs(party.rating() - anchor.rating()) <= allowed)
                     .sorted(Comparator.comparingInt((Party party) -> -party.players().size()).thenComparingLong(Party::joined)).toList());
             candidates.addFirst(anchor);

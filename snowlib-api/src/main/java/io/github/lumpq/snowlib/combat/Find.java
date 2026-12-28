@@ -1,7 +1,7 @@
 package io.github.lumpq.snowlib.combat;
 
 import io.github.lumpq.snowlib.content.Npc;
-import org.bukkit.FluidCollisionMode;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -122,7 +122,7 @@ public final class Find {
      */
     public Find looking(double range) {
         Location eye = eye();
-        RayTraceResult wall = world().rayTraceBlocks(eye, eye.getDirection(), Math.max(0.1, range), FluidCollisionMode.NEVER, true);
+        RayTraceResult wall = Sight.ray(eye, eye.getDirection(), Math.max(0.1, range));
         return line(wall == null ? range : wall.getHitPosition().distance(eye.toVector()), 0.6).nearest().limit(1);
     }
 
@@ -228,9 +228,9 @@ public final class Find {
      */
     public Find visible() {
         return where(entity -> {
-            if (self != null) return entity == self || self.hasLineOfSight(entity);
+            if (self != null) return entity == self || Sight.clear(self, entity);
             Vector to = entity.getEyeLocation().toVector().subtract(center.toVector());
-            return to.lengthSquared() < 1e-6 || world().rayTraceBlocks(center, to, to.length(), FluidCollisionMode.NEVER, true) == null;
+            return to.lengthSquared() < 1e-6 || Sight.ray(center, to, to.length()) == null;
         });
     }
 
@@ -367,7 +367,7 @@ public final class Find {
      * @return 블록; 없으면 {@code null}
      */
     public static Block block(LivingEntity entity, double range) {
-        RayTraceResult hit = entity.getWorld().rayTraceBlocks(entity.getEyeLocation(), entity.getEyeLocation().getDirection(), range, FluidCollisionMode.NEVER, true);
+        RayTraceResult hit = Sight.ray(entity.getEyeLocation(), entity.getEyeLocation().getDirection(), range);
         return hit == null ? null : hit.getHitBlock();
     }
 
@@ -381,11 +381,11 @@ public final class Find {
     public static Location ground(LivingEntity entity, double range) {
         Location eye = entity.getEyeLocation();
         World world = entity.getWorld();
-        RayTraceResult hit = world.rayTraceBlocks(eye, eye.getDirection(), Math.max(0.1, range), FluidCollisionMode.NEVER, true);
+        RayTraceResult hit = Sight.ray(eye, eye.getDirection(), Math.max(0.1, range));
         Location at = hit != null ? hit.getHitPosition().toLocation(world) : eye.clone().add(eye.getDirection().multiply(range));
         // 벽의 옆면을 보면 벽 밖으로 조금 물러난 뒤 내려감
         if (hit != null && hit.getHitBlockFace() != null) at.add(hit.getHitBlockFace().getDirection().multiply(0.1));
-        RayTraceResult floor = world.rayTraceBlocks(at, new Vector(0, -1, 0), 64, FluidCollisionMode.NEVER, true);
+        RayTraceResult floor = Sight.ray(at, new Vector(0, -1, 0), 64);
         Location result = floor != null ? floor.getHitPosition().toLocation(world) : at;
         result.setYaw(eye.getYaw());
         return result;

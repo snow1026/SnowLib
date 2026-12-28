@@ -3,7 +3,7 @@ package io.github.lumpq.snowlib.combat;
 import io.github.lumpq.snowlib.fx.Brush;
 import io.github.lumpq.snowlib.fx.Prop;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
-import org.bukkit.FluidCollisionMode;
+import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -374,7 +374,7 @@ public final class Shot {
             if (rest < 1e-3) over = true;
             for (int guard = 0; rest > 1e-3 && !over && guard < 8; guard++) {
                 Vector way = velocity.clone().normalize();
-                RayTraceResult wall = ghost ? null : world.rayTraceBlocks(at, way, rest, FluidCollisionMode.NEVER, true);
+                RayTraceResult wall = ghost ? null : Sight.ray(at, way, rest);
                 double reach = wall == null ? rest : wall.getHitPosition().distance(at.toVector());
                 touch(way, reach);
                 if (over) break;

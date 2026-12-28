@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.github.snow1026:snowlib-api:1.2.0")
+    compileOnly("io.github.snow1026:snowlib-api:1.3.0")
     compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT") // 지원할 가장 낮은 버전
 }
 ```
@@ -110,7 +110,7 @@ kit.ability("fire_slash").name("<gold>화염 베기")
 Ability.fromId("fire_slash").cast(player);
 ```
 
-같은 기술을 yml로 적으면 서버를 끄지 않고 `/snowlib reload`로 고칠 수 있습니다.
+같은 기술을 yml로 적으면 서버를 끄지 않고 고칠 수 있습니다. 저장하면 바로 적용됩니다.
 
 ```yaml
 # plugins/SnowLibrary/content/abilities/fire.yml
@@ -155,6 +155,25 @@ Pity legendary = Pity.of(0.6).rising(74, 6).guaranteed(90);
 if (legendary.roll(player.getUniqueId())) SnowPlayer.of(player).give("myplugin:excalibur", 1);
 ```
 
+### 똑똑한 몹
+
+```yaml
+guard:
+  type: zombie
+  brain: {patrol: 8, detect: 16, angle: 140, chase: 1.2, attack: {damage: 4, every: 1s}, help: 12, leash: 28, flee: 20}
+```
+
+순찰하다가 보이면 쫓고, 놓치면 찾아보고, 다치면 도망칩니다. 저장하면 이미 서 있는 몹에도 바로 적용됩니다. 잘못 적으면 몇 번째 줄인지와 고치는 방법을 알려 줍니다.
+
+### 서버 없이 시험하기
+
+```java
+Zombie zombie = test.spawn(Zombie.class, 0, 5);
+Ability.fromId("fire_slash").cast(player);
+test.pass(Duration.ofSeconds(1));       // 기다리지 않고 1초를 보냄
+assertTrue(zombie.getHealth() < 20);
+```
+
 ### 새 아이템, 몹, HUD
 
 PNG와 yml을 `plugins/SnowLibrary/pack`에 넣으면 서버가 리소스팩을 만들어 접속한 플레이어에게 보냅니다. `/snowlib pack example`로 예시 팩을, `/snowlib hud create my`로 체력 바 HUD를 만들어 보세요.
@@ -164,13 +183,15 @@ PNG와 yml을 `plugins/SnowLibrary/pack`에 넣으면 서버가 리소스팩을 
 | 문서 | 내용 |
 | --- | --- |
 | [전투와 스킬](docs/combat.md) | 대상 찾기, 피해, 기절과 보호막, 투사체, 장판, 예고 공격, 보스전, 웨이브, 적대감, 클릭 조합 |
+| [몹의 행동](docs/ai.md) | 순찰, 발견, 추격, 수색, 도망, 동료, 직접 만든 행동 |
 | [도구 모음](docs/toolkit.md) | `SnowKit`, 파티클과 화면 연출, 확률과 성장, 상태 머신, 카운트다운, 블록 편집, 길 찾기, 상점, 거래, 우편 |
 | [게임 구성 요소](docs/systems.md) | 능력치, 마나, 상태, 기술, 레벨, 해금, 직업, 재화, 장비, 퀘스트, 파티와 길드, 던전, 순위표 |
-| [기본 도구](docs/basics.md) | 텍스트, 명령어, 설정, 아이템, GUI, 입력, 데이터 저장, 레지스트리, 이벤트, 스케줄러, 쿨다운, Kotlin DSL |
+| [기본 도구](docs/basics.md) | 텍스트, 여러 언어, 명령어, 설정, 아이템, GUI, 입력, 데이터 저장, 레지스트리, 이벤트, 스케줄러, 쿨다운, Kotlin DSL |
 | [커스텀 콘텐츠와 월드](docs/content.md) | 커스텀 아이템, 제작법, 가구, 몹, 드롭 테이블, 광석, 구역, NPC와 대화, 액션 조건 |
 | [리소스팩](docs/pack.md) | 아이템·블록·갑옷·몹 모델, 새 블록, 글리프, 소리, 언어, 셰이더, 팩 병합과 배포 |
 | [홀로그램, HUD, 컷신](docs/display.md) | 플레이어별 홀로그램, 사이드바와 이미지 HUD, 시점이 움직이는 장면 |
-| [서버 관리](docs/admin.md) | `/snowlib` 명령어, 기능 점검, 새 버전 알림, 웹 편집기 |
+| [서버 없이 시험하기](docs/testing.md) | JUnit으로 기술, 피해, GUI, 몹의 행동 확인 |
+| [서버 관리](docs/admin.md) | `/snowlib` 명령어, 자동 리로드, 기능 점검, 새 버전 알림, 웹 편집기 |
 | [개발](docs/development.md) | 모듈 구조, 테스트 서버, 배포, 새 Minecraft 버전 추가 |
 
 모든 기능을 쓰는 [모의 플러그인](snowlib-example/src/main/java/io/github/lumpq/snowexample)도 있습니다. 항목을 정의하지 않고 만드는 예는 [ExampleTools.java](snowlib-example/src/main/java/io/github/lumpq/snowexample/ExampleTools.java)를 보세요.
@@ -206,6 +227,7 @@ PNG와 yml을 `plugins/SnowLibrary/pack`에 넣으면 서버가 리소스팩을 
 | `SnowInput`, `SnowForm`의 Dialog 화면 | Paper·Folia 1.21.7 이상 | 모루 또는 채팅으로 입력 |
 | 대화의 Dialog 화면 | Paper·Folia 1.21.7 이상 | 상자 창으로 표시 |
 | 플레이어 모습의 NPC | 1.21.9 이상 | 주민으로 표시 |
+| 몹의 행동(`brain`) | Paper·Folia는 서버의 길찾기 | Spigot은 직접 길을 찾아 이동 |
 | 사이드바 HUD | Paper·Spigot | Folia는 스코어보드를 지원하지 않아 표시하지 않음 |
 | click·hover·gradient·font·lang 등 MiniMessage 효과 | Paper·Folia | 효과를 제거하고 텍스트만 출력 |
 
@@ -225,6 +247,6 @@ JDK 25와 JDK 21이 필요합니다. 첫 빌드는 Paper 개발 번들을 내려
 ./gradlew build                 # Windows PowerShell은 .\gradlew.bat build
 ```
 
-`build/libs/SnowLibrary-1.2.0.jar`가 서버에 설치하는 파일입니다. 자세한 내용은 [개발 문서](docs/development.md)를 참고하세요.
+`build/libs/SnowLibrary-1.3.0.jar`가 서버에 설치하는 파일입니다. 자세한 내용은 [개발 문서](docs/development.md)를 참고하세요.
 
 문제는 [이슈](https://github.com/snow1026/SnowLib/issues)로 알려 주세요. `/snowlib debug`의 결과를 함께 적어 주시면 빨리 찾을 수 있습니다. 라이선스는 [Apache License 2.0](LICENSE)입니다.
