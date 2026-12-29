@@ -282,7 +282,7 @@ PluginPack.builder(this)
 | `pack.delivery` 설정 | 기본값 | 의미 |
 | --- | --- | --- |
 | `enabled` | `true` | 자동 배포와 HTTP 서버 사용 여부 |
-| `mode` | `http` | `external`이면 HTTP 서버 대신 `url`의 파일을 사용 |
+| `mode` | `http` | `game`이면 게임 포트로 팩도 함께 보내 **다른 포트를 열지 않아도 됩니다**(Paper, Folia). `external`이면 HTTP 서버 대신 `url`의 파일을 사용 |
 | `bind`, `port` | `0.0.0.0`, `8163` | HTTP 서버 주소. **방화벽과 공유기에서 이 포트를 열어야 합니다** |
 | `public-url` | 비어 있음 | 플레이어가 접속할 주소(예: `http://pack.example.com:8163`) |
 | `url` | 비어 있음 | `external` 방식에서 zip을 올려 둔 주소 |
@@ -290,7 +290,7 @@ PluginPack.builder(this)
 | `prompt` | 안내 문구 | 적용 여부를 묻는 화면의 문구 |
 | `resend-on-build` | `true` | 내용이 바뀌면 접속 중인 플레이어에게도 다시 보냄 |
 
-`public-url`을 비우면 플레이어가 서버에 접속할 때 쓴 주소를 사용합니다. Spigot이거나 Velocity·BungeeCord 같은 프록시를 쓰면 직접 적으세요. HTTP 서버는 완성된 팩 파일만 제공합니다.
+`public-url`을 비우면 플레이어가 서버에 접속할 때 쓴 주소를 사용합니다. Spigot이거나 Velocity·BungeeCord 같은 프록시를 쓰면 직접 적으세요. 프록시는 게임 접속만 넘겨주므로 `game` 방식 대신 `http`를 쓰세요. HTTP 서버는 완성된 팩 파일만 제공합니다.
 
 `external` 방식에서는 `output`의 zip을 직접 올려야 합니다. 다시 빌드해 내용이 바뀌면 zip도 다시 올려야 하며, 다르면 클라이언트가 적용을 거부합니다.
 

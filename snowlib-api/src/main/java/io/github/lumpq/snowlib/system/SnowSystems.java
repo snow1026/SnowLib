@@ -148,6 +148,24 @@ public interface SnowSystems {
     void refresh(org.bukkit.entity.LivingEntity entity);
 
     /**
+     * 플레이어의 능력치 증감, 재화, 성장, 목표, 펫처럼 저장되는 값을 글로 담습니다. 한 계정에 캐릭터가 여럿일 때 캐릭터마다 따로 저장하는 데 씁니다.
+     * 지금 걸린 상태이상은 담지 않습니다.
+     *
+     * @param player 접속 중인 플레이어
+     * @return {@link #importState}로 되돌릴 수 있는 글
+     */
+    String exportState(Player player);
+
+    /**
+     * {@link #exportState}로 담은 값으로 모두 바꿉니다. 지금 값은 사라집니다.
+     *
+     * @param player 접속 중인 플레이어
+     * @param state 담은 글; {@code null}이면 처음 온 플레이어와 같은 값
+     * @throws IllegalArgumentException 글이 잘못된 경우. 이때 값은 바뀌지 않습니다.
+     */
+    void importState(Player player, String state);
+
+    /**
      * 피해 단계를 계산하고 피해를 줍니다. {@link Damage#deal}과 같습니다.
      *
      * @param damage 대상을 정한 피해

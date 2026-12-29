@@ -68,6 +68,21 @@ public class PaperAdapter implements PlatformAdapter {
     }
 
     @Override
+    public int virtualPort(Player player) {
+        InetSocketAddress address = player.getVirtualHost();
+        return address == null || address.getPort() <= 0 ? Bukkit.getPort() : address.getPort();
+    }
+
+    @Override
+    public boolean serveOnGamePort(java.util.function.Function<String, byte[]> files) {
+        try {
+            return GamePort.serve(files);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return false;
+        }
+    }
+
+    @Override
     public CommandMap commandMap() {
         return Bukkit.getCommandMap();
     }

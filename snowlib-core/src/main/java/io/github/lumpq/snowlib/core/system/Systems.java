@@ -474,6 +474,31 @@ public final class Systems implements SnowSystems, Listener {
         if (body != null) body.collectedAt = 0;
     }
 
+    @Override
+    public String exportState(Player player) {
+        EntityState copy = new EntityState();
+        copy.replace(state(player));
+        copy.clean();
+        return new com.google.gson.Gson().toJson(copy);
+    }
+
+    @Override
+    public void importState(Player player, String state) {
+        EntityState loaded;
+        try {
+            loaded = state == null ? new EntityState() : new com.google.gson.Gson().fromJson(state, EntityState.class);
+        } catch (com.google.gson.JsonParseException e) {
+            throw new IllegalArgumentException("플레이어의 값을 읽을 수 없습니다.", e);
+        }
+        if (loaded == null) throw new IllegalArgumentException("플레이어의 값이 비어 있습니다.");
+        Body body = body(player);
+        body.state.replace(loaded);
+        profiles.join(player);
+        objectives.join(player);
+        refresh(player);
+        stats.join(body);
+    }
+
     Collected collect(Body body) {
         long now = SnowTime.now();
         if (body.collecting || now - body.collectedAt < REFRESH || !SnowScheduler.of(plugin).isOwned(body.entity)) return body.collected;

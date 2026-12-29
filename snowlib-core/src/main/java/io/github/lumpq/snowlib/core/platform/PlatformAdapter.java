@@ -27,6 +27,17 @@ public interface PlatformAdapter {
     /** 플레이어가 접속할 때 입력한 서버 주소. 플랫폼이 알려 주지 않으면 null */
     default String virtualHost(Player player) { return null; }
 
+    /** 플레이어가 접속할 때 쓴 포트. 플랫폼이 알려 주지 않으면 서버의 포트 */
+    default int virtualPort(Player player) { return org.bukkit.Bukkit.getPort(); }
+
+    /**
+     * 게임 포트로 들어온 HTTP 요청에 파일을 돌려줌
+     *
+     * @param files 요청한 경로의 파일; 없으면 null을 돌려줌. null을 넣으면 그만둠
+     * @return 이 서버에서 쓸 수 있는지 여부
+     */
+    default boolean serveOnGamePort(java.util.function.Function<String, byte[]> files) { return false; }
+
     /** 여러 값을 한 화면에서 입력받는 방법. 서버가 지원하지 않으면 null */
     default FormBridge forms() { return null; }
 

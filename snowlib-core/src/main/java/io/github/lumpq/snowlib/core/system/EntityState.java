@@ -60,6 +60,27 @@ final class EntityState {
     volatile List<SavedStatus> statuses = new ArrayList<>();
     volatile String origin; // 인스턴스에 들어가기 전 위치
 
+    /** 상태이상과 돌아갈 위치를 뺀 모든 값을 다른 것으로 바꿈. 예전 파일이면 빠진 값이 있을 수 있음 */
+    void replace(EntityState other) {
+        swap(gauges, other.gauges);
+        swap(balances, other.balances);
+        swap(tracks, other.tracks);
+        swap(unlocks, other.unlocks);
+        swap(profiles, other.profiles);
+        swap(abilities, other.abilities);
+        swap(bar, other.bar);
+        swap(objectives, other.objectives);
+        swap(modifiers, other.modifiers);
+        swap(equipment, other.equipment);
+        swap(cooldowns, other.cooldowns);
+        swap(pets, other.pets);
+    }
+
+    private static <V> void swap(ConcurrentHashMap<String, V> to, ConcurrentHashMap<String, V> from) {
+        to.clear();
+        if (from != null) to.putAll(from);
+    }
+
     /** 지나간 대기시간과 끝난 증감을 버림 */
     void clean() {
         long now = SnowTime.now();

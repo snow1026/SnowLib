@@ -137,7 +137,7 @@ public final class SnowPackImpl implements SnowPack {
                 .defaults("pack.merge.priority", List.of("snowlib", "plugin:*", "folder:*"),
                         "위에 있을수록 우선. snowlib, plugin:플러그인이름, folder:파일이름.zip, *는 나머지 전체")
                 .defaults("pack.delivery.enabled", true, "접속한 플레이어에게 자동으로 보낼지 여부")
-                .defaults("pack.delivery.mode", "http", "http: 이 서버가 직접 제공, external: 아래 url의 파일을 사용")
+                .defaults("pack.delivery.mode", "http", "http: 이 서버가 아래 port로 직접 제공, game: 게임 포트로 함께 제공(Paper, Folia. 다른 포트를 열지 않아도 됨), external: 아래 url의 파일을 사용")
                 .defaults("pack.delivery.bind", "0.0.0.0")
                 .defaults("pack.delivery.port", 8163, "http 방식에서 사용할 포트. 방화벽과 공유기에서 열어야 함")
                 .defaults("pack.delivery.public-url", "",

@@ -38,17 +38,18 @@ public final class PackDelivery implements Listener {
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("snowlib:pack".getBytes(StandardCharsets.UTF_8));
     private static final Pattern HOST = Pattern.compile("[A-Za-z0-9._-]+|[0-9A-Fa-f:.]+");
 
-    private record Settings(boolean enabled, boolean http, String bind, int port, String base, String url,
+    private record Settings(boolean enabled, boolean http, boolean game, String bind, int port, String base, String url,
                             boolean required, String prompt, boolean resend) {}
 
     private final Plugin plugin;
     private final Map<String, byte[]> served = new LinkedHashMap<>();
     private final AtomicBoolean failureLogged = new AtomicBoolean();
     private final Set<UUID> applied = ConcurrentHashMap.newKeySet(); // 최신 팩까지 적용한 플레이어
-    private volatile Settings settings = new Settings(false, false, "", 0, "", "", false, "", false);
+    private volatile Settings settings = new Settings(false, false, false, "", 0, "", "", false, "", false);
     private volatile String sha1;
     private HttpServer server;
     private ExecutorService workers;
+    private boolean gamePort; // HTTP 서버 대신 게임 포트로 보내는 중
     private String serverError;
 
     PackDelivery(Plugin plugin) {
@@ -61,6 +62,7 @@ public final class PackDelivery implements Listener {
         settings = new Settings(
                 packEnabled && config.getBoolean("pack.delivery.enabled", true),
                 !config.getString("pack.delivery.mode", "http").equalsIgnoreCase("external"),
+                config.getString("pack.delivery.mode", "http").equalsIgnoreCase("game"),
                 config.getString("pack.delivery.bind", "0.0.0.0"),
                 config.getInt("pack.delivery.port", 8163),
                 config.getString("pack.delivery.public-url", "").trim().replaceFirst("/+$", ""),
@@ -68,7 +70,7 @@ public final class PackDelivery implements Listener {
                 config.getBoolean("pack.delivery.required", false),
                 config.getString("pack.delivery.prompt", ""),
                 config.getBoolean("pack.delivery.resend-on-build", true));
-        boolean moved = !old.bind().equals(settings.bind()) || old.port() != settings.port();
+        boolean moved = !old.bind().equals(settings.bind()) || old.port() != settings.port() || old.game() != settings.game();
         if (moved || !settings.enabled() || !settings.http()) stop();
         if (sha1 != null) start();
     }
@@ -122,7 +124,7 @@ public final class PackDelivery implements Listener {
             return isHttp(now.url()) ? null : "config.yml의 pack.delivery.url에 zip을 올린 http(s) 주소를 적으세요.";
         }
         if (!now.enabled()) return "config.yml에서 pack.delivery.enabled가 꺼져 있습니다.";
-        if (server == null) return "HTTP 서버를 열지 못했습니다: " + serverError;
+        if (!open()) return "HTTP 서버를 열지 못했습니다: " + serverError;
         if (!now.base().isEmpty()) return isHttp(now.base()) ? null : "pack.delivery.public-url은 http:// 또는 https://로 시작해야 합니다.";
         return player == null || host(player) != null ? null : "플레이어가 접속할 주소를 알 수 없습니다. config.yml의 pack.delivery.public-url을 설정하세요.";
     }
@@ -133,10 +135,11 @@ public final class PackDelivery implements Listener {
         String hash = sha1;
         if (hash == null || !now.enabled() || !now.http()) return null;
         synchronized (this) {
-            if (server == null) throw new IOException("HTTP 서버를 열지 못했습니다: " + serverError);
+            if (!open()) throw new IOException("HTTP 서버를 열지 못했습니다: " + serverError);
         }
-        String host = now.bind().equals("0.0.0.0") || now.bind().isEmpty() ? "127.0.0.1" : now.bind();
-        URI uri = URI.create("http://" + (host.contains(":") ? "[" + host + "]" : host) + ":" + now.port() + "/" + hash + ".zip");
+        String bind = gamePort ? Bukkit.getIp() : now.bind();
+        String host = bind.equals("0.0.0.0") || bind.isEmpty() ? "127.0.0.1" : bind;
+        URI uri = URI.create("http://" + (host.contains(":") ? "[" + host + "]" : host) + ":" + (gamePort ? Bukkit.getPort() : now.port()) + "/" + hash + ".zip");
         HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
         connection.setRequestMethod("HEAD");
         connection.setConnectTimeout(3000);
@@ -149,8 +152,12 @@ public final class PackDelivery implements Listener {
         return uri.toString();
     }
 
+    private boolean open() { return server != null || gamePort; }
+
     synchronized void stop() {
-        if (server == null) return;
+        if (gamePort) SnowImpl.get().adapter().serveOnGamePort(null);
+        gamePort = false;
+        if (!open()) return;
         server.stop(0);
         workers.shutdownNow();
         server = null;
@@ -193,7 +200,7 @@ public final class PackDelivery implements Listener {
     private String url(Player player, String hash) {
         Settings now = settings;
         if (!now.http()) return now.url();
-        String base = now.base().isEmpty() ? "http://" + host(player) + ":" + now.port() : now.base();
+        String base = now.base().isEmpty() ? "http://" + host(player) + ":" + (gamePort ? SnowImpl.get().adapter().virtualPort(player) : now.port()) : now.base();
         return base + "/" + hash + ".zip";
     }
 
@@ -222,7 +229,16 @@ public final class PackDelivery implements Listener {
     // ---- HTTP ----
     private void start() {
         Settings now = settings;
-        if (server != null || !now.enabled() || !now.http()) return;
+        if (open() || !now.enabled() || !now.http()) return;
+        if (now.game()) {
+            gamePort = SnowImpl.get().adapter().serveOnGamePort(this::find);
+            if (gamePort) {
+                serverError = null;
+                plugin.getLogger().info("리소스팩을 게임 포트로 보냅니다. 다른 포트를 열지 않아도 됩니다.");
+                return;
+            }
+            plugin.getLogger().warning("이 서버에서는 게임 포트로 리소스팩을 보낼 수 없어 " + now.port() + " 포트의 HTTP 서버를 엽니다.");
+        }
         try {
             HttpServer created = HttpServer.create(new InetSocketAddress(now.bind(), now.port()), 0);
             ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor(); // 느린 연결이 다른 플레이어를 막지 않음
