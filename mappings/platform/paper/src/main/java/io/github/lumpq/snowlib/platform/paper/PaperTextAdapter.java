@@ -70,6 +70,13 @@ final class PaperTextAdapter implements TextAdapter {
     }
 
     @Override
+    public void addLore(ItemMeta meta, List<String> mini) {
+        List<Component> next = new java.util.ArrayList<>(meta.hasLore() ? java.util.Objects.requireNonNull(meta.lore()) : List.of());
+        mini.forEach(line -> next.add(noItalic(parse(line))));
+        meta.lore(next);
+    }
+
+    @Override
     public void replaceLore(ItemMeta meta, int count, List<String> mini) {
         List<Component> old = meta.hasLore() ? java.util.Objects.requireNonNull(meta.lore()) : List.of();
         List<Component> next = new java.util.ArrayList<>(mini.stream().map(line -> noItalic(parse(line))).toList());

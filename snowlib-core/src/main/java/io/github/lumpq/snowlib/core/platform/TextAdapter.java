@@ -34,6 +34,9 @@ public interface TextAdapter {
 
     void lore(ItemMeta meta, List<String> mini);
 
+    /** 있던 설명 끝에 더함. 원래 줄은 그대로 둠 */
+    void addLore(ItemMeta meta, List<String> mini);
+
     /** 설명의 앞 count줄을 지우고 그 자리에 넣음. 나머지 줄은 원래 형식 그대로 둠 */
     void replaceLore(ItemMeta meta, int count, List<String> mini);
 

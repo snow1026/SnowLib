@@ -60,7 +60,7 @@ public final class SnowItemImpl implements SnowItem {
     private SnowText name;
     private SnowText itemName;
     private final Map<String, Integer> customEnchants = new LinkedHashMap<>();
-    private boolean loreSet;
+    private boolean loreSet; // 아이템에 원래 있던 lore를 지움. addLore만 쓰면 false이고 원래 lore 끝에 더함
     private int modifiers;
 
     public SnowItemImpl(ItemStack base) {
@@ -138,7 +138,6 @@ public final class SnowItemImpl implements SnowItem {
 
     @Override
     public SnowItemImpl addLore(String... lines) {
-        loreSet = true;
         for (String line : lines) {
             for (String part : line.split("\n", -1)) lore.add(SnowText.of(part));
         }
@@ -465,7 +464,9 @@ public final class SnowItemImpl implements SnowItem {
         var adapter = SnowImpl.get().textAdapter();
         if (name != null) adapter.displayName(meta, ctx.mini(name));
         if (itemName != null) adapter.itemName(meta, ctx.mini(itemName));
-        if (loreSet) adapter.lore(meta, lore.stream().map(ctx::mini).flatMap(SnowItemImpl::lines).toList());
+        List<String> lines = lore.stream().map(ctx::mini).flatMap(SnowItemImpl::lines).toList();
+        if (loreSet) adapter.lore(meta, lines);
+        else if (!lines.isEmpty()) adapter.addLore(meta, lines); // 아이템에 있던 설명은 그대로 둠
         for (Step step : steps) step.apply(meta, ctx);
         stack.setItemMeta(meta);
         for (Map.Entry<String, Integer> entry : customEnchants.entrySet()) {

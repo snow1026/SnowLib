@@ -12,6 +12,7 @@ import io.github.lumpq.snowlib.text.SnowText;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Zombie;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -40,6 +41,24 @@ class SnowTestTest {
             test.assertNoWarnings();
         }
     }
+
+    @Test
+    void addLoreKeepsTheLoreOfAnExistingItem() {
+        try (SnowTest test = SnowTest.start()) {
+            ItemStack item = SnowItem.of(Material.STICK).lore("하나").addLore("둘").build();
+            SnowItem more = SnowItem.of(item).addLore("셋");
+            assertEquals(List.of("하나", "둘", "셋"), lore(more.build()));
+            assertEquals(List.of("하나", "둘", "셋"), lore(more.build())); // 다시 만들어도 쌓이지 않음
+            assertEquals(List.of("하나", "둘", "셋"), lore(more.copy().build()));
+            assertEquals(List.of("하나", "둘"), lore(item));
+            assertEquals(List.of("새것", "더함"), lore(SnowItem.of(item).lore("새것").addLore("더함").build()));
+            assertEquals(List.of("더함"), lore(SnowItem.of(item).clearLore().addLore("더함").build()));
+            assertEquals(List.of("하나", "둘"), lore(SnowItem.of(item).name("이름").build()));
+            test.assertNoWarnings();
+        }
+    }
+
+    private static List<String> lore(ItemStack item) { return item.lore() == null ? List.of() : item.lore().stream().map(PlainTextComponentSerializer.plainText()::serialize).toList(); }
 
     @Test
     void language() throws IOException {

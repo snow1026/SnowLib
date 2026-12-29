@@ -306,7 +306,7 @@ public interface SnowItem extends SnowComponent<SnowItem, ItemStack> {
     SnowItem lore(List<SnowText> lines);
 
     /**
-     * 현재 lore 끝에 행을 추가합니다. 문자열 안의 개행은 별도 행으로 나뉩니다.
+     * 현재 lore 끝에 행을 추가합니다. 기존 아이템으로 만들었다면 그 아이템의 lore도 그대로 남습니다. 문자열 안의 개행은 별도 행으로 나뉩니다.
      *
      * @param lines 추가할 행 문자열
      * @return fluent item builder
