@@ -216,18 +216,20 @@ final class Instances implements Listener {
     }
 
     // ---- 구조물 ----
-    /** @return 다 지으면 표식의 위치로 완료됨 */
-    private CompletableFuture<Map<String, List<Location>>> build(Definition type, Location corner) {
-        if (type.structure() != null) return Blueprint.named(type.structure()).paste(systems.plugin()).perTick(BLOCKS_PER_TICK).at(corner).thenApply(Blueprint.Placed::markers);
+    private record Built(Map<String, List<Location>> markers, Box box) {}
+
+    /** @return 다 지으면 표식의 위치와 건물의 범위로 완료됨 */
+    private CompletableFuture<Built> build(Definition type, Location corner) {
+        if (type.structure() != null) return Blueprint.named(type.structure()).paste(systems.plugin()).perTick(BLOCKS_PER_TICK).at(corner).thenApply(placed -> new Built(placed.markers(), placed.box()));
         if (type.layout() != null) {
             return systems.content().layout(type.layout()).build(corner).thenApply(layout -> {
                 Map<String, List<Location>> markers = new HashMap<>();
                 layout.rooms().forEach(room -> room.markers().forEach((name, places) -> markers.computeIfAbsent(name, key -> new ArrayList<>()).addAll(places)));
-                return markers;
+                return new Built(markers, layout.bounds());
             });
         }
         platform(type.platform(), corner);
-        return CompletableFuture.completedFuture(Map.of());
+        return CompletableFuture.completedFuture(new Built(Map.of(), Box.of(corner, corner.clone().add(type.platform().size() - 1, 1, type.platform().size() - 1))));
     }
 
     private static void platform(Platform platform, Location corner) {
@@ -265,14 +267,15 @@ final class Instances implements Listener {
                 int slot = next++ % (COLUMNS * COLUMNS);
                 Room room = new Room(id, type, new Location(world(), (slot % COLUMNS) * SPACING, FLOOR, (slot / COLUMNS) * (double) SPACING));
                 members.forEach(player -> waiting.add(player.getUniqueId()));
-                build(type, room.corner.clone()).whenComplete((markers, error) -> scheduler.global().run(() -> {
+                build(type, room.corner.clone()).whenComplete((built, error) -> scheduler.global().run(() -> {
                     members.forEach(player -> waiting.remove(player.getUniqueId()));
                     if (error != null) {
                         fail(result, error);
                         return;
                     }
                     try {
-                        room.markers = markers;
+                        room.markers = built.markers();
+                        room.hold(built.box());
                         // 짓는 동안 나갔거나 다른 곳에 들어간 사람은 빼고 시작함
                         List<Player> ready = members.stream().filter(player -> player.isOnline() && !player.isDead() && of(player) == null).toList();
                         if (ready.isEmpty()) throw new IllegalStateException("들어갈 사람이 없습니다.");
@@ -390,6 +393,7 @@ final class Instances implements Listener {
         private final String id;
         private final Definition definition; // 진행 중에 설정을 다시 읽어도 시작할 때의 내용으로 끝까지 감
         private final Location corner;
+        private Box held;
         private final Set<UUID> players = Collections.synchronizedSet(new LinkedHashSet<>());
         private final Set<UUID> out = ConcurrentHashMap.newKeySet();
         private final List<LivingEntity> mobs = new CopyOnWriteArrayList<>();
@@ -533,11 +537,24 @@ final class Instances implements Listener {
 
         private void discard() {
             finished = true;
+            letGo();
             for (LivingEntity mob : mobs) {
                 MobTexture.clear(mob);
                 mob.remove();
             }
             mobs.clear();
+        }
+
+        /** 플레이어에게서 먼 방의 청크가 내려가면 그 방의 몹이 죽은 것처럼 되므로, 닫을 때까지 붙들어 둠 */
+        void hold(Box box) {
+            held = box;
+            for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) box.world().addPluginChunkTicket(x, z, systems.plugin());
+        }
+
+        private void letGo() {
+            if (held == null) return;
+            for (int x = held.minX() >> 4; x <= held.maxX() >> 4; x++) for (int z = held.minZ() >> 4; z <= held.maxZ() >> 4; z++) held.world().removePluginChunkTicket(x, z, systems.plugin());
+            held = null;
         }
 
         void close() {

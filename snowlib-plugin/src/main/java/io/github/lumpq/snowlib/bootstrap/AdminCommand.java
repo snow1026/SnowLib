@@ -4,6 +4,7 @@ import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.command.Arguments;
 import io.github.lumpq.snowlib.command.CommandContext;
+import io.github.lumpq.snowlib.command.CommandException;
 import io.github.lumpq.snowlib.command.Commands;
 import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.content.CustomMob;
@@ -11,13 +12,23 @@ import io.github.lumpq.snowlib.content.Npc;
 import io.github.lumpq.snowlib.content.Region;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.ContentImpl;
+import io.github.lumpq.snowlib.core.ledger.LedgerImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
 import io.github.lumpq.snowlib.cutscene.Cutscene;
 import io.github.lumpq.snowlib.display.Hologram;
 import io.github.lumpq.snowlib.display.Hud;
+import io.github.lumpq.snowlib.ledger.Ledger;
+import io.github.lumpq.snowlib.ledger.LedgerEntry;
+import io.github.lumpq.snowlib.ledger.LedgerQuery;
+import io.github.lumpq.snowlib.ledger.LedgerTotal;
+import io.github.lumpq.snowlib.network.Network;
+import io.github.lumpq.snowlib.network.NetworkPlayer;
+import io.github.lumpq.snowlib.network.NetworkServer;
 import io.github.lumpq.snowlib.pack.CustomBlock;
 import io.github.lumpq.snowlib.pack.MobTexture;
 import io.github.lumpq.snowlib.pack.PackResult;
+import io.github.lumpq.snowlib.perf.Perf;
+import io.github.lumpq.snowlib.perf.PerfReport;
 import io.github.lumpq.snowlib.registry.CustomRegistry;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -31,11 +42,13 @@ import io.github.lumpq.snowlib.system.Profile;
 import io.github.lumpq.snowlib.system.Stat;
 import io.github.lumpq.snowlib.system.Status;
 import io.github.lumpq.snowlib.system.Track;
+import io.github.lumpq.snowlib.text.Numbers;
 import io.github.lumpq.snowlib.text.SnowLang;
 import io.github.lumpq.snowlib.text.SnowText;
 import io.github.lumpq.snowlib.world.Blueprint;
 import io.github.lumpq.snowlib.world.Box;
 import io.github.lumpq.snowlib.world.RoomLayout;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -47,6 +60,7 @@ import org.bukkit.plugin.Plugin;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -150,6 +164,7 @@ final class AdminCommand {
                             String id = Snow.get().pack().resolveId(ctx.get(content));
                             SnowScheduler.of(plugin).runOwned(target, () -> Snow.get().content().item(id, ctx.get(amount), target).ifPresentOrElse(item -> {
                                 give(target, item);
+                                Ledger.item(target, item, item.getAmount(), "command give");
                                 ctx.reply("&a" + target.getName() + "에게 " + id + " " + ctx.get(amount) + "개를 주었습니다.");
                             }, () -> ctx.reply("&c없는 아이템: " + id)));
                         }))
@@ -199,6 +214,9 @@ final class AdminCommand {
                                 ctx.reply("&c저장할 수 없습니다: " + e.getMessage());
                             }
                         }))
+                .sub("ledger", sub -> ledger(plugin, sub))
+                .sub("network", sub -> network(plugin, sub))
+                .sub("perf", sub -> perf(plugin, sub))
                 .sub("blueprint", sub -> blueprint(plugin, sub))
                 .sub("enchant", sub -> enchant(plugin, sub))
                 .sub("pet", sub -> pet(plugin, sub))
@@ -243,6 +261,170 @@ final class AdminCommand {
                     }
                     SnowRegistry.actions().run(ctx.get(line), new ActionContext(ctx.get(target), plugin, null));
                     ctx.reply("&a실행했습니다. &7잘못된 값은 콘솔에 표시됩니다.");
+                }));
+    }
+
+    // ---- 성능 ----
+    private static void perf(Plugin plugin, Commands command) {
+        var seconds = Arguments.integer("초", 1, 600).optional(sender -> 10);
+        command.description("어떤 기능이 서버의 시간을 쓰는지 재기")
+                .argument(seconds)
+                .executes(ctx -> {
+                    ctx.reply("&b" + ctx.get(seconds) + "초 동안 잽니다...");
+                    Perf.measure(Duration.ofSeconds(ctx.get(seconds))).whenComplete((report, error) -> {
+                        List<PerfReport.Section> ticking = report.sections().stream().filter(section -> !section.async()).toList();
+                        ctx.reply(String.format(Locale.ROOT, "&bTPS &f%.1f %s&7| &b라이브러리로 실행한 작업 &f%.2fms&7/틱 (한 틱은 50ms)", report.tps(), report.mspt() < 0 ? "" : String.format(Locale.ROOT, "&7| &bMSPT &f%.1f ", report.mspt()), report.perTick()));
+                        for (PerfReport.Section section : ticking.subList(0, Math.min(12, ticking.size()))) {
+                            double each = report.perTick(section);
+                            ctx.reply(String.format(Locale.ROOT, "%s%.3fms &f%s &7%s &8%d번, 최대 %.2fms", each >= 2 ? "&c" : each >= 0.5 ? "&e" : "&a", each, section.kind(), section.name(), section.calls(), section.max()));
+                        }
+                        if (ticking.isEmpty()) ctx.reply("&7잰 작업이 없습니다.");
+                        SnowScheduler.of(plugin).async().run(() -> {
+                            try {
+                                java.nio.file.Path file = plugin.getDataFolder().toPath().resolve("perf").resolve(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + ".txt");
+                                java.nio.file.Files.createDirectories(file.getParent());
+                                java.nio.file.Files.writeString(file, table(report));
+                                ctx.reply("&7전체 결과: plugins/SnowLibrary/perf/" + file.getFileName());
+                            } catch (IOException e) {
+                                ctx.reply("&c결과를 저장하지 못했습니다: " + e.getMessage());
+                            }
+                        });
+                    });
+                });
+    }
+
+    private static String table(PerfReport report) {
+        StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "Minecraft %s %s, %.1f초, TPS %.2f, MSPT %.2f, 접속자 %d%n%n%-10s %-7s %12s %12s %10s %10s  %s%n", Snow.get().version(), Snow.get().platform(), report.length().toMillis() / 1000.0, report.tps(),
+                report.mspt(), Bukkit.getOnlinePlayers().size(), "kind", "thread", "self ms/tick", "total ms", "calls", "max ms", "name"));
+        for (PerfReport.Section section : report.sections()) text.append(String.format(Locale.ROOT, "%-10s %-7s %12.4f %12.2f %10d %10.2f  %s%n", section.kind(), section.async() ? "async" : "tick", report.perTick(section), section.total(), section.calls(), section.max(), section.name()));
+        return text.toString();
+    }
+
+    // ---- 거래 기록 ----
+    private static final int PAGE = 10;
+
+    /** 되돌리기 전에 한 번 더 확인할 조건 */
+    private record Rollback(String line, LedgerQuery query, long until) {}
+
+    private static final Map<String, Rollback> ROLLBACKS = new ConcurrentHashMap<>();
+
+    private static void ledger(Plugin plugin, Commands command) {
+        var name = Arguments.string("플레이어").suggests(ctx -> Network.players().stream().map(NetworkPlayer::name).sorted().toList());
+        var time = Arguments.duration("기간").optional(sender -> Duration.ofDays(1));
+        var need = Arguments.duration("기간");
+        var page = Arguments.integer("쪽", 1, 100_000).optional(sender -> 1);
+        var word = Arguments.string("찾을 글").optional(sender -> "*");
+        var id = Arguments.custom("번호", (sender, text) -> {
+            try {
+                return Long.parseLong(text.startsWith("#") ? text.substring(1) : text);
+            } catch (NumberFormatException e) {
+                throw new CommandException("기록의 번호를 적으세요: " + text);
+            }
+        });
+        var key = Arguments.string("재화나 아이템").suggests(ctx -> Currency.all().stream().map(Currency::id).toList());
+        command.description("재화와 아이템이 오간 기록을 보고 되돌리기")
+                .sub("log", sub -> sub
+                        .description("플레이어의 기록 보기. 찾을 글은 재화, 아이템, 이유의 일부. 모두 보려면 *")
+                        .argument(name).argument(time).argument(word).argument(page)
+                        .executes(ctx -> player(ctx, ctx.get(name), player -> {
+                            LedgerQuery query = filter(Ledger.find().player(player).last(ctx.get(time)).withUndone(), ctx.get(word)).limit(PAGE).skip((ctx.get(page) - 1) * PAGE);
+                            show(ctx, query.list().thenCombine(query.total(), (entries, total) -> {
+                                List<String> lines = new ArrayList<>(List.of("<aqua><bold>" + ctx.get(name) + "</bold> <gray>최근 " + Numbers.time(ctx.get(time)) + ", 기록 " + total.count() + "개 (" + ctx.get(page) + "/" + Math.max(1, Math.ceilDiv(total.count(), PAGE)) + "쪽)"));
+                                entries.forEach(entry -> lines.add(line(entry)));
+                                if (total.count() > (long) ctx.get(page) * PAGE) lines.add("<click:run_command:'/snowlib ledger log " + ctx.get(name) + " " + ctx.get(time).toSeconds() + "s " + ctx.get(word) + " " + (ctx.get(page) + 1) + "'><yellow>[다음 쪽]</click>");
+                                return lines;
+                            }));
+                        })))
+                .sub("undo", sub -> sub
+                        .description("기록 하나와 함께 일어난 일을 되돌리기")
+                        .argument(id)
+                        .executes(ctx -> show(ctx, Ledger.find().id(ctx.get(id)).withUndone().list().thenCompose(found -> {
+                            if (found.isEmpty()) return CompletableFuture.completedFuture(List.of("<red>없는 번호입니다: " + ctx.get(id)));
+                            String group = found.getFirst().group();
+                            plugin.getLogger().info(ctx.sender().getName() + "이(가) 거래 기록 #" + ctx.get(id) + "을(를) 되돌립니다.");
+                            return (group == null ? Ledger.undo(ctx.get(id)) : Ledger.undoGroup(group)).thenApply(result -> List.of("<green>" + LedgerImpl.describe(result)));
+                        }))))
+                .sub("rollback", sub -> sub
+                        .description("플레이어의 기간 안의 기록을 모두 되돌리기. 같은 명령을 한 번 더 치면 실행")
+                        .argument(name).argument(need).argument(word)
+                        .executes(ctx -> player(ctx, ctx.get(name), player -> {
+                            String line = player + " " + ctx.get(need) + " " + ctx.get(word);
+                            Rollback ready = ROLLBACKS.remove(ctx.sender().getName());
+                            if (ready != null && ready.line().equals(line) && System.currentTimeMillis() < ready.until()) {
+                                plugin.getLogger().info(ctx.sender().getName() + "이(가) " + ctx.get(name) + "의 최근 " + ctx.get(need) + " 기록을 되돌립니다.");
+                                show(ctx, ready.query().undo().thenApply(result -> List.of("<green>" + LedgerImpl.describe(result))));
+                                return;
+                            }
+                            long now = System.currentTimeMillis(); // 확인하는 동안 새로 생긴 기록은 되돌리지 않음
+                            LedgerQuery query = filter(Ledger.find().player(player).between(now - ctx.get(need).toMillis(), now), ctx.get(word)).limit(5000);
+                            show(ctx, query.total().thenApply(total -> {
+                                if (total.count() == 0) return List.of("<gray>되돌릴 기록이 없습니다.");
+                                ROLLBACKS.put(ctx.sender().getName(), new Rollback(line, query, now + 30_000));
+                                return List.of("<yellow>기록 " + total.count() + "개를 되돌립니다. 30초 안에 같은 명령을 한 번 더 실행하세요.");
+                            }));
+                        })))
+                .sub("top", sub -> sub
+                        .description("기간 동안 재화나 아이템을 가장 많이 얻은 사람")
+                        .argument(key).argument(time)
+                        .executes(ctx -> show(ctx, Ledger.find().key(ctx.get(key)).last(ctx.get(time)).gains().top(10).thenApply(all -> {
+                            List<String> lines = new ArrayList<>(List.of("<aqua>최근 " + Numbers.time(ctx.get(time)) + " 동안 " + ctx.get(key) + "을(를) 얻은 순서"));
+                            for (LedgerTotal total : all) lines.add("<gray>" + lines.size() + ". <white>" + (total.name().isEmpty() ? total.player() : total.name()) + " <green>+" + Numbers.commas(total.amount()) + " <dark_gray>(" + total.count() + "번)");
+                            return lines;
+                        }))));
+    }
+
+    private static LedgerQuery filter(LedgerQuery query, String word) { return word.equals("*") ? query : query.about(word); }
+
+    /** 기록에 남은 이름까지 찾음 */
+    private static void player(CommandContext ctx, String name, java.util.function.Consumer<UUID> action) {
+        SnowImpl.get().ledger().find(name).whenComplete((found, error) -> {
+            if (error != null) ctx.reply("&c" + reason(error));
+            else if (found == null) ctx.reply("&c기록에 없는 플레이어: " + name);
+            else action.accept(found);
+        });
+    }
+
+    private static String reason(Throwable error) { return error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause().getMessage() : error.getMessage(); }
+
+    private static void show(CommandContext ctx, CompletableFuture<List<String>> lines) {
+        lines.whenComplete((all, error) -> {
+            if (error != null) ctx.reply("&c" + reason(error));
+            else all.forEach(line -> SnowText.of(line).send(ctx.sender()));
+        });
+    }
+
+    private static String line(LedgerEntry entry) {
+        String amount = (entry.amount() > 0 ? "<green>+" : "<red>") + Numbers.commas(entry.amount());
+        String text = "<dark_gray>#" + entry.id() + " " + Numbers.time(entry.age()) + " 전 </dark_gray>" + amount + " <white>" + SnowText.escape(entry.key().substring(entry.key().indexOf(':') + 1)) + "</white> <gray>"
+                + SnowText.escape(entry.reason()) + (entry.other() == null ? "" : " ↔ " + SnowText.escape(Objects.requireNonNullElse(Bukkit.getOfflinePlayer(entry.other()).getName(), entry.other().toString())));
+        if (entry.undone()) return "<strikethrough>" + text + "</strikethrough> <yellow>되돌림";
+        return "<hover:show_text:'<yellow>클릭해서 되돌리기<br><gray>서버 " + entry.server() + (Double.isNaN(entry.balance()) ? "" : "<br>잔액 " + Numbers.commas(entry.balance())) + "'><click:suggest_command:'/snowlib ledger undo " + entry.id() + "'>" + text + "</click></hover>";
+    }
+
+    // ---- 네트워크 ----
+    private static void network(Plugin plugin, Commands command) {
+        var server = Arguments.string("서버").suggests(ctx -> Network.servers().stream().map(NetworkServer::name).toList());
+        var name = Arguments.string("플레이어").suggests(ctx -> Network.players().stream().map(NetworkPlayer::name).sorted().toList());
+        var viewer = Arguments.player("대상").optional();
+        command.description("연결된 서버 보기")
+                .executes(ctx -> {
+                    if (!Network.enabled()) {
+                        ctx.reply("&7config.yml의 network.enabled가 꺼져 있습니다.");
+                        return;
+                    }
+                    ctx.reply(Network.connected() ? "&a연결됨 &7(서버 " + Network.servers().size() + "개, 접속자 " + Network.online() + "명)" : "&cRedis에 연결되어 있지 않습니다.");
+                    for (NetworkServer each : Network.servers()) {
+                        ctx.reply("&f" + each.name() + " &7" + each.group() + " &b" + each.players() + "/" + each.maxPlayers() + " &7TPS " + each.tps() + (each.open() ? "" : " &e닫힘")
+                                + (each.name().equals(Network.server().name()) ? " &a(이 서버)" : "") + (each.properties().isEmpty() ? "" : " &8" + each.properties()));
+                    }
+                })
+                .sub("find", sub -> sub.description("플레이어가 있는 서버 찾기").argument(name).executes(ctx -> ctx.reply(Network.player(ctx.get(name)).map(found -> "&a" + found.name() + " &7→ &f" + found.server()).orElse("&c접속해 있지 않습니다."))))
+                .sub("send", sub -> sub.description("플레이어를 다른 서버로 보내기").argument(server).argument(viewer).executes(ctx -> {
+                    Player target = ctx.get(viewer) != null ? ctx.get(viewer) : ctx.player();
+                    if (target == null) ctx.reply("&c대상을 지정하세요.");
+                    else Network.send(target, ctx.get(server)).whenComplete((moved, error) -> {
+                        if (error != null || !moved) ctx.reply("&c" + target.getName() + "을(를) 보내지 못했습니다." + (error == null ? " 프록시에 등록한 서버 이름인지 확인하세요." : " " + reason(error)));
+                    });
                 }));
     }
 

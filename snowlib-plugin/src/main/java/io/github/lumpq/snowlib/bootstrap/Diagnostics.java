@@ -206,6 +206,17 @@ final class Diagnostics {
             Class.forName("me.clip.placeholderapi.PlaceholderAPI");
             return "연결됨";
         });
+        check("다른 플러그인 연동", () -> {
+            String linked = snow.hooks().summary();
+            snow.hooks().regions(Bukkit.getWorlds().getFirst().getSpawnLocation());
+            if (linked.isEmpty()) throw new Skip("WorldGuard, Floodgate, 등록한 땅 플러그인이 없음");
+            return linked;
+        });
+        check("성능 측정", () -> {
+            try (var ignored = snow.perf().open("check", "check")) {
+                return "TPS " + Math.round(snow.perf().tps() * 10) / 10.0 + (snow.perf().mspt() < 0 ? "" : ", MSPT " + Math.round(snow.perf().mspt() * 10) / 10.0);
+            }
+        });
         check("리소스팩", () -> {
             if (!snow.pack().enabled()) throw new Skip("pack.enabled가 꺼져 있음");
             PackResult result = Snow.get().pack().last().orElseThrow(() -> new Skip("아직 빌드하지 않음"));
@@ -230,6 +241,15 @@ final class Diagnostics {
                 for (String suffix : List.of("", "-wal", "-shm")) Files.deleteIfExists(Path.of(file + suffix));
             }
             return "SQLite 쓰기와 읽기";
+        });
+        check("거래 기록", () -> {
+            if (!SnowImpl.get().ledger().enabled()) throw new Skip("ledger.enabled가 꺼져 있음");
+            return "기록 " + SnowImpl.get().ledger().count().get(15, TimeUnit.SECONDS) + "개";
+        });
+        check("여러 서버 연동", () -> {
+            if (!SnowImpl.get().network().enabled()) throw new Skip("network.enabled가 꺼져 있음");
+            require(SnowImpl.get().network().connected(), "Redis에 연결되어 있지 않습니다. network.redis와 콘솔의 경고를 확인하세요");
+            return "Redis " + Math.round(SnowImpl.get().network().ping() * 10) / 10.0 + "ms, 다른 서버 " + SnowImpl.get().network().names();
         });
         check("새 버전 확인", () -> {
             UpdateChecker.Release release = updates.available();

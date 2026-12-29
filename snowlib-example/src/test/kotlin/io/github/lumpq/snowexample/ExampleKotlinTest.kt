@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import java.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 /** Kotlin DSL과 launch */
@@ -55,5 +56,23 @@ class ExampleKotlinTest {
         val box = player.location.moved(-2.0, -2.0, -2.0)..player.location.moved(2.0, 2.0, 2.0)
         assertTrue(player.location in box)
         assertEquals(125, box.blocks.count())
+    }
+
+    @Test
+    fun network() = run { plugin, player ->
+        val votes = plugin.sharedMap<Int>("votes")
+        votes["desert"] = 2
+        assertEquals(2, votes.get("desert").get())
+        val length = plugin.netChannel<String>("length").answer(Int::class.javaObjectType) { java.util.concurrent.CompletableFuture.completedFuture(it.length) }
+        var answer = 0
+        plugin.launch { answer = length.ask<Int>("local", "눈사람").await() }
+        assertTrue(until(Duration.ofSeconds(10)) { answer == 3 })
+        player.gold = 100.0
+        ledger("시험", player) { player.gold -= 40.0 }
+        val found = player.ledger { key("gold").reason("시험").last(1.hours) }
+        assertTrue(until(Duration.ofMinutes(2)) { found.isDone })
+        assertEquals(listOf(-40.0), found.join().map { it.amount })
+        assertEquals(7, plugin.timed("계산") { 3 + 4 })
+        assertTrue(player.canBuild(player.location) && !player.isBedrock)
     }
 }

@@ -7,6 +7,11 @@ public class SnowLibrary extends JavaPlugin {
     private final SnowBootstrap bootstrap = new SnowBootstrap(this);
 
     @Override
+    public void onLoad() {
+        io.github.lumpq.snowlib.core.hook.Hooks.load(getLogger());
+    }
+
+    @Override
     public void onEnable() {
         bootstrap.enable();
     }

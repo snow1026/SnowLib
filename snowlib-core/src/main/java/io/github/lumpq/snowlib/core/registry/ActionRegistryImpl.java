@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.registry;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.action.SnowAction;
 import io.github.lumpq.snowlib.action.SnowActionEntry;
@@ -38,7 +40,7 @@ public final class ActionRegistryImpl extends BaseRegistry<SnowActionEntry> impl
         }
         // 대상 플레이어가 없는 몹 기술에서는 몹이 하는 액션만 실행함
         if (context.player() == null && !name.startsWith("mob-") && !name.equals("console") && !name.equals("broadcast")) return;
-        try {
+        try (Perf.Span ignored = PerfImpl.span("action", name)) {
             entry.value().action().run(context, args);
         } catch (RuntimeException e) {
             context.owner().getLogger().log(Level.SEVERE, "액션 실행 오류: " + trimmed, e);

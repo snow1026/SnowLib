@@ -121,6 +121,9 @@ player.tell(lang, "shop.bought", "count" to 3)
 | 흐름 | `countdown` `stateMachine` `sequence` `channel` `matchQueue` `limiter` `waitFor`, `global` `async` `later` `every` |
 | 월드 | `first..second` `in` `blocks` `moved` `editBlocks` `pasteAt` `buildRooms` `pathTo` |
 | 연출 | `brush` `draw` `animate` `shake` `vignette` `leap` `push` `follow` `prop` |
+| 여러 서버 | `netChannel` `ask` `sharedMap` `sendTo` `sendToGroup` `teleport` `onNetwork` `networkLock` `networkOnce` `UUID.sendMini` |
+| 기록과 성능 | `ledger` `recordItem` `last` `timed` |
+| 연동 | `canBuild` `canAttack` `isBedrock` |
 | 데이터 | `snowConfig` `value` `section` `playerData` `dataMap` `database` `registry` |
 | 화면 | `gui` `button` `item` `shop` `mailbox` `ask` `form` `language` `tell` `sendMini` |
 | 리소스팩 | `itemTexture` `blockTexture` `customBlock` `armorTexture` `guiTexture` `mobTexture` `packSound` `imageHud` `shader` |

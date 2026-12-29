@@ -1,5 +1,8 @@
 package io.github.lumpq.snowlib.core.gui;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.hook.Bedrock;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.GuiSession;
@@ -486,7 +489,7 @@ public final class SnowGuiImpl implements SnowGui {
     }
 
     private void safely(Runnable action) {
-        try {
+        try (Perf.Span ignored = PerfImpl.span("gui", plugin.getName())) {
             action.run();
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "GUI 처리 중 오류", e);
@@ -498,7 +501,7 @@ public final class SnowGuiImpl implements SnowGui {
         for (Map.Entry<String, Object> entry : vars.entrySet()) text = text.with(entry.getKey(), entry.getValue());
         for (Map.Entry<String, String> entry : raws.entrySet()) text = text.raw(entry.getKey(), entry.getValue());
         String built = text.build(session.viewer());
-        return texture == null ? built : SnowImpl.get().pack().titlePrefix(texture) + built;
+        return texture == null || session.viewer() != null && Bedrock.is(session.viewer()) ? built : SnowImpl.get().pack().titlePrefix(texture) + built;
     }
 
     /** 제목에 페이지 번호가 있고 표시된 값과 달라졌을 때만 다시 보냄 */

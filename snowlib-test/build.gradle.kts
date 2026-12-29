@@ -12,6 +12,10 @@ val embedded = configurations.create("embedded") {
     isCanBeConsumed = false
 }
 
+repositories {
+    maven("https://repo.opencollab.dev/main/") { content { includeGroup("org.geysermc.cumulus") } }
+}
+
 dependencies {
     api(project(":snowlib-api"))
     api("org.mockbukkit.mockbukkit:mockbukkit-v1.21:4.116.3")
@@ -24,6 +28,7 @@ dependencies {
     testImplementation(files(tasks.jar)) // 사용자가 받는 것과 같은 JAR로 시험
     testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
     testImplementation("com.github.fppt:jedis-mock:1.1.22") // 자바로 만든 가짜 Redis
+    testImplementation("org.geysermc.cumulus:cumulus:1.1.2") // Floodgate에 들어 있음
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
 }
 

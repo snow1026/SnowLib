@@ -70,17 +70,25 @@ public class PaperScheduler implements SnowScheduler {
     }
 
     @Override
-    public SnowExecutor entity(Entity entity) {
+    public SnowExecutor entity(Entity entity) { return entity(entity, null); }
+
+    @Override
+    public SnowExecutor entity(Entity entity, Runnable retired) {
         var s = entity.getScheduler();
         return new SnowExecutor() {
             public SnowTask run(Runnable task) {
-                return wrap(s.run(plugin, t -> task.run(), null));
+                return accepted(s.run(plugin, t -> task.run(), retired));
             }
             public SnowTask runLater(long delay, Runnable task) {
-                return wrap(s.runDelayed(plugin, t -> task.run(), null, ticks(delay)));
+                return accepted(s.runDelayed(plugin, t -> task.run(), retired, ticks(delay)));
             }
             public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
-                return wrap(s.runAtFixedRate(plugin, t -> task.accept(wrap(t)), null, ticks(delay), ticks(period)));
+                return accepted(s.runAtFixedRate(plugin, t -> task.accept(wrap(t)), retired, ticks(delay), ticks(period)));
+            }
+            // 이미 제거된 엔티티면 예약하지 않고 null을 돌려주며 retired도 부르지 않음
+            private SnowTask accepted(ScheduledTask task) {
+                if (task == null && retired != null) retired.run();
+                return wrap(task);
             }
         };
     }

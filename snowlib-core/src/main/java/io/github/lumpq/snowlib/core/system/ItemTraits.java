@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.ledger.Ledger;
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.system.*;
 import io.github.lumpq.snowlib.system.Currency;
@@ -436,7 +437,9 @@ public final class ItemTraits implements ItemDataAccess, Listener {
     }
 
     @Override
-    public ItemData.UpgradeResult upgrade(Player player, boolean protect) {
+    public ItemData.UpgradeResult upgrade(Player player, boolean protect) { return Ledger.group("upgrade", player, null, () -> tryUpgrade(player, protect)); }
+
+    private ItemData.UpgradeResult tryUpgrade(Player player, boolean protect) {
         ItemStack item = player.getInventory().getItemInMainHand();
         ItemData.UpgradeInfo info = item.getAmount() == 1 ? upgradeInfo(player, item) : null;
         if (info == null) return ItemData.UpgradeResult.UNSUPPORTED;
@@ -450,7 +453,9 @@ public final class ItemTraits implements ItemDataAccess, Listener {
         // 이벤트에서 손에 든 것이나 가진 것을 바꿨을 수 있음
         if (!item.equals(player.getInventory().getItemInMainHand()) || !affordable(player, info.currencies(), items)) return ItemData.UpgradeResult.CANCELLED;
         info.currencies().forEach((id, amount) -> systems.entry(Currency.class, id).take(player, amount, "upgrade"));
-        items.forEach((id, amount) -> Items.take(player.getInventory(), other(item, id), amount));
+        items.forEach((id, amount) -> {
+            if (Items.take(player.getInventory(), other(item, id), amount)) Ledger.item(player, Items.of(id, 1, player), -amount, "upgrade");
+        });
 
         Saved saved = saved(item);
         Data data = (Data) read(item);
@@ -467,6 +472,7 @@ public final class ItemTraits implements ItemDataAccess, Listener {
                 default -> data.fails(saved.fails + 1).apply(item);
             };
         }
+        if (next == null) Ledger.item(player, item, -item.getAmount(), "upgrade"); // 부서진 아이템은 되돌려 달라는 문의가 많음
         player.getInventory().setItemInMainHand(next);
         systems.refresh(player);
         if (result == ItemData.UpgradeResult.SUCCESS) systems.objectives().report(player, "upgrade", List.of(Objects.requireNonNull(SnowItem.idOf(next))), 1);

@@ -9,6 +9,8 @@ import io.github.lumpq.snowlib.system.TargetType;
 import io.github.lumpq.snowlib.system.Targeter;
 import io.github.lumpq.snowlib.world.Sight;
 import org.bukkit.GameMode;
+import io.github.lumpq.snowlib.hook.Protection;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -229,7 +231,11 @@ final class Targeting {
         if (first != null && first.equals(second)) return false;
         if (first == null) return second != null; // 몹의 적은 플레이어와 플레이어가 소환한 몹
         if (second == null) return true;
-        return caster.getWorld().getPVP() && !systems.groups().allied(first, second);
+        if (!caster.getWorld().getPVP() || systems.groups().allied(first, second)) return false;
+        // 기절이나 밀치기처럼 피해가 없는 효과도 pvp를 막은 땅에서는 걸리지 않게 함
+        Player attacker = caster instanceof Player player ? player : Bukkit.getPlayer(first);
+        Player victim = entity instanceof Player player ? player : Bukkit.getPlayer(second);
+        return attacker == null || victim == null || Protection.canAttack(attacker, victim);
     }
 
     /** 플레이어 자신이나, 길들이거나 소환한 플레이어. 야생 몹이면 null */

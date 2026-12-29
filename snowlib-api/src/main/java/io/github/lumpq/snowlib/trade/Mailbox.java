@@ -3,6 +3,7 @@ package io.github.lumpq.snowlib.trade;
 import io.github.lumpq.snowlib.data.SnowDatabase;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.ledger.Ledger;
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.text.Numbers;
@@ -146,6 +147,7 @@ public final class Mailbox {
                     return;
                 }
                 Items.give(player, mail.items().toArray(ItemStack[]::new));
+                Ledger.group("mail " + SnowText.of(mail.title()).plain(), () -> mail.items().forEach(item -> Ledger.item(player, item, item.getAmount(), "mail")));
                 result.complete(true);
             });
         });

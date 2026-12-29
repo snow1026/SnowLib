@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.event;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.event.EventBuilder;
 import io.github.lumpq.snowlib.event.EventSubscription;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
@@ -86,10 +88,12 @@ public final class EventBuilderImpl<E extends Event> implements EventBuilder<E> 
         Bukkit.getPluginManager().registerEvent(type, listener, priority, (l, event) -> {
             if (!active[0] || !type.isInstance(event)) return;
             E typed = type.cast(event);
-            if (filter != null && !filter.test(typed)) return;
-            int rest = left.decrementAndGet(); // 여러 스레드에서 동시에 들어와도 정한 횟수만 받음
-            if (rest <= 0) subscription.unsubscribe();
-            if (rest >= 0) handler.accept(typed);
+            try (Perf.Span ignored = PerfImpl.on() ? PerfImpl.span("event", plugin.getName() + " " + type.getSimpleName()) : null) {
+                if (filter != null && !filter.test(typed)) return;
+                int rest = left.decrementAndGet(); // 여러 스레드에서 동시에 들어와도 정한 횟수만 받음
+                if (rest <= 0) subscription.unsubscribe();
+                if (rest >= 0) handler.accept(typed);
+            }
         }, plugin, ignoreCancelled);
         if (life != null) SnowScheduler.of(plugin).global().after(life, subscription::unsubscribe);
         return subscription;

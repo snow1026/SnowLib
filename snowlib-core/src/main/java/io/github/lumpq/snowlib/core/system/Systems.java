@@ -338,6 +338,7 @@ public final class Systems implements SnowSystems, Listener {
             abilities.interrupt(player);
             statuses.keep(body);
             body.state.clean();
+            body.state.origin = null; // 인스턴스에 들어가기 전 위치는 이 서버의 것
         });
         snow().network().sessions().stayed(player -> statuses.restore(body(player)));
         SystemActions.register(this);
@@ -410,13 +411,13 @@ public final class Systems implements SnowSystems, Listener {
         }
         body.tick += PERIOD;
         try {
-            statuses.tick(body);
-            abilities.tick(body);
+            timed("statuses", () -> statuses.tick(body));
+            timed("abilities", () -> abilities.tick(body));
             if (body.tick % 10 == 0) {
-                gauges.tick(body);
-                stats.sync(body);
+                timed("gauges", () -> gauges.tick(body));
+                timed("stats", () -> stats.sync(body));
             }
-            if (body.tick % 20 == 0 && body.entity instanceof Player online) objectives.tick(online);
+            if (body.tick % 20 == 0 && body.entity instanceof Player online) timed("objectives", () -> objectives.tick(online));
             if (body.tick % 1200 == 0) body.state.clean();
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, body.entity.getName() + "의 상태를 갱신하지 못했습니다.", e);
@@ -425,6 +426,12 @@ public final class Systems implements SnowSystems, Listener {
                 && !stats.needed(body)) {
             task.cancel();
             bodies.remove(id, body);
+        }
+    }
+
+    private static void timed(String name, Runnable action) {
+        try (io.github.lumpq.snowlib.perf.Perf.Span ignored = io.github.lumpq.snowlib.core.perf.PerfImpl.span("system", name)) {
+            action.run();
         }
     }
 

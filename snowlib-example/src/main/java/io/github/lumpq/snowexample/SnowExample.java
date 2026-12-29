@@ -35,6 +35,7 @@ public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클�
     private ExampleSmart smart;
     private ExampleGrowth growth;
     private ExampleKotlin kotlin;
+    private ExampleNetwork network;
 
     @Override
     public void onEnable() {
@@ -53,6 +54,7 @@ public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클�
         smart = new ExampleSmart(this);
         growth = new ExampleGrowth(this);
         kotlin = new ExampleKotlin(this);
+        network = new ExampleNetwork(this);
         events();
         ExampleCommands.register(this);
         getLogger().info("/example 로 시험 메뉴를, /example check 로 자동 점검을 실행하세요.");
@@ -67,6 +69,8 @@ public class SnowExample extends JavaPlugin { // 단위 시험에서 하위 클�
     ExampleGrowth growth() { return growth; }
 
     ExampleKotlin kotlin() { return kotlin; }
+
+    ExampleNetwork network() { return network; }
 
     /** yml에서 쓸 새로운 종류를 추가함 */
     private void extend() {

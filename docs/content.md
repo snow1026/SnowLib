@@ -179,7 +179,8 @@ actions:
 | `item 아이템 [개수]`, `holding 아이템` | 인벤토리에 있거나 손에 듦 |
 | `cost item 아이템 [개수]`, `cost level 5`, `cost food 4`, `cost health 4`, `cost var 이름 5` | 충분하면 그만큼 빼고 참 |
 | `cooldown 이름 시간` | 플레이어의 대기시간이 끝났으면 다시 시작하고 참. 서버를 다시 켜면 초기화됨 |
-| `permission 권한`, `op`, `gamemode survival`, `world 이름`, `region 이름` | 플레이어의 상태 |
+| `permission 권한`, `op`, `gamemode survival`, `world 이름`, `region 이름` | 플레이어의 상태. `region`은 WorldGuard의 구역 이름도 됨 |
+| `bedrock`, `server 이름 [이름...]` | [Bedrock Edition](hooks.md#bedrock)으로 접속함, 이 [서버](network.md)의 이름이 그중 하나임 |
 | `sneaking`, `sprinting`, `flying`, `day`, `night` | 플레이어와 시간의 상태 |
 | `fighting 10`, `shielded 5`, `controlled stun` | 최근 10초 안에 싸움, 보호막이 5 이상, 행동을 빼앗김. 값은 생략할 수 있음 |
 
@@ -322,7 +323,7 @@ boss_room:
   flags: {build: false, pvp: false, mob-spawn: false, fly: true}
 ```
 
-`flags`에는 `build`, `interact`, `pvp`, `damage`, `mob-damage`, `mob-spawn`, `explode`, `hunger`, `drop-items`, `keep-inventory`, `fly`를 적습니다. 겹치면 `priority`가 높은 구역을 따르고, `snowlib.region.bypass`(또는 `bypass`에 적은 권한)가 있으면 막히지 않습니다. OP는 기본으로 이 권한이 있습니다.
+`flags`에는 `build`, `interact`, `pvp`, `damage`, `mob-damage`, `mob-spawn`, `explode`, `hunger`, `drop-items`, `keep-inventory`, `fly`, `abilities`(기술), `mounts`(펫과 탈것)를 적습니다. 겹치면 `priority`가 높은 구역을 따르고, `snowlib.region.bypass`(또는 `bypass`에 적은 권한)가 있으면 막히지 않습니다. OP는 기본으로 이 권한이 있습니다.
 
 `RegionEnterEvent`와 `RegionLeaveEvent`를 취소하면 드나들지 못하게 할 수 있습니다.
 

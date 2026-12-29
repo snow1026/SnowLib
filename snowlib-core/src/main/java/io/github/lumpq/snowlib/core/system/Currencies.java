@@ -3,7 +3,7 @@ package io.github.lumpq.snowlib.core.system;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.system.Currency;
 import io.github.lumpq.snowlib.system.CurrencyChangeEvent;
-import io.github.lumpq.snowlib.util.SnowTime;
+
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -31,13 +31,12 @@ final class Currencies {
     private static Definition parse(ConfigurationSection s) {
         String format = s.getString("format", "<amount>");
         if (!format.contains("<amount>")) throw new IllegalArgumentException("format에 <amount>를 넣으세요: " + format);
-        return new Definition(s.getString("name"), format, s.getInt("decimals"), s.getDouble("start"), s.getDouble("max", 1e15), s.getBoolean("vault"), s.getBoolean("log"));
+        return new Definition(s.getString("name"), format, s.getInt("decimals"), s.getDouble("start"), s.getDouble("max", 1e15), s.getBoolean("vault"), s.getBoolean("log", true));
     }
 
     void start() {
         remote = io.github.lumpq.snowlib.network.NetChannel.of(systems.plugin(), "currency", Remote.class).answer(Boolean.class, this::receive);
-        if (systems.database() == null) return;
-        systems.database().update("CREATE TABLE IF NOT EXISTS currency_log (time BIGINT NOT NULL, uuid VARCHAR(36) NOT NULL, currency VARCHAR(100) NOT NULL, amount DOUBLE NOT NULL, balance DOUBLE NOT NULL, reason VARCHAR(200))");
+
     }
 
     /** 다른 서버에 접속한 플레이어의 재화를 바꿔 달라는 요청 */
@@ -102,14 +101,13 @@ final class Currencies {
         if (event.isCancelled()) return false;
         to = Math.clamp(round(currency, event.getTo()), 0, currency.max());
         systems.state(player).balances.put(id, to);
-        log(player.getUniqueId(), id, currency, to - from, to, reason);
+        log(player.getUniqueId(), player.getName(), id, currency, to - from, to, reason);
         systems.objectives().report(player, to > from ? "currency" : "spend", List.of(id), Math.abs(to - from));
         return true;
     }
 
-    private void log(UUID player, String id, Definition currency, double amount, double balance, String reason) {
-        if (currency.log()) systems.database().update("INSERT INTO currency_log (time, uuid, currency, amount, balance, reason) VALUES (?, ?, ?, ?, ?, ?)",
-                SnowTime.now(), player.toString(), id, amount, balance, reason == null ? "" : reason.substring(0, Math.min(200, reason.length())));
+    private static void log(UUID player, String name, String id, Definition currency, double amount, double balance, String reason) {
+        if (currency.log()) Systems.snow().ledger().write(player, name, "currency", id, amount, balance, reason, null);
     }
 
     private final class Handle extends BaseEntry implements Currency {
@@ -146,10 +144,12 @@ final class Currencies {
         public boolean transfer(Player from, Player to, double amount) {
             Definition currency = Systems.need(store, id());
             if (!(round(currency, amount) > 0) || from.equals(to) || balance(to) + amount > currency.max()) return false;
-            if (!take(from, amount, "transfer to " + to.getName())) return false;
-            if (change(to, id(), balance(to) + amount, "transfer from " + from.getName())) return true;
-            give(from, amount, "transfer cancelled");
-            return false;
+            return Systems.snow().ledger().group("transfer", from.getUniqueId(), to.getUniqueId(), () -> {
+                if (!take(from, amount, "transfer")) return false;
+                if (change(to, id(), balance(to) + amount, "transfer")) return true;
+                give(from, amount, "transfer cancelled");
+                return false;
+            });
         }
 
         @Override
@@ -178,7 +178,7 @@ final class Currencies {
                 }
                 return state;
             }).thenApply(ignored -> {
-                if (done[0]) log(player, id(), currency, amount, after[0], reason);
+                if (done[0]) log(player, null, id(), currency, amount, after[0], reason);
                 return done[0];
             });
         }

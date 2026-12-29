@@ -115,7 +115,9 @@ public final class Conditions {
             case "flying" -> player.isFlying() || player.isGliding();
             case "gamemode" -> player.getGameMode() == GameMode.valueOf(part[1].toUpperCase(Locale.ROOT));
             case "world" -> player.getWorld().getName().equalsIgnoreCase(part[1]);
-            case "region" -> Region.fromId(part[1]).contains(player.getLocation());
+            case "region" -> Region.fromId(part[1]).contains(player.getLocation()) || io.github.lumpq.snowlib.hook.Protection.regions(player.getLocation()).contains(part[1]); // WorldGuard의 구역도
+            case "bedrock" -> io.github.lumpq.snowlib.hook.Bedrock.is(player);
+            case "server" -> List.of(part).subList(1, part.length).contains(io.github.lumpq.snowlib.network.Network.server().name());
             case "fighting" -> Combat.inFight(player, Duration.ofMillis(part.length > 1 ? ActionScript.ticks(part[1], context) * 50 : 10_000));
             case "shielded" -> Combat.shield(player) >= (part.length > 1 ? Double.parseDouble(part[1]) : 0.01);
             case "controlled" -> java.util.Arrays.stream(Control.values()).anyMatch(control -> (part.length < 2 || control.name().equalsIgnoreCase(part[1])) && Combat.controlled(player, control));

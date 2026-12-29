@@ -81,6 +81,7 @@ final class ExampleMenu {
                 })
                 .set(SnowGui.slot(5, 7), icon(Material.NETHER_STAR, "전투 도구", "투사체, 예고 공격, 보스전, 상점, 거래", "막대기를 들고 우-좌-우, 우-우-좌로도 쓸 수 있습니다"), click -> plugin.tools().open(click.player()))
                 .set(SnowGui.slot(6, 4), icon(Material.AMETHYST_CLUSTER, "성장과 구조물", "인챈트, 강화 창, 펫, 탈것, 무작위 유적"), click -> plugin.growth().open(click.player()))
+                .set(SnowGui.slot(6, 5), icon(Material.END_PORTAL_FRAME, "큰 서버", "여러 서버, 거래 기록과 되돌리기, 성능, 땅 보호"), click -> plugin.network().open(click.player()))
                 .set(SnowGui.slot(6, 6), icon(Material.ORANGE_DYE, "Kotlin 예시", "/kotlin"), click -> plugin.kotlin().open(click.player()))
                 .set(SnowGui.slot(5, 8), icon(Material.WOLF_SPAWN_EGG, "몹 행동과 언어", "순찰병, 궁수, 동료, 번역, 자동 리로드"), click -> plugin.smart().open(click.player()))
                 .set(SnowGui.slot(5, 3), icon(Material.SPYGLASS, "내 정보", "/snowlib inspect"), click -> {

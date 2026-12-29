@@ -26,6 +26,9 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib blueprint save\|paste\|undo\|list\|layout` | [구조물](structures.md) 저장, 붙이기, 되돌리기, 방 배치 시험 |
 | `/snowlib enchant item\|book <인챈트> [레벨]` | 손에 든 아이템에 커스텀 인챈트 붙이기, 책 받기 |
 | `/snowlib pet give\|take <펫> [대상]`, `menu` | 펫 주기와 뺏기, 펫 창 열기 |
+| `/snowlib ledger log\|undo\|rollback\|top` | [거래 기록](ledger.md) 보기와 되돌리기 |
+| `/snowlib perf [초]` | [기능마다 쓰는 시간](performance.md) 재기 |
+| `/snowlib network`, `find <플레이어>`, `send <서버> [대상]` | [연결된 서버](network.md) 보기, 찾기, 보내기 |
 | `/snowlib npc create\|move\|delete <이름>` | NPC 만들기, 옮기기, 지우기 |
 | `/snowlib region pos1`, `pos2`, `create\|delete <이름>` | 구역 만들기와 지우기 |
 | `/snowlib hologram create\|move\|delete <이름>` | 홀로그램 만들기, 옮기기, 지우기 |
@@ -38,6 +41,13 @@ SnowLibrary는 `snowlib.admin` 권한(OP 기본값)이 필요한 `/snowlib` 관�
 | `/snowlib pack info` | 마지막 빌드 결과와 배포 상태 표시 |
 | `/snowlib pack send [대상]` | 플레이어에게 팩 다시 보내기 |
 | `/snowlib gui <플러그인:이름> [대상]` | 등록된 GUI를 지정한 플레이어 또는 실행자에게 엶 |
+
+### 2.0.0으로 올릴 때
+
+- 재화의 기록이 `currency_log` 표에서 [거래 기록](ledger.md)의 `ledger` 표로 바뀌었습니다. 예전 표는 지우지 않으며, 새 기록은 재화 yml에 `log: false`를 적지 않으면 모두 남습니다.
+- 한 MySQL을 여러 서버가 함께 쓰고 있었다면 [네트워크](network.md)를 켜세요.
+- `Group`을 직접 구현한 플러그인은 `connected()`와 `invite(UUID)`를 추가해야 합니다. 보통의 플러그인은 바꿀 것이 없습니다.
+- 시험판이므로 데이터를 백업하고 시험 서버에서 먼저 써 보세요.
 
 ### 시작 시 기능 점검
 

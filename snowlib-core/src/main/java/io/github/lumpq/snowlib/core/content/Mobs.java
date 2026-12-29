@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.content;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.action.ActionContext;
 import io.github.lumpq.snowlib.ai.Mind;
 import io.github.lumpq.snowlib.ai.MobBrain;
@@ -292,6 +294,12 @@ final class Mobs implements Listener {
             hideBars(mob);
             return;
         }
+        try (Perf.Span ignored = PerfImpl.span("mob", mob.id)) {
+            live(mob);
+        }
+    }
+
+    private void live(Live mob) {
         mob.tick += PERIOD;
         Definition definition = store.get(mob.id);
         think(mob, definition);

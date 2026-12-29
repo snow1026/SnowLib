@@ -55,25 +55,7 @@ public final class FoliaScheduler extends PaperScheduler {
     }
 
     @Override
-    public SnowExecutor entity(Entity entity, Runnable retired) {
-        var scheduler = entity.getScheduler();
-        return new SnowExecutor() {
-            @Override
-            public SnowTask run(Runnable task) {
-                return wrap(scheduler.run(plugin, t -> task.run(), retired));
-            }
-
-            @Override
-            public SnowTask runLater(long delay, Runnable task) {
-                return wrap(scheduler.runDelayed(plugin, t -> task.run(), retired, ticks(delay)));
-            }
-
-            @Override
-            public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
-                return wrap(scheduler.runAtFixedRate(plugin, t -> task.accept(wrap(t)), retired, ticks(delay), ticks(period)));
-            }
-        };
-    }
+    public SnowExecutor entity(Entity entity, Runnable retired) { return super.entity(entity, retired); }
 
     // Folia에서는 동기 teleport가 막혀 있어 항상 비동기 이동
     @Override

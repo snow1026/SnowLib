@@ -1,5 +1,8 @@
 package io.github.lumpq.snowlib.core.system;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.hook.Protection;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.core.content.Store;
 import io.github.lumpq.snowlib.core.content.Yaml;
@@ -137,6 +140,7 @@ final class Abilities implements Listener {
         int level = wanted > 0 ? Math.min(wanted, ability.maxLevel()) : Math.max(1, level(caster, id));
         Map<String, Double> values = values(level, more);
         if (systems.statuses().prevented(caster, "cast")) return Ability.Result.PREVENTED;
+        if (caster instanceof Player player && !Protection.allows(player, player.getLocation(), Protection.Action.ABILITY)) return Ability.Result.PREVENTED;
         if (body.casting != null && !passive) return Ability.Result.BUSY;
         if (!remaining(caster, id).isZero()) return Ability.Result.COOLDOWN;
         if (ability.after() != null && (body.lastAbility == null || !body.lastAbility.equals(Systems.id(store, ability.after())) || SnowTime.now() - body.lastAbilityAt > ability.within())) {
@@ -184,7 +188,7 @@ final class Abilities implements Listener {
         Definition ability = Systems.need(store, id);
         if (DEPTH.get() > 8) return; // 기술이 서로를 부르는 경우
         DEPTH.set(DEPTH.get() + 1);
-        try {
+        try (Perf.Span ignored = PerfImpl.span("ability", id)) {
             Cast context = new Cast(caster, target, caster.getLocation(), store.owner(id), values(level, more));
             ability.run().apply(context.at(caster));
             if (ability.effects() != EffectTypes.NOTHING) for (EffectContext each : ability.target().find(context)) ability.effects().apply(each);

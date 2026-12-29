@@ -271,6 +271,27 @@ public interface Snow {
     io.github.lumpq.snowlib.network.SnowNetwork network();
 
     /**
+     * 거래 기록 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.ledger.Ledger}를 쓰세요.
+     *
+     * @return 거래 기록 서비스
+     */
+    io.github.lumpq.snowlib.ledger.SnowLedger ledger();
+
+    /**
+     * 성능 측정 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.perf.Perf}를 쓰세요.
+     *
+     * @return 성능 측정 서비스
+     */
+    io.github.lumpq.snowlib.perf.SnowPerf perf();
+
+    /**
+     * 다른 플러그인과의 연동 서비스를 반환합니다. 보통 {@link io.github.lumpq.snowlib.hook.Protection}과 {@link io.github.lumpq.snowlib.hook.Bedrock}을 쓰세요.
+     *
+     * @return 연동 서비스
+     */
+    io.github.lumpq.snowlib.hook.SnowHooks hooks();
+
+    /**
      * 번역 파일을 읽습니다. 보통 {@link io.github.lumpq.snowlib.text.SnowLang#load(Plugin, String, String...)}를 사용하세요.
      *
      * @param plugin 플러그인

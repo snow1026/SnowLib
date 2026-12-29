@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.ai;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.ai.Behavior;
 import io.github.lumpq.snowlib.ai.Mind;
 import io.github.lumpq.snowlib.ai.MobBrain;
@@ -182,7 +184,7 @@ public final class BrainsImpl implements SnowBrains, Listener {
                 if (goal != null) stop();
                 return;
             }
-            try {
+            try (Perf.Span ignored = PerfImpl.on() ? PerfImpl.span("brain", kind(mob)) : null) {
                 think();
             } catch (RuntimeException e) {
                 owner.getLogger().log(Level.WARNING, "몹의 행동에서 오류가 나 규칙을 뺍니다: " + kind(mob), e);

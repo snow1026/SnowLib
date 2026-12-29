@@ -5,6 +5,7 @@ import io.github.lumpq.snowlib.event.SnowEvents;
 import io.github.lumpq.snowlib.gui.GuiSession;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.ledger.Ledger;
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
@@ -193,6 +194,16 @@ public final class Trade {
         end(true);
         give(first.player, two);
         give(second.player, one);
+        Ledger.group("trade", first.player, second.player, () -> {
+            log(first.player, one, -1);
+            log(second.player, one, 1);
+            log(second.player, two, -1);
+            log(first.player, two, 1);
+        });
+    }
+
+    private static void log(Player player, List<ItemStack> items, int sign) {
+        for (ItemStack item : items) if (!Items.isEmpty(item)) Ledger.item(player, item, sign * item.getAmount(), "trade");
     }
 
     private void cancel() {

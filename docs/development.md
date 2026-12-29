@@ -60,8 +60,8 @@
    git push origin v2.0.0-beta
    ```
 
-   **릴리스가 만들어지면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** `v2.0.0-beta-beta`처럼 뒤에 이름을 붙이면(`version`도 `2.0.0-beta-beta`) 시험판으로 올라가고 알리지 않습니다. 태그와 `version`이 다르면 릴리스를 만들지 않습니다. 태그 없이 빌드만 확인하려면 GitHub의 Actions 화면에서 Release를 직접 실행하세요.
-3. 개발자용 API를 Maven Central에 올립니다.
+   **릴리스가 만들어지면 이전 버전을 쓰는 서버에 새 버전 알림이 나갑니다.** `v2.0.0-beta`처럼 뒤에 이름을 붙이면(`version`도 `2.0.0-beta`) 시험판으로 올라가고 알리지 않습니다. 태그와 `version`이 다르면 릴리스를 만들지 않습니다. 태그 없이 빌드만 확인하려면 GitHub의 Actions 화면에서 Release를 직접 실행하세요.
+3. 개발자용 API를 Maven Central에 올립니다. 올리기 전에 이 컴퓨터에서만 써 보려면 `./gradlew :snowlib-api:publishToMavenLocal :snowlib-test:publishToMavenLocal`을 실행하고, 쓰는 프로젝트의 `repositories`에 `mavenLocal()`을 넣으세요.
 
 ```shell
 ./gradlew :snowlib-api:publishToMavenCentral :snowlib-test:publishToMavenCentral                       # 업로드만. 웹에서 확인 후 게시

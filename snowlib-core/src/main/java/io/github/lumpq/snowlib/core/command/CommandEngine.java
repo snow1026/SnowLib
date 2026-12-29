@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.command;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.command.Argument;
 import io.github.lumpq.snowlib.command.CommandContext;
 import io.github.lumpq.snowlib.command.CommandException;
@@ -181,7 +183,7 @@ public final class CommandEngine {
     }
 
     private void run(CommandsImpl node, CommandContext context) {
-        try {
+        try (Perf.Span ignored = PerfImpl.span("command", "/" + context.label())) {
             node.executor().accept(context);
         } catch (CommandException e) {
             context.reply("&c" + e.getMessage());

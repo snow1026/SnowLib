@@ -22,11 +22,18 @@ final class TestScheduler implements SnowScheduler {
 
         void tick() {
             List<Job> due;
+            List<Runnable> retired = new ArrayList<>();
             synchronized (this) {
                 now++;
-                jobs.removeIf(job -> job.cancelled || job.entity != null && !job.entity.isValid());
+                jobs.removeIf(job -> {
+                    if (job.cancelled) return true;
+                    if (job.entity == null || job.entity.isValid()) return false;
+                    if (job.retired != null) retired.add(job.retired);
+                    return true;
+                });
                 due = jobs.stream().filter(job -> job.next <= now).toList();
             }
+            retired.forEach(Runnable::run);
             for (Job job : due) {
                 if (job.cancelled) continue;
                 if (job.period <= 0) job.cancelled = true;
@@ -49,8 +56,10 @@ final class TestScheduler implements SnowScheduler {
         final Consumer<SnowTask> action;
         long next;
         volatile boolean cancelled;
+        final Runnable retired;
 
-        Job(Plugin plugin, Entity entity, long next, long period, Consumer<SnowTask> action) {
+        Job(Plugin plugin, Entity entity, long next, long period, Consumer<SnowTask> action, Runnable retired) {
+            this.retired = retired;
             this.plugin = plugin;
             this.entity = entity;
             this.next = next;
@@ -71,10 +80,12 @@ final class TestScheduler implements SnowScheduler {
         this.clock = clock;
     }
 
-    private SnowExecutor executor(Entity entity) {
+    private SnowExecutor executor(Entity entity) { return executor(entity, null); }
+
+    private SnowExecutor executor(Entity entity, Runnable retired) {
         return new SnowExecutor() {
             private SnowTask add(long delay, long period, Consumer<SnowTask> action) {
-                Job job = new Job(plugin, entity, clock.now + Math.max(1, delay), period, action);
+                Job job = new Job(plugin, entity, clock.now + Math.max(1, delay), period, action, retired);
                 clock.add(job);
                 return job;
             }
@@ -94,6 +105,8 @@ final class TestScheduler implements SnowScheduler {
     @Override public SnowExecutor region(Location location) { return executor(null); }
 
     @Override public SnowExecutor entity(Entity entity) { return executor(entity); }
+
+    @Override public SnowExecutor entity(Entity entity, Runnable retired) { return executor(entity, retired); }
 
     @Override public boolean isOwned(Entity entity) { return true; }
 

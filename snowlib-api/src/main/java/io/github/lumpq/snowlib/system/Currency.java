@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 플레이어가 가진 숫자입니다. 돈, 기술 점수, 명성, 시즌 포인트에 씁니다. yml에서는 {@code content/currencies}에 정의합니다.
  *
- * <p>설정: {@code name}, {@code format}({@code <amount>}가 숫자로 바뀜), {@code decimals}, {@code start}, {@code max}, {@code vault}(Vault의 돈으로 제공), {@code log}(기록을 남길지)
+ * <p>설정: {@code name}, {@code format}({@code <amount>}가 숫자로 바뀜), {@code decimals}, {@code start}, {@code max}, {@code vault}(Vault의 돈으로 제공), {@code log}(거래 기록에 남길지, 기본값 {@code true})
  */
 public interface Currency extends SnowEntry {
     /**
@@ -53,6 +53,15 @@ public interface Currency extends SnowEntry {
     boolean give(Player player, double amount, String reason);
 
     /**
+     * 이유를 적지 않고 줍니다. 거래 기록에서 알아보기 쉽도록 이유를 적는 것을 권장합니다.
+     *
+     * @param player 플레이어
+     * @param amount 양
+     * @return 이벤트가 취소되면 {@code false}
+     */
+    default boolean give(Player player, double amount) { return give(player, amount, ""); }
+
+    /**
      * 충분할 때만 뺍니다.
      *
      * @param player 플레이어
@@ -61,6 +70,15 @@ public interface Currency extends SnowEntry {
      * @return 모자라서 빼지 않았으면 {@code false}
      */
     boolean take(Player player, double amount, String reason);
+
+    /**
+     * 이유를 적지 않고 뺍니다.
+     *
+     * @param player 플레이어
+     * @param amount 양
+     * @return 모자라거나 이벤트가 취소되면 {@code false}
+     */
+    default boolean take(Player player, double amount) { return take(player, amount, ""); }
 
     /**
      * 잔액을 정합니다.
@@ -157,5 +175,8 @@ public interface Currency extends SnowEntry {
          * @return 이 builder
          */
         public Builder logged() { return set("log", true); }
+
+        /** {@return 거래 기록에 남기지 않는 이 builder. 몹을 잡을 때마다 바뀌는 점수처럼 볼 일이 없는 재화에 씀} */
+        public Builder unlogged() { return set("log", false); }
     }
 }

@@ -179,26 +179,41 @@ public interface SnowDatabase extends AutoCloseable {
      */
     default CompletableFuture<Integer> migrate(String name, String... steps) {
         return update("CREATE TABLE IF NOT EXISTS snowlib_migrations (name VARCHAR(100) PRIMARY KEY, step INT NOT NULL)").thenCompose(ignored -> transaction(connection -> {
-            int done = 0;
-            try (java.sql.PreparedStatement find = connection.prepareStatement("SELECT step FROM snowlib_migrations WHERE name = ?")) {
-                find.setString(1, name);
-                try (ResultSet row = find.executeQuery()) {
-                    if (row.next()) done = row.getInt(1);
-                }
+            if (isMysql()) lock(connection, "SELECT GET_LOCK('snowlib_migrations', 60)"); // 여러 서버가 함께 켜져도 차례로 함
+            try {
+                return SnowDatabase.migrate(connection, name, steps);
+            } finally {
+                if (isMysql()) lock(connection, "SELECT RELEASE_LOCK('snowlib_migrations')");
             }
-            for (int step = done; step < steps.length; step++) {
-                try (java.sql.Statement statement = connection.createStatement()) {
-                    statement.execute(steps[step]);
-                }
-                // MySQL은 표를 바꾸면 바로 확정되므로 단계마다 적어 둠
-                try (java.sql.PreparedStatement save = connection.prepareStatement("REPLACE INTO snowlib_migrations (name, step) VALUES (?, ?)")) {
-                    save.setString(1, name);
-                    save.setInt(2, step + 1);
-                    save.executeUpdate();
-                }
-            }
-            return Math.max(0, steps.length - done);
         }));
+    }
+
+    private static void lock(Connection connection, String sql) throws SQLException {
+        try (java.sql.Statement statement = connection.createStatement(); ResultSet row = statement.executeQuery(sql)) {
+            if (row.next() && row.getInt(1) != 1) throw new SQLException("다른 서버가 표를 바꾸고 있어 기다리다 멈췄습니다.");
+        }
+    }
+
+    private static int migrate(Connection connection, String name, String[] steps) throws SQLException {
+        int done = 0;
+        try (java.sql.PreparedStatement find = connection.prepareStatement("SELECT step FROM snowlib_migrations WHERE name = ?")) {
+            find.setString(1, name);
+            try (ResultSet row = find.executeQuery()) {
+                if (row.next()) done = row.getInt(1);
+            }
+        }
+        for (int step = done; step < steps.length; step++) {
+            try (java.sql.Statement statement = connection.createStatement()) {
+                statement.execute(steps[step]);
+            }
+            // MySQL은 표를 바꾸면 바로 확정되므로 단계마다 적어 둠
+            try (java.sql.PreparedStatement save = connection.prepareStatement("REPLACE INTO snowlib_migrations (name, step) VALUES (?, ?)")) {
+                save.setString(1, name);
+                save.setInt(2, step + 1);
+                save.executeUpdate();
+            }
+        }
+        return Math.max(0, steps.length - done);
     }
 
     /**

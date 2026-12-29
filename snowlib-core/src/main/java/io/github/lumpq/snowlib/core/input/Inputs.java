@@ -1,6 +1,7 @@
 package io.github.lumpq.snowlib.core.input;
 
 import io.github.lumpq.snowlib.core.SnowImpl;
+import io.github.lumpq.snowlib.core.hook.BedrockForms;
 import io.github.lumpq.snowlib.core.platform.FormBridge;
 import io.github.lumpq.snowlib.input.FormResult;
 import io.github.lumpq.snowlib.input.SnowForm;
@@ -121,9 +122,11 @@ public final class Inputs implements Listener {
 
     private void ask(SnowInput input, Player player, String initial, String problem, CompletableFuture<Optional<String>> result) {
         SnowInput.Type type = input.type();
-        FormBridge forms = SnowImpl.get().adapter().forms();
+        FormBridge forms = SnowImpl.get().hooks().forms(player);
         if (type == SnowInput.Type.AUTO) type = forms != null ? SnowInput.Type.DIALOG : SnowInput.Type.ANVIL;
         if (type == SnowInput.Type.DIALOG && forms == null) type = SnowInput.Type.ANVIL;
+        // Bedrock의 모루와 표지판은 글을 돌려주지 않는 경우가 있어 화면으로 바꿈
+        if (forms instanceof BedrockForms && type != SnowInput.Type.CHAT) type = SnowInput.Type.DIALOG;
         Session session = new Session(input.plugin(), player) {
             @Override
             void answer(String text) {
@@ -292,7 +295,7 @@ public final class Inputs implements Listener {
     private static String number(double value) { return value == Math.rint(value) && Math.abs(value) < 1e15 ? String.valueOf((long) value) : String.valueOf(value); }
 
     private void open(SnowForm form, Player player, Map<String, String> values, String problem, CompletableFuture<Optional<FormResult>> result) {
-        FormBridge forms = SnowImpl.get().adapter().forms();
+        FormBridge forms = SnowImpl.get().hooks().forms(player);
         if (forms == null) {
             SnowText.of(form.title()).send(player);
             form.body().forEach(line -> SnowText.of(line).send(player));
@@ -433,7 +436,7 @@ public final class Inputs implements Listener {
         sessions.values().removeIf(session -> {
             if (session.plugin != owner) return false;
             try {
-                FormBridge forms = SnowImpl.get().adapter().forms();
+                FormBridge forms = SnowImpl.get().hooks().forms(session.player);
                 if (session.cancelWord == null && session.anvil == null && session.sign == null && forms != null) forms.close(session.player);
                 scheduler().runOwned(session.player, () -> closeScreen(session));
             } catch (RuntimeException ignored) {

@@ -2,6 +2,7 @@ package io.github.lumpq.snowlib.trade;
 
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.system.Currency;
+import io.github.lumpq.snowlib.ledger.Ledger;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
@@ -124,11 +125,12 @@ public interface Price {
             public boolean has(Player player) { return Items.count(player.getInventory(), Items.is(id)) >= amount; }
 
             @Override
-            public void take(Player player) { Items.take(player.getInventory(), Items.is(id), amount); }
+            public void take(Player player) { if (Items.take(player.getInventory(), Items.is(id), amount)) Ledger.item(player, Items.of(id, 1, player), -amount, "price"); }
 
             @Override
             public boolean refund(Player player) {
                 Items.give(player, id, amount);
+                Ledger.item(player, Items.of(id, 1, player), amount, "price");
                 return true;
             }
 

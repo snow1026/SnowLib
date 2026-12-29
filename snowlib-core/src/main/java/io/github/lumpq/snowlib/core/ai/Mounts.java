@@ -5,6 +5,7 @@ import io.github.lumpq.snowlib.ai.RiderInput;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
+import io.github.lumpq.snowlib.hook.Protection;
 import org.bukkit.Location;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.LivingEntity;
@@ -123,7 +124,7 @@ final class Mounts {
     boolean ridden(LivingEntity entity) { return rides.containsKey(entity.getUniqueId()); }
 
     boolean ride(Plugin owner, LivingEntity entity, Player player, Mount.Settings settings) {
-        if (ridden(entity) || entity.equals(player) || !entity.isValid() || player.isDead()) return false;
+        if (ridden(entity) || entity.equals(player) || !entity.isValid() || player.isDead() || !Protection.allows(player, entity.getLocation(), Protection.Action.RIDE)) return false;
         if (player.isInsideVehicle()) player.leaveVehicle();
         Ride ride = new Ride(owner, entity, player, settings);
         if (!entity.addPassenger(player)) return false;

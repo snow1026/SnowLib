@@ -51,6 +51,9 @@ String plain = text.plain(player);
 | `<clock>`, `<day_time>` | 월드의 시각(`06:30`), `day` 또는 `night` |
 | `<glyph:이름>` | 리소스팩의 글자 이미지. 다른 플러그인의 것은 `<glyph:플러그인:이름>` |
 | `<shift:-8>` | 다음 글자를 옆으로 옮김(픽셀, 음수면 왼쪽). 팩에 글리프나 GUI 이미지가 있어야 동작 |
+| `<client>` | `java` 또는 `bedrock` |
+| `<tps>` | 최근 5초의 초당 틱 수 |
+| `<server>`, `<network_online>`, `<network_online:이름>` | [여러 서버](network.md)를 이었을 때 이 서버의 이름, 전체 접속자 수, 서버나 묶음의 접속자 수 |
 | `<online>` | 현재 온라인 플레이어 수 |
 | `<max_players>` | 서버 최대 플레이어 수 |
 

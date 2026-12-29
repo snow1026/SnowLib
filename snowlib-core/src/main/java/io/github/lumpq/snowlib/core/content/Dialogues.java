@@ -80,7 +80,7 @@ final class Dialogues {
                 || Conditions.test(choice.condition(), context)).toList();
         List<String> text = page.text().stream().map(line -> SnowText.of(line).build(player)).toList();
         List<String> labels = choices.stream().map(choice -> SnowText.of(choice.text()).build(player)).toList();
-        FormBridge forms = SnowImpl.get().adapter().forms();
+        FormBridge forms = SnowImpl.get().hooks().forms(player);
         if (forms != null) {
             forms.choose(player, SnowText.of(page.speaker()).build(player), text, labels, index -> SnowScheduler.of(content.plugin()).runOwned(player,
                     () -> pick(id, dialogue, choices.get(index), player, speaker, context)));

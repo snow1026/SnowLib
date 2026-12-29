@@ -4,6 +4,10 @@ import io.github.lumpq.snowlib.Snow;
 import io.github.lumpq.snowlib.combat.Combat;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.action.Variables;
+import io.github.lumpq.snowlib.hook.Bedrock;
+import io.github.lumpq.snowlib.network.Network;
+import io.github.lumpq.snowlib.network.NetworkServer;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.pack.FontTexture;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.registry.SnowRegistry;
@@ -35,6 +39,13 @@ final class BuiltinPlaceholders {
         SnowRegistry.registerPlaceholder(plugin, "y", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getLocation().getBlockY()) : "");
         SnowRegistry.registerPlaceholder(plugin, "z", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getLocation().getBlockZ()) : "");
         SnowRegistry.registerPlaceholder(plugin, "ping", (sender, args) -> sender instanceof Player p ? String.valueOf(p.getPing()) : "");
+        // java 또는 bedrock
+        SnowRegistry.registerPlaceholder(plugin, "client", (sender, args) -> sender instanceof Player p ? Bedrock.is(p) ? "bedrock" : "java" : "");
+        // <server>, <network_online>, <network_online:서버나 묶음>: 여러 서버를 이었을 때
+        SnowRegistry.registerPlaceholder(plugin, "server", (sender, args) -> Network.server().name());
+        SnowRegistry.registerPlaceholder(plugin, "network_online", (sender, args) -> String.valueOf(args.isEmpty() ? Network.online()
+                : Network.servers().stream().filter(server -> server.name().equalsIgnoreCase(args.getFirst()) || server.group().equalsIgnoreCase(args.getFirst())).mapToInt(NetworkServer::players).sum()));
+        SnowRegistry.registerPlaceholder(plugin, "tps", (sender, args) -> String.format(Locale.ROOT, "%.1f", Perf.tps()));
         SnowRegistry.registerPlaceholder(plugin, "online", (sender, args) -> String.valueOf(Bukkit.getOnlinePlayers().size()));
         SnowRegistry.registerPlaceholder(plugin, "max_players", (sender, args) -> String.valueOf(Bukkit.getMaxPlayers()));
         SnowRegistry.registerPlaceholder(plugin, "health", (sender, args) -> sender instanceof Player p ? whole(p.getHealth()) : "");
@@ -72,11 +83,14 @@ final class BuiltinPlaceholders {
         SnowRegistry.registerPlaceholder(plugin, "region", (sender, args) -> sender instanceof Player p ? SnowImpl.get().content().regionName(p.getLocation()) : "");
         // <glyph:이름>, <glyph:플러그인:이름>: 리소스팩의 글자 이미지
         SnowRegistry.placeholders().registerRaw(plugin, "glyph", (sender, args) ->
-                args.isEmpty() ? "" : SnowImpl.get().pack().icon(FontTexture.fromId(String.join(":", args))));
+                args.isEmpty() || bedrock(sender) ? "" : SnowImpl.get().pack().icon(FontTexture.fromId(String.join(":", args))));
         // <shift:-8>: 다음 글자를 옆으로 옮김
         SnowRegistry.placeholders().registerRaw(plugin, "shift", (sender, args) ->
-                args.isEmpty() ? "" : SnowImpl.get().pack().shift(Math.clamp(Integer.parseInt(args.getFirst()), -1024, 1024)));
+                args.isEmpty() || bedrock(sender) ? "" : SnowImpl.get().pack().shift(Math.clamp(Integer.parseInt(args.getFirst()), -1024, 1024)));
     }
+
+    /** 리소스팩의 글자가 네모로 보이는 플레이어 */
+    private static boolean bedrock(org.bukkit.command.CommandSender sender) { return sender instanceof Player player && Bedrock.is(player); }
 
     private static final List<String> FACING = List.of("s", "sw", "w", "nw", "n", "ne", "e", "se");
 

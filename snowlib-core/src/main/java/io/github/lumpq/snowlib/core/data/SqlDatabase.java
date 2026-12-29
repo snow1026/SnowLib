@@ -1,5 +1,7 @@
 package io.github.lumpq.snowlib.core.data;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.data.SnowDatabase;
 import org.bukkit.plugin.Plugin;
 
@@ -110,7 +112,7 @@ public final class SqlDatabase implements SnowDatabase {
         CompletableFuture<T> result = new CompletableFuture<>();
         try {
             executor.execute(() -> {
-                try {
+                try (Perf.Span ignored = PerfImpl.on() ? PerfImpl.span("database", plugin.getName() + " " + (sql.length() > 60 ? sql.substring(0, 60) + "…" : sql)) : null) {
                     result.complete(work.run(connection()));
                 } catch (Throwable e) {
                     // 결과를 확인하지 않는 코드에서도 실패를 알 수 있게 함. 값에는 비밀이 있을 수 있어 적지 않음

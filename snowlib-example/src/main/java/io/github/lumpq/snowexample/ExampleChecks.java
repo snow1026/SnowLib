@@ -8,6 +8,7 @@ import io.github.lumpq.snowlib.combat.Modifier;
 import io.github.lumpq.snowlib.math.Growth;
 import io.github.lumpq.snowlib.math.Pity;
 import io.github.lumpq.snowlib.math.Weighted;
+import io.github.lumpq.snowlib.network.Network;
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.player.Snapshot;
 import io.github.lumpq.snowlib.trade.Price;
@@ -185,6 +186,18 @@ final class ExampleChecks {
             return saved.items().size() == java.util.Arrays.stream(player.getInventory().getContents()).filter(item -> !Items.isEmpty(item)).count() && saved.location() != null;
         });
         check("값", () -> Price.parse("currency:gold 0, level 0").has(player) && Price.FREE.pay(player));
+        check("여러 서버", () -> {
+            var channel = io.github.lumpq.snowlib.network.NetChannel.of(plugin, "check", String.class).answer(Integer.class, text -> java.util.concurrent.CompletableFuture.completedFuture(text.length()));
+            var map = io.github.lumpq.snowlib.network.SharedMap.of(plugin, "check", Integer.class);
+            map.put("a", 3);
+            channel.ask(Network.server().name(), "눈사람", Integer.class).thenAccept(size -> SnowText.of("<gray>자신에게 물어본 답: " + size).send(player));
+            return Network.servers().contains(Network.server()) && Network.player(player.getUniqueId()).isPresent() && map.get("a").orElse(0) == 3;
+        });
+        check("거래 기록", () -> {
+            io.github.lumpq.snowlib.ledger.Ledger.write(player, "check", "check", 1, "자동 점검");
+            return io.github.lumpq.snowlib.ledger.Ledger.enabled();
+        });
+        check("성능과 땅", () -> io.github.lumpq.snowlib.perf.Perf.time(plugin, "check", () -> 1) == 1 && io.github.lumpq.snowlib.hook.Protection.canBuild(player, player.getLocation()) && !io.github.lumpq.snowlib.hook.Bedrock.is(player));
         check("항목 이름", () -> SnowText.of(gold.displayName()).plain().equals("골드") && Ability.fromId("shockwave").exists() && !Ability.fromId("없는기술").exists());
     }
 }

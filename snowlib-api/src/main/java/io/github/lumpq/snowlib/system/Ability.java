@@ -54,7 +54,7 @@ public interface Ability extends SnowEntry {
         NO_TARGET,
         /** 다른 기술을 시전하는 중 */
         BUSY,
-        /** 상태 효과가 기술을 막음 */
+        /** 상태 효과나, 기술을 막은 땅이라 쓸 수 없음 */
         PREVENTED,
         /** 이벤트가 취소됨 */
         CANCELLED

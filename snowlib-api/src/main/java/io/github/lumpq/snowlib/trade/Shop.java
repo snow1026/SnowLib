@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import io.github.lumpq.snowlib.gui.GuiClick;
 import io.github.lumpq.snowlib.gui.SnowGui;
 import io.github.lumpq.snowlib.item.SnowItem;
+import io.github.lumpq.snowlib.ledger.Ledger;
 import io.github.lumpq.snowlib.player.Items;
 import io.github.lumpq.snowlib.text.SnowText;
 import org.bukkit.entity.Player;
@@ -238,7 +239,9 @@ public final class Shop {
         return icon.addLore("<dark_gray>웅크리고 클릭하면 한 묶음");
     }
 
-    private void click(GuiClick click, Offer offer) {
+    private void click(GuiClick click, Offer offer) { Ledger.group("shop " + SnowText.of(title).plain(), () -> trade(click, offer)); }
+
+    private void trade(GuiClick click, Offer offer) {
         Player player = click.player();
         ItemStack one = Items.of(offer.item(), offer.amount(), player);
         int times = click.isShift() ? Math.max(1, one.getMaxStackSize() / offer.amount()) : 1;
@@ -249,6 +252,7 @@ public final class Shop {
                 use(limits.get(offer.item()), player.getUniqueId() + " " + offer.item());
                 use(stocks.get(offer.item()), "* " + offer.item());
                 Items.give(player, one);
+                Ledger.item(player, one, one.getAmount(), "shop");
                 bought.accept(player, offer);
                 done++;
             }
@@ -261,6 +265,7 @@ public final class Shop {
                     Items.give(player, one);
                     break;
                 }
+                Ledger.item(player, one, -offer.amount(), "shop");
                 sold.accept(player, offer);
                 done++;
             }

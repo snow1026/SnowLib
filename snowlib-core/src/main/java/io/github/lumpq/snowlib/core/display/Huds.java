@@ -1,5 +1,8 @@
 package io.github.lumpq.snowlib.core.display;
 
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.hook.Bedrock;
+import io.github.lumpq.snowlib.perf.Perf;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.core.content.Yaml;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
@@ -198,7 +201,7 @@ public final class Huds implements Listener {
     private boolean overlays(Player player, Screen screen, long now, Map.Entry<String, Hud.Definition> plain) {
         if (screen.values == null) screen.values = new HudValues(player, plugin);
         List<Overlay> all = overlays().list();
-        List<Overlay> shown = all.isEmpty() || !SnowImpl.get().pack().applied(player) ? List.of() : all.stream().filter(overlay -> visible(player, screen, overlay)).toList();
+        List<Overlay> shown = all.isEmpty() || !SnowImpl.get().pack().applied(player) || Bedrock.is(player) ? List.of() : all.stream().filter(overlay -> visible(player, screen, overlay)).toList();
         icons(player, screen, shown.stream().anyMatch(Overlay::hideEffects));
         boolean shadows = SnowImpl.get().version().isAtLeast("1.21.4");
         StringBuilder top = new StringBuilder();
@@ -206,9 +209,11 @@ public final class Huds implements Listener {
         for (Overlay overlay : shown) {
             String text = screen.painted.get(overlay.id());
             if (text == null || now % overlay.refresh() == 0) {
-                HudView.Line line = new HudView.Line(shadows);
-                screen.painter.paint(overlay.view(), screen.values, now, line);
-                screen.painted.put(overlay.id(), text = line.finish());
+                try (Perf.Span ignored = PerfImpl.span("hud", overlay.id())) {
+                    HudView.Line line = new HudView.Line(shadows);
+                    screen.painter.paint(overlay.view(), screen.values, now, line);
+                    screen.painted.put(overlay.id(), text = line.finish());
+                }
             }
             (overlay.view().top() ? top : bottom).append(text);
         }

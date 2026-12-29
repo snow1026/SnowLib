@@ -102,4 +102,25 @@ class SnowExampleTest {
         assertEquals("Language test", test.title(player));
         assertTrue(plugin.smart().lang().missing("en_us").isEmpty());
     }
+
+    /** 큰 서버 메뉴: 사고, 기록을 보고, 눌러서 되돌림 */
+    @Test
+    void buyAndUndo() {
+        Currency gold = Currency.fromId("snowexample:gold");
+        gold.set(player, 500, "test");
+        test.command(player, "example");
+        test.click(player, SnowGui.slot(6, 5));
+        test.tick(3);
+        assertEquals("큰 서버", test.title(player));
+        test.click(player, 7); // 골드 100으로 다이아 3개 사기
+        test.tick(10);
+        assertEquals(400, gold.balance(player));
+        plugin.network().open(player);
+        test.tick(3);
+        test.click(player, 8); // 내 기록
+        assertTrue(test.until(Duration.ofMinutes(2), () -> test.title(player).equals("내 기록")));
+        test.click(player, 0);
+        assertTrue(test.until(Duration.ofMinutes(2), () -> gold.balance(player) == 500));
+        assertFalse(player.getInventory().contains(org.bukkit.Material.DIAMOND));
+    }
 }

@@ -19,10 +19,14 @@ import io.github.lumpq.snowlib.core.gui.GuiConfigLoader;
 import io.github.lumpq.snowlib.core.gui.GuiManager;
 import io.github.lumpq.snowlib.core.gui.GuiRegistryImpl;
 import io.github.lumpq.snowlib.core.gui.SnowGuiImpl;
+import io.github.lumpq.snowlib.core.hook.Hooks;
 import io.github.lumpq.snowlib.core.input.Inputs;
 import io.github.lumpq.snowlib.core.item.SnowItemImpl;
+import io.github.lumpq.snowlib.core.ledger.LedgerImpl;
 import io.github.lumpq.snowlib.core.network.NetworkImpl;
 import io.github.lumpq.snowlib.core.pack.SnowPackImpl;
+import io.github.lumpq.snowlib.core.perf.PerfImpl;
+import io.github.lumpq.snowlib.core.perf.TimedScheduler;
 import io.github.lumpq.snowlib.core.platform.PlatformAdapter;
 import io.github.lumpq.snowlib.core.platform.TextAdapter;
 import io.github.lumpq.snowlib.core.registry.ActionRegistryImpl;
@@ -91,13 +95,19 @@ public final class SnowImpl implements Snow, Listener {
     private final WebEditor editor;
     private final NetworkImpl network;
     private final DataStores data;
+    private final LedgerImpl ledger;
+    private final PerfImpl perf;
+    private final Hooks hooks;
     private final Languages languages;
     private final AutoReload reloader;
 
     public SnowImpl(Plugin library, PlatformAdapter platform, VersionBridge bridge) {
         this.library = library;
-        this.network = new NetworkImpl(library, () -> 20);
+        this.perf = new PerfImpl(library);
+        this.hooks = new Hooks(library);
+        this.network = new NetworkImpl(library, perf::tps);
         this.data = new DataStores(network.sessions());
+        this.ledger = new LedgerImpl(library);
         this.pack = new SnowPackImpl(library);
         this.systems = new Systems(library);
         this.content = new ContentImpl(library, pack, systems);
@@ -138,6 +148,15 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public NetworkImpl network() { return network; }
+
+    @Override
+    public LedgerImpl ledger() { return ledger; }
+
+    @Override
+    public PerfImpl perf() { return perf; }
+
+    @Override
+    public Hooks hooks() { return hooks; }
 
     public Inputs inputs() { return inputs; }
 
@@ -197,7 +216,7 @@ public final class SnowImpl implements Snow, Listener {
 
     @Override
     public SnowScheduler scheduler(Plugin owner) {
-        return schedulers.computeIfAbsent(owner, platform::createScheduler);
+        return schedulers.computeIfAbsent(owner, plugin -> new TimedScheduler(platform.createScheduler(plugin), plugin.getName()));
     }
 
     @Override public CommandRegistryImpl commands() { return commands; }
@@ -264,6 +283,7 @@ public final class SnowImpl implements Snow, Listener {
         combat.stop();
         systems.stop(); // 상태와 위치를 되돌려야 하므로 데이터를 저장하기 전에
         content.stop();
+        ledger.stop();
         pack.stop();
         Set<Plugin> owners = new HashSet<>(schedulers.keySet());
         owners.addAll(commands.owners());
@@ -275,6 +295,7 @@ public final class SnowImpl implements Snow, Listener {
         customs.values().forEach(registry -> owners.addAll(registry.owners()));
         owners.forEach(this::release);
         network.stop(); // 모든 데이터를 저장한 뒤 세션을 놓음
+        perf.stop();
     }
 
     private void release(Plugin owner) {
@@ -283,6 +304,7 @@ public final class SnowImpl implements Snow, Listener {
         inputs.release(owner);
         brains.release(owner);
         network.release(owner);
+        hooks.release(owner);
         // 저장 설정이 있는 custom registry는 releaseAll 안에서 먼저 저장됨
         customs.values().forEach(registry -> registry.releaseAll(owner));
         SnowScheduler scheduler = schedulers.remove(owner);

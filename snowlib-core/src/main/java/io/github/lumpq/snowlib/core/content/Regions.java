@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.content.RegionEnterEvent;
 import io.github.lumpq.snowlib.content.RegionLeaveEvent;
 import io.github.lumpq.snowlib.core.action.Conditions;
 import io.github.lumpq.snowlib.display.Hud;
+import io.github.lumpq.snowlib.hook.Protection;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
 import io.github.lumpq.snowlib.scheduler.SnowTask;
 import io.github.lumpq.snowlib.text.SnowText;
@@ -46,7 +47,7 @@ final class Regions implements Listener {
     private static final int PERIOD = 10;
 
     /** 구역에서 막거나 허용하는 일. 바닐라 동작은 모두 허용이므로 주로 false를 적음 */
-    private static final Set<String> FLAGS = Set.of("build", "interact", "pvp", "damage", "mob-damage", "mob-spawn", "explode", "hunger", "drop-items", "keep-inventory", "fly");
+    private static final Set<String> FLAGS = Set.of("build", "interact", "pvp", "damage", "mob-damage", "mob-spawn", "explode", "hunger", "drop-items", "keep-inventory", "fly", "abilities", "mounts");
 
     record Definition(String name, String world, double[] min, double[] max, int priority, List<String> enter, List<String> leave, int every, List<String> run, List<String> huds,
                       Map<String, Boolean> flags, String entry, String bypass) {
@@ -117,6 +118,16 @@ final class Regions implements Listener {
         List<Region> regions = at(at);
         Definition region = regions.stream().map(each -> store.get(each.id())).filter(each -> each != null && each.flags().containsKey(flag)).findFirst().orElse(null);
         return region == null || !player.hasPermission(region.bypass());
+    }
+
+    boolean allows(Player player, Location at, Protection.Action action) {
+        return !denied(player, at, switch (action) {
+            case BUILD -> "build";
+            case INTERACT -> "interact";
+            case ATTACK -> "pvp";
+            case ABILITY -> "abilities";
+            case RIDE -> "mounts";
+        });
     }
 
     private void deny(Player player, Location at, Cancellable event, String flag) {

@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.config.SnowConfig;
 import io.github.lumpq.snowlib.core.SnowImpl;
 import io.github.lumpq.snowlib.pack.PackResult;
 import io.github.lumpq.snowlib.scheduler.SnowScheduler;
+import io.github.lumpq.snowlib.hook.Bedrock;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -159,7 +160,7 @@ public final class PackDelivery implements Listener {
     // ---- 이벤트 ----
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        if (!settings.enabled() || sha1 == null || send(event.getPlayer())) return;
+        if (!settings.enabled() || sha1 == null || Bedrock.is(event.getPlayer()) || send(event.getPlayer())) return; // Bedrock은 Java의 팩을 쓸 수 없음
         if (failureLogged.compareAndSet(false, true)) plugin.getLogger().warning("리소스팩을 보내지 못했습니다. " + problem(event.getPlayer()));
     }
 

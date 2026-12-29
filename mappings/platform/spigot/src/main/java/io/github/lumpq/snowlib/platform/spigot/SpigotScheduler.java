@@ -6,6 +6,7 @@ import io.github.lumpq.snowlib.scheduler.SnowTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -35,23 +36,36 @@ final class SpigotScheduler implements SnowScheduler {
     }
 
     @Override
-    public SnowExecutor entity(Entity entity) {
+    public SnowExecutor entity(Entity entity) { return entity(entity, null); }
+
+    @Override
+    public SnowExecutor entity(Entity entity, Runnable retired) {
         SnowExecutor main = global();
         return new SnowExecutor() {
-            public SnowTask run(Runnable task) {
-                return main.run(() -> { if (!entity.isDead()) task.run(); });
-            }
-            public SnowTask runLater(long delay, Runnable task) {
-                return main.runLater(delay, () -> { if (!entity.isDead()) task.run(); });
-            }
+            public SnowTask run(Runnable task) { return main.run(() -> once(task)); }
+
+            public SnowTask runLater(long delay, Runnable task) { return main.runLater(delay, () -> once(task)); }
+
             public SnowTask runTimer(long delay, long period, Consumer<SnowTask> task) {
                 return main.runTimer(delay, period, handle -> {
-                    if (entity.isDead()) handle.cancel();
-                    else task.accept(handle);
+                    if (!gone(entity)) {
+                        task.accept(handle);
+                        return;
+                    }
+                    handle.cancel();
+                    if (retired != null) retired.run();
                 });
+            }
+
+            private void once(Runnable task) {
+                if (!gone(entity)) task.run();
+                else if (retired != null) retired.run();
             }
         };
     }
+
+    /** 죽은 플레이어는 곧 부활하므로 나갔을 때만 사라진 것으로 봄 */
+    private static boolean gone(Entity entity) { return entity instanceof Player player ? !player.isOnline() : entity.isDead(); }
 
     @Override
     public void cancelAll() {

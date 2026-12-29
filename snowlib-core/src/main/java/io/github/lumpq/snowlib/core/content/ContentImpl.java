@@ -679,6 +679,8 @@ public final class ContentImpl implements SnowContent {
     /** 치환자용 */
     public String regionName(Location location) { return regions.name(location); }
 
+    public boolean allows(Player player, Location at, io.github.lumpq.snowlib.hook.Protection.Action action) { return regions.allows(player, at, action); }
+
     @Override
     public List<Npc> npcs() { return npcs.store.ids().stream().map(Npc::new).toList(); }
 
