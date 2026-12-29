@@ -221,7 +221,7 @@ public final class AssetLoader {
             boolean hand = handheld != null ? handheld : Boolean.TRUE.equals(settings.get("handheld"));
             List<String> bases = materials != null ? materials : names(settings.get("materials"));
             JsonObject model = appearance(files, path, id, "item", used);
-            input.add(new ItemAsset(id, model, hand, bases.isEmpty() ? ItemAsset.DEFAULT_MATERIALS : bases, false, path));
+            input.add(new ItemAsset(id, model, hand, bases.isEmpty() ? ItemAsset.DEFAULT_MATERIALS : bases, false, Boolean.FALSE.equals(settings.get("swap-animation")), path));
         });
         return used;
     }

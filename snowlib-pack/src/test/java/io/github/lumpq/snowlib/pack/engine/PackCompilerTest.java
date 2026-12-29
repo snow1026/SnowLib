@@ -42,7 +42,7 @@ class PackCompilerTest {
     @Test
     void pngOnlyItemPerVersion() throws IOException {
         write("items/weapon/ruby.png", png(16, 16, 16));
-        write("items/weapon/ruby.yml", "handheld: true\nmaterials: [diamond_sword, bow]");
+        write("items/weapon/ruby.yml", "handheld: true\nmaterials: [diamond_sword, bow]\nswap-animation: false");
         loader.items(root.resolve("items"), "snowlib");
 
         PackCompiler.Output latest = compile("26.4");
@@ -52,6 +52,7 @@ class PackCompilerTest {
         assertTrue(latest.files().containsKey("assets/snowlib/textures/item/weapon/ruby.png"));
         assertFalse(latest.files().containsKey("assets/minecraft/models/item/diamond_sword.json"));
 
+        assertFalse(json(latest, "assets/snowlib/items/weapon/ruby.json").get("hand_animation_on_swap").getAsBoolean());
         assertFalse(compile("1.21.3").files().containsKey("assets/snowlib/items/weapon/ruby.json"));
         assertTrue(report.warnings().isEmpty());
 

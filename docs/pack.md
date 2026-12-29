@@ -51,6 +51,7 @@ plugins/SnowLibrary/pack/
 | --- | --- | --- |
 | `items` | `handheld: true` | 검이나 도구처럼 쥔 모습으로 표시 |
 | `items` | `materials: [diamond_sword]` | 1.21.3 미만에서 이 모양을 쓸 재료 (기본값 `paper`) |
+| `items` | `swap-animation: false` | 손에 든 아이템이 이 모양으로 바뀔 때 손을 내렸다 올리지 않음 (1.21.4 이상). 활을 당기는 것처럼 모양을 이어서 바꿀 때 사용 |
 | `gui` | `x: 0`, `y: 0` | 창 왼쪽 위 모서리 기준 이미지 위치(픽셀) |
 | `hud` | [이미지로 만드는 HUD](display.md#이미지로-만드는-hud) 참고 | yml 하나가 HUD 하나가 됨 |
 | `blocks` | `blocks: [dirt, sand]` | 모양을 바꿀 블록 (기본값 파일 이름) |

@@ -100,7 +100,9 @@ public final class PackCompiler {
                 model.addProperty("type", "minecraft:model");
                 model.addProperty("model", reference);
                 if (item.tinted()) model.add("tints", dye());
-                files.put(assets + "items/" + id.path() + ".json", json(object("model", model)));
+                JsonObject definition = object("model", model);
+                if (item.steady()) definition.addProperty("hand_animation_on_swap", false);
+                files.put(assets + "items/" + id.path() + ".json", json(definition));
             } else if (target.usesOverrides()) {
                 int number = ids.item(id);
                 for (String material : item.materials()) {
