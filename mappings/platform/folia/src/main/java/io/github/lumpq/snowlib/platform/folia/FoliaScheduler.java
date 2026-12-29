@@ -54,8 +54,9 @@ public final class FoliaScheduler extends PaperScheduler {
         };
     }
 
+    // 플레이어마다 스레드가 다르므로 메인 스레드로 모을 수 없음
     @Override
-    public SnowExecutor entity(Entity entity, Runnable retired) { return super.entity(entity, retired); }
+    public SnowExecutor entity(Entity entity, Runnable retired) { return owned(entity, retired); }
 
     // Folia에서는 동기 teleport가 막혀 있어 항상 비동기 이동
     @Override
